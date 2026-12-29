@@ -23,6 +23,21 @@ class ArtisanRunnerTest extends TestCase
         $this->assertStringNotContainsString('SQLSTATE', $process->getOutput());
     }
 
+    public function test_artisan_directory_entrypoint_shows_the_standalone_pin_page(): void
+    {
+        $process = new Process(
+            [PHP_BINARY, base_path('public/artisan/index.php')],
+            base_path(),
+            ['ARTISAN_RUNNER_PIN' => '12345678'],
+        );
+
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('<title>Artisan Runner</title>', $process->getOutput());
+        $this->assertStringContainsString('Akses dengan PIN', $process->getOutput());
+    }
+
     public function test_artisan_url_rewrites_directly_to_the_standalone_runner(): void
     {
         $htaccess = file_get_contents(base_path('public/.htaccess'));
