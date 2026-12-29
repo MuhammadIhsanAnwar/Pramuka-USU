@@ -44,6 +44,10 @@ class ArtisanRunnerTest extends TestCase
 
         $this->assertIsString($htaccess);
         $this->assertMatchesRegularExpression(
+            '/RewriteRule\s+\^artisan\$\s+\/artisan\/\s+\[R=302,L\]/',
+            $htaccess,
+        );
+        $this->assertMatchesRegularExpression(
             '/RewriteRule\s+\^artisan\/\?\$\s+artisan-runner\.php\s+\[L\]/',
             $htaccess,
         );

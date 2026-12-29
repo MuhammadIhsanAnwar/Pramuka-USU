@@ -16,6 +16,9 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
+    # Normalize the path so hosts that do not auto-redirect directories still reach the index.
+    RewriteRule ^artisan$ /artisan/ [R=302,L]
+
     # Serve the standalone runner without bootstrapping Laravel.
     RewriteRule ^artisan/?$ artisan-runner.php [L]
 
