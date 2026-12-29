@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Symfony\Component\Process\Exception\LogicException as ProcessLogicException;
 use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
@@ -244,21 +245,23 @@ if ($method !== 'GET' && $method !== 'POST') {
                 } else {
                     require_once $autoloadPath;
 
-                    $process = new Process(
-                        array_merge([PHP_BINARY, $artisanPath], $command['arguments']),
-                        $projectRoot,
-                    );
-                    $process->setTimeout(180);
-
                     try {
                         if (function_exists('set_time_limit')) {
                             set_time_limit(185);
                         }
 
+                        $process = new Process(
+                            array_merge([PHP_BINARY, $artisanPath], $command['arguments']),
+                            $projectRoot,
+                        );
+                        $process->setTimeout(180);
                         $exitCode = $process->run();
                         $output = trim($process->getOutput()."\n".$process->getErrorOutput());
-                    } catch (ProcessStartFailedException|ProcessTimedOutException $exception) {
-                        $output = trim($exception->getMessage()."\n".$process->getOutput()."\n".$process->getErrorOutput());
+                    } catch (ProcessLogicException|ProcessStartFailedException|ProcessTimedOutException $exception) {
+                        $processOutput = isset($process)
+                            ? "\n".$process->getOutput()."\n".$process->getErrorOutput()
+                            : '';
+                        $output = trim($exception->getMessage().$processOutput);
                     }
                 }
 
