@@ -41,9 +41,6 @@ Route::middleware(['maintenance'])->group(function (): void {
     Route::get('/member/{uuid}', [MemberController::class, 'show'])->name('member.show');
 });
 
-// Redirect legacy `/artisan` URLs to the protected Filament Artisan runner.
-Route::redirect('/artisan', '/admin/artisan-runner')->name('artisan.runner.redirect');
-
 // Incoming letters are managed by Filament resource pages. Add a compatibility
 // redirect so legacy links to `/admin/surat-masuk` open the Filament CRUD index.
 Route::middleware(['auth', 'role:Admin'])->group(function (): void {

@@ -2,76 +2,35 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Admin\Pages\ArtisanRunner;
-use App\Models\User;
-use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
-use Spatie\Permission\Models\Role;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class ArtisanRunnerTest extends TestCase
 {
-    use RefreshDatabase;
-
-    public function test_legacy_artisan_url_redirects_to_the_admin_runner(): void
+    public function test_standalone_runner_shows_pin_prompt_without_booting_laravel(): void
     {
-        $this->get('/artisan')
-            ->assertRedirect('/admin/artisan-runner');
+        $process = new Process(
+            [PHP_BINARY, base_path('public/artisan-runner.php')],
+            base_path(),
+            ['ARTISAN_RUNNER_PIN' => '12345678'],
+        );
+
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('<title>Artisan Runner</title>', $process->getOutput());
+        $this->assertStringContainsString('Akses dengan PIN', $process->getOutput());
+        $this->assertStringNotContainsString('SQLSTATE', $process->getOutput());
     }
 
-    public function test_admin_can_open_the_artisan_runner_page(): void
+    public function test_artisan_url_rewrites_directly_to_the_standalone_runner(): void
     {
-        Role::query()->create([
-            'name' => 'Admin',
-            'guard_name' => 'web',
-        ]);
+        $htaccess = file_get_contents(base_path('public/.htaccess'));
 
-        $admin = User::factory()->create();
-        $admin->assignRole('Admin');
-        $admin = $admin->fresh();
-        $this->actingAs($admin, 'web');
-        $this->assertTrue($admin->canAccessPanel(Filament::getPanel('admin')));
-
-        $this->get('/admin/artisan-runner')
-            ->assertOk()
-            ->assertSee('migrate:status')
-            ->assertSee('optimize:clear')
-            ->assertSee('migrate --force');
-    }
-
-    public function test_regular_user_cannot_open_the_admin_artisan_runner_page(): void
-    {
-        Role::query()->create([
-            'name' => 'User',
-            'guard_name' => 'web',
-        ]);
-
-        $user = User::factory()->create();
-        $user->assignRole('User');
-
-        $this->actingAs($user)
-            ->get('/admin/artisan-runner')
-            ->assertForbidden();
-    }
-
-    public function test_admin_can_run_a_predefined_artisan_command_and_view_its_output(): void
-    {
-        Role::query()->create([
-            'name' => 'Admin',
-            'guard_name' => 'web',
-        ]);
-
-        $admin = User::factory()->create();
-        $admin->assignRole('Admin');
-
-        $this->actingAs($admin->fresh(), 'web');
-        Filament::setCurrentPanel('admin');
-
-        Livewire::test(ArtisanRunner::class)
-            ->call('checkMigrationStatus')
-            ->assertSet('lastCommand', 'migrate:status')
-            ->assertSet('lastExitCode', 0)
-            ->assertSee('migrate:status');
+        $this->assertIsString($htaccess);
+        $this->assertMatchesRegularExpression(
+            '/RewriteRule\s+\^artisan\/\?\$\s+artisan-runner\.php\s+\[L\]/',
+            $htaccess,
+        );
     }
 }
