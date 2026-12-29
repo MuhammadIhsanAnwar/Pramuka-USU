@@ -1,14 +1,14 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
-use App\Http\Controllers\IncomingLetterController;
-use App\Http\Controllers\PresensiController;
+use App\Http\Controllers\MemberController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\PublicController;
-use App\Models\EventAgenda;
-use App\Models\PresensiSession;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RouteController;
+use App\Models\EventAgenda;
+use App\Models\PresensiSession;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ValidateSignature;
 use Illuminate\Support\Facades\Auth;
@@ -38,16 +38,16 @@ Route::middleware(['maintenance'])->group(function (): void {
     Route::get('/galeri/{gallery}', [PublicController::class, 'galleryShow'])->name('gallery.show');
     Route::get('/kontak', [PublicController::class, 'contact'])->name('contact');
     Route::get('/surat-masuk', [PublicController::class, 'suratMasuk'])->name('surat-masuk');
-    Route::get('/member/{uuid}', [\App\Http\Controllers\MemberController::class, 'show'])->name('member.show');
+    Route::get('/member/{uuid}', [MemberController::class, 'show'])->name('member.show');
 });
 
-// Redirect legacy `/artisan` path to the legacy login entrypoint.
-Route::redirect('/artisan', '/artisan/login.php');
+// Redirect legacy `/artisan` URLs to the protected Filament Artisan runner.
+Route::redirect('/artisan', '/admin/artisan-runner')->name('artisan.runner.redirect');
 
 // Incoming letters are managed by Filament resource pages. Add a compatibility
 // redirect so legacy links to `/admin/surat-masuk` open the Filament CRUD index.
 Route::middleware(['auth', 'role:Admin'])->group(function (): void {
-	Route::get('/admin/surat-masuk', [RouteController::class, 'redirectAdminSuratMasuk']);
+    Route::get('/admin/surat-masuk', [RouteController::class, 'redirectAdminSuratMasuk']);
 });
 
 // Simple route to show current user's QR
@@ -57,9 +57,6 @@ Route::middleware('auth')->get('/user/qr', function () {
 
 // Legacy redirect: keep `/dashboard` pointing to the user panel at `/user`.
 Route::get('/dashboard', [RouteController::class, 'redirectDashboard']);
-
-// Redirect `/artisan` requests to the legacy Artisan login entrypoint.
-Route::redirect('/artisan', '/artisan/login.php');
 
 // (Removed compatibility route to avoid duplicate route name with Filament.)
 
@@ -134,7 +131,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function (): void {
             false,
         );
 
-        $url = rtrim(config('app.url'), '/') . $relative;
+        $url = rtrim(config('app.url'), '/').$relative;
 
         return view('filament.admin.event-agenda-scan-user', compact('eventAgenda', 'url'));
     })->name('admin.attendance.scan-user');
@@ -150,7 +147,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function (): void {
             false,
         );
 
-        $url = rtrim(config('app.url'), '/') . $relative;
+        $url = rtrim(config('app.url'), '/').$relative;
 
         return view('filament.admin.presensi-session-scan-user', compact('presensiSession', 'url'));
     })->name('admin.presensi.scan-user');

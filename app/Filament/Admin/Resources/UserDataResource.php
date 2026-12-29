@@ -4,21 +4,18 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\RoleName;
 use App\Filament\Admin\Resources\UserDataResource\Pages;
-use App\Filament\Admin\Resources\UserResource;
 use App\Models\User;
 use BackedEnum;
-use Filament\Resources\Resource;
-use Filament\Facades\Filament;
-use Filament\Resources\Pages\ListRecords;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class UserDataResource extends Resource
@@ -104,42 +101,42 @@ class UserDataResource extends Resource
                 TextColumn::make('whatsapp_number')
                     ->label('WhatsApp')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'biodata'),
-                TextColumn::make('domisili_country')
+                TextColumn::make('residentialAddress.country')
                     ->label('Negara Domisili')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('domisili_province')
+                TextColumn::make('residentialAddress.province')
                     ->label('Provinsi Domisili')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('domisili_city')
+                TextColumn::make('residentialAddress.city')
                     ->label('Kota/Kabupaten Domisili')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('domisili_district')
+                TextColumn::make('residentialAddress.district')
                     ->label('Kecamatan Domisili')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('domisili_village')
+                TextColumn::make('residentialAddress.village')
                     ->label('Kelurahan/Desa Domisili')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('domisili_street')
+                TextColumn::make('residentialAddress.street')
                     ->label('Jalan Domisili')
                     ->limit(30)
                     ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('asal_country')
+                TextColumn::make('originAddress.country')
                     ->label('Negara Asal')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('asal_province')
+                TextColumn::make('originAddress.province')
                     ->label('Provinsi Asal')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('asal_city')
+                TextColumn::make('originAddress.city')
                     ->label('Kota/Kabupaten Asal')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('asal_district')
+                TextColumn::make('originAddress.district')
                     ->label('Kecamatan Asal')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('asal_village')
+                TextColumn::make('originAddress.village')
                     ->label('Kelurahan/Desa Asal')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'alamat'),
-                TextColumn::make('asal_street')
+                TextColumn::make('originAddress.street')
                     ->label('Jalan Asal')
                     ->limit(30)
                     ->wrap()
@@ -165,31 +162,31 @@ class UserDataResource extends Resource
                     ->limit(30)
                     ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('father_name')
+                TextColumn::make('father.name')
                     ->label('Nama Ayah')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('father_status')
+                TextColumn::make('father.status')
                     ->label('Status Ayah')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('father_phone')
+                TextColumn::make('father.phone')
                     ->label('HP Ayah')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('mother_name')
+                TextColumn::make('mother.name')
                     ->label('Nama Ibu')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('mother_status')
+                TextColumn::make('mother.status')
                     ->label('Status Ibu')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('mother_phone')
+                TextColumn::make('mother.phone')
                     ->label('HP Ibu')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('guardian_name')
+                TextColumn::make('guardianContact.name')
                     ->label('Nama Wali')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('guardian_status')
+                TextColumn::make('guardianContact.status')
                     ->label('Status Wali')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
-                TextColumn::make('guardian_phone')
+                TextColumn::make('guardianContact.phone')
                     ->label('HP Wali')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),
                 TextColumn::make('satuan')

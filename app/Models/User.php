@@ -5,20 +5,22 @@ namespace App\Models;
 use App\Enums\RoleName;
 use App\Enums\UserKind;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory;
+
     use HasRoles;
     use Notifiable;
 
@@ -45,41 +47,11 @@ class User extends Authenticatable implements FilamentUser
         'job',
         'avatar_path',
         'address',
-        'domisili_country',
-        'domisili_province',
-        'domisili_city',
-        'domisili_district',
-        'domisili_village',
-        'domisili_rt',
-        'domisili_rw',
-        'domisili_postal_code',
-        'domisili_street',
-        'asal_country',
-        'asal_province',
-        'asal_city',
-        'asal_district',
-        'asal_village',
-        'asal_rt',
-        'asal_rw',
-        'asal_postal_code',
-        'asal_street',
         'education_status',
         'nim',
         'kampus',
         'fakultas',
         'program_studi',
-        'father_name',
-        'father_status',
-        'father_address',
-        'father_phone',
-        'mother_name',
-        'mother_status',
-        'mother_address',
-        'mother_phone',
-        'guardian_name',
-        'guardian_status',
-        'guardian_address',
-        'guardian_phone',
         'satuan',
         'jabatan',
         'nta',
@@ -141,6 +113,41 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(PresensiRecord::class);
     }
 
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class);
+    }
+
+    public function guardians(): HasMany
+    {
+        return $this->hasMany(UserGuardian::class);
+    }
+
+    public function residentialAddress(): HasOne
+    {
+        return $this->hasOne(UserAddress::class)->where('address_type', 'residence');
+    }
+
+    public function originAddress(): HasOne
+    {
+        return $this->hasOne(UserAddress::class)->where('address_type', 'origin');
+    }
+
+    public function father(): HasOne
+    {
+        return $this->hasOne(UserGuardian::class)->where('guardian_type', 'father');
+    }
+
+    public function mother(): HasOne
+    {
+        return $this->hasOne(UserGuardian::class)->where('guardian_type', 'mother');
+    }
+
+    public function guardianContact(): HasOne
+    {
+        return $this->hasOne(UserGuardian::class)->where('guardian_type', 'guardian');
+    }
+
     public function eventAgendas(): HasMany
     {
         return $this->hasMany(EventAgenda::class, 'created_by');
@@ -181,37 +188,11 @@ class User extends Authenticatable implements FilamentUser
             'marital_status',
             'job',
             'avatar_path',
-            'domisili_country',
-            'domisili_province',
-            'domisili_city',
-            'domisili_district',
-            'domisili_village',
-            'domisili_rt',
-            'domisili_rw',
-            'domisili_postal_code',
-            'domisili_street',
-            'asal_country',
-            'asal_province',
-            'asal_city',
-            'asal_district',
-            'asal_village',
-            'asal_rt',
-            'asal_rw',
-            'asal_postal_code',
-            'asal_street',
             'education_status',
             'nim',
             'kampus',
             'fakultas',
             'program_studi',
-            'father_name',
-            'father_status',
-            'father_address',
-            'father_phone',
-            'mother_name',
-            'mother_status',
-            'mother_address',
-            'mother_phone',
             'satuan',
             'jabatan',
             'nta',
@@ -224,6 +205,23 @@ class User extends Authenticatable implements FilamentUser
         foreach ($requiredFields as $field) {
             if (! filled($this->{$field})) {
                 return true;
+            }
+        }
+
+        foreach ([
+            [$this->residentialAddress, ['country', 'province', 'city', 'district', 'village', 'rt', 'rw', 'postal_code', 'street']],
+            [$this->originAddress, ['country', 'province', 'city', 'district', 'village', 'rt', 'rw', 'postal_code', 'street']],
+            [$this->father, ['name', 'status', 'address', 'phone']],
+            [$this->mother, ['name', 'status', 'address', 'phone']],
+        ] as [$record, $fields]) {
+            if ($record === null) {
+                return true;
+            }
+
+            foreach ($fields as $field) {
+                if (! filled($record->{$field})) {
+                    return true;
+                }
             }
         }
 
@@ -298,4 +296,3 @@ class User extends Authenticatable implements FilamentUser
         });
     }
 }
-
