@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'entries' => [
@@ -13,6 +15,11 @@ return [
 
             'more_list_items' => '그리고 :count 개 더',
 
+        ],
+
+        'icon' => [
+            'true' => '예',
+            'false' => '아니오',
         ],
 
         'key_value' => [

@@ -25,7 +25,7 @@ class DetachAction extends Action
 
         $this->label(__('filament-actions::detach.single.label'));
 
-        $this->modalHeading(fn (): string => __('filament-actions::detach.single.modal.heading', ['label' => $this->getRecordTitle()]));
+        $this->modalHeading(static fn (DetachAction $action): string => __('filament-actions::detach.single.modal.heading', ['label' => $action->getRecordTitle()]));
 
         $this->modalSubmitActionLabel(__('filament-actions::detach.single.modal.actions.detach.label'));
 
@@ -39,19 +39,37 @@ class DetachAction extends Action
 
         $this->modalIcon(FilamentIcon::resolve(ActionsIconAlias::DETACH_ACTION_MODAL) ?? Heroicon::OutlinedXMark);
 
-        $this->action(function (): void {
-            $this->process(function (Model $record, Table $table): void {
+        $this->action(static function (DetachAction $action): void {
+            $result = $action->process(static function (Model $record, Table $table): bool {
                 /** @var BelongsToMany $relationship */
                 $relationship = $table->getRelationship();
 
                 if ($table->allowsDuplicates()) {
-                    $record->getRelationValue($relationship->getPivotAccessor())->delete();
-                } else {
-                    $relationship->detach($record);
+                    return (bool) $record->getRelationValue($relationship->getPivotAccessor())->delete();
                 }
+
+                $pivot = $record->getRelationValue($relationship->getPivotAccessor());
+
+                if (in_array($pivot->getKeyName(), $relationship->getPivotColumns(), true)) {
+                    $result = (bool) $pivot->delete();
+
+                    if ($result) {
+                        $relationship->touchIfTouching();
+                    }
+
+                    return $result;
+                }
+
+                return (bool) $relationship->detach($record);
             });
 
-            $this->success();
+            if ($result === false) {
+                $action->failure();
+
+                return;
+            }
+
+            $action->success();
         });
     }
 }

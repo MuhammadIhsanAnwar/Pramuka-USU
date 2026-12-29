@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'column_manager' => [
@@ -83,7 +85,7 @@ return [
 
         'subheadings' => [
             'all' => 'Все :label',
-            'group' => 'Cводка :group',
+            'group' => 'Сводка :group',
             'page' => 'Эта страница',
         ],
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Поставка',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Тренутна лозинка',
+                'validation_attribute' => 'тренутна лозинка',
+            ],
 
             'code' => [
 

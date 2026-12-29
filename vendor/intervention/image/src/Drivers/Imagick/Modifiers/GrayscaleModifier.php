@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Intervention\Image\Drivers\Imagick\Modifiers;
 
+use Imagick;
 use ImagickException;
 use Intervention\Image\Exceptions\ModifierException;
 use Intervention\Image\Interfaces\ImageInterface;
@@ -19,15 +20,26 @@ class GrayscaleModifier extends GenericGrayscaleModifier implements SpecializedI
     {
         foreach ($image as $frame) {
             try {
-                $result = $frame->native()->modulateImage(100, 0, 100);
+                $colorspace = $frame->native()->getImageColorspace();
+
+                // turn frame to grayscale
+                $result = $frame->native()->transformImageColorspace(Imagick::COLORSPACE_GRAY);
                 if ($result === false) {
                     throw new ModifierException(
-                        'Failed to apply ' . self::class . ', unable to modulate image',
+                        'Failed to apply ' . self::class . ', unable to transform image to grayscale',
+                    );
+                }
+
+                // return frame to the original colorspace: grayscale is only a color operation.
+                $result = $frame->native()->transformImageColorspace($colorspace);
+                if ($result === false) {
+                    throw new ModifierException(
+                        'Failed to apply ' . self::class . ', unable to transform image to grayscale',
                     );
                 }
             } catch (ImagickException $e) {
                 throw new ModifierException(
-                    'Failed to apply ' . self::class . ', unable to modulate image',
+                    'Failed to apply ' . self::class . ', unable to transform image to grayscale',
                     previous: $e,
                 );
             }

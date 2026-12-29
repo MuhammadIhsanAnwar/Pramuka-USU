@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Postavka',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Trenutna lozinka',
+                'validation_attribute' => 'trenutna lozinka',
+            ],
 
             'code' => [
 

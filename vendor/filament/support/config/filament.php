@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -73,6 +75,20 @@ return [
     */
 
     'assets_path' => null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Store
+    |--------------------------------------------------------------------------
+    |
+    | This is the cache store Filament will use. You may use any of the stores
+    | defined in `config/cache.php`.
+    |
+    | When set to `null`, the application's default cache store will be used.
+    |
+    */
+
+    'cache_store' => null,
 
     /*
     |--------------------------------------------------------------------------

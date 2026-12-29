@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Konfiguratu',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Uneko pasahitza',
+                'validation_attribute' => 'uneko pasahitza',
+            ],
 
             'code' => [
 

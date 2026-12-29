@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'אמת את כתובת הדוא"ל שלך',
@@ -15,7 +17,7 @@ return [
     ],
 
     'messages' => [
-        'notification_not_received' => 'לא קבלת את הדוא"ל ששלחנו?',
+        'notification_not_received' => 'לא קיבלת את הדוא"ל ששלחנו?',
         'notification_sent' => 'שלחנו הודעת דואר אלקטרוני ל-:email עם הוראות כיצד לאמת את כתובת הדוא"ל שלך.',
     ],
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'actions' => [
@@ -8,6 +10,10 @@ return [
             'label' => 'Filtreeri',
         ],
 
+    ],
+
+    'filter' => [
+        'label' => 'Filtreeri andmed',
     ],
 
     'filters' => [
@@ -24,6 +30,10 @@ return [
 
         ],
 
+    ],
+
+    'empty' => [
+        'heading' => 'Andmeid ei ole',
     ],
 
 ];

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'התחברות',
@@ -37,6 +39,30 @@ return [
 
             'authenticate' => [
                 'label' => 'התחבר',
+            ],
+
+        ],
+
+    ],
+
+    'multi_factor' => [
+
+        'heading' => 'אמת את זהותך',
+
+        'subheading' => 'כדי להמשיך בהתחברות, עליך לאמת את זהותך.',
+
+        'form' => [
+
+            'provider' => [
+                'label' => 'כיצד תרצה לאמת את זהותך?',
+            ],
+
+            'actions' => [
+
+                'authenticate' => [
+                    'label' => 'אשר התחברות',
+                ],
+
             ],
 
         ],

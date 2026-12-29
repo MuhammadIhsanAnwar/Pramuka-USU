@@ -10,7 +10,7 @@ use Filament\Schemas\Components\Concerns\HasDescription;
 use Filament\Schemas\Components\Concerns\HasFooterActions;
 use Filament\Schemas\Components\Concerns\HasHeading;
 use Filament\Schemas\Schema;
-use Filament\Schemas\View\SchemaIconAlias;
+use Filament\Schemas\View\SchemasIconAlias;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\HasColor;
 use Filament\Support\Concerns\HasIcon;
@@ -78,7 +78,7 @@ class Callout extends Component implements HasEmbeddedView
     {
         parent::setUp();
 
-        $this->footer(function (Callout $component): Schema {
+        $this->footer(static function (Callout $component): Schema {
             return match ($component->getFooterActionsAlignment()) {
                 Alignment::End, Alignment::Right => Schema::end($component->getFooterActions()),
                 Alignment::Center => Schema::center($component->getFooterActions()),
@@ -87,7 +87,7 @@ class Callout extends Component implements HasEmbeddedView
             };
         });
 
-        $this->controls(function (Callout $component): Schema {
+        $this->controls(static function (Callout $component): Schema {
             return Schema::start($component->getControlActions());
         });
     }
@@ -159,10 +159,10 @@ class Callout extends Component implements HasEmbeddedView
     public function getIcon(): string | BackedEnum | Htmlable | null
     {
         return $this->getBaseIcon() ?? match ($this->getStatus()) {
-            'danger' => FilamentIcon::resolve(SchemaIconAlias::COMPONENTS_CALLOUT_DANGER) ?? Heroicon::OutlinedXCircle,
-            'info' => FilamentIcon::resolve(SchemaIconAlias::COMPONENTS_CALLOUT_INFO) ?? Heroicon::OutlinedInformationCircle,
-            'success' => FilamentIcon::resolve(SchemaIconAlias::COMPONENTS_CALLOUT_SUCCESS) ?? Heroicon::OutlinedCheckCircle,
-            'warning' => FilamentIcon::resolve(SchemaIconAlias::COMPONENTS_CALLOUT_WARNING) ?? Heroicon::OutlinedExclamationCircle,
+            'danger' => FilamentIcon::resolve(SchemasIconAlias::COMPONENTS_CALLOUT_DANGER) ?? Heroicon::OutlinedXCircle,
+            'info' => FilamentIcon::resolve(SchemasIconAlias::COMPONENTS_CALLOUT_INFO) ?? Heroicon::OutlinedInformationCircle,
+            'success' => FilamentIcon::resolve(SchemasIconAlias::COMPONENTS_CALLOUT_SUCCESS) ?? Heroicon::OutlinedCheckCircle,
+            'warning' => FilamentIcon::resolve(SchemasIconAlias::COMPONENTS_CALLOUT_WARNING) ?? Heroicon::OutlinedExclamationCircle,
             default => null,
         };
     }
@@ -319,19 +319,19 @@ class Callout extends Component implements HasEmbeddedView
             $schema
                 ->inline()
                 ->embeddedInParentComponent()
-                ->modifyActionsUsing(fn (Action $action) => $action
+                ->modifyActionsUsing(static fn (Action $action) => $action
                     ->defaultSize(Size::Small)
                     ->defaultView(Action::LINK_VIEW))
-                ->modifyActionGroupsUsing(fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
+                ->modifyActionGroupsUsing(static fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
         }
 
         if ($key === static::CONTROLS_SCHEMA_KEY) {
             $schema
                 ->inline()
                 ->embeddedInParentComponent()
-                ->modifyActionsUsing(fn (Action $action) => $action
+                ->modifyActionsUsing(static fn (Action $action) => $action
                     ->defaultSize(Size::Small))
-                ->modifyActionGroupsUsing(fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
+                ->modifyActionGroupsUsing(static fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
         }
 
         return $schema;

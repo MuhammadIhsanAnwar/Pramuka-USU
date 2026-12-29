@@ -17,9 +17,11 @@ use Filament\Support\RawJs;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Js;
+use Illuminate\Validation\Validator;
 
 class Slider extends Field implements Contracts\HasNestedRecursiveValidationRules, HasEmbeddedView
 {
+    use Concerns\HasLoadingPlaceholder;
     use HasExtraAlpineAttributes;
     use HasNestedRecursiveValidationRules;
     use HasStep;
@@ -102,18 +104,13 @@ class Slider extends Field implements Contracts\HasNestedRecursiveValidationRule
             return "max:{$value}";
         }, static fn (Slider $component): bool => ! $component->isMultiple());
 
-        $this->rule(static function (Slider $component): string {
-            $step = $component->getStep();
-
-            if ($step === 1) {
-                return 'integer';
-            }
-
-            return "multiple_of:{$step}";
+        $this->rule(static function (Slider $component): string | Closure {
+            return $component->getStepValidationRule();
         }, static fn (Slider $component): bool => (! $component->isMultiple()) && filled($component->getStep()));
 
         $this->rule('array', static fn (Slider $component): bool => $component->isMultiple());
 
+        $this->nestedRecursiveRule('required', static fn (Slider $component): bool => $component->isMultiple());
         $this->nestedRecursiveRule('numeric', static fn (Slider $component): bool => $component->isMultiple());
 
         $this->nestedRecursiveRule(static function (Slider $component): string {
@@ -128,15 +125,55 @@ class Slider extends Field implements Contracts\HasNestedRecursiveValidationRule
             return "max:{$value}";
         }, static fn (Slider $component): bool => $component->isMultiple());
 
-        $this->nestedRecursiveRule(static function (Slider $component): string {
-            $step = $component->getStep();
+        $this->nestedRecursiveRule(static function (Slider $component): string | Closure {
+            return $component->getStepValidationRule();
+        }, static fn (Slider $component): bool => $component->isMultiple() && filled($component->getStep()));
+    }
 
-            if ($step === 1) {
-                return 'integer';
+    protected function getStepValidationRule(): string | Closure
+    {
+        $step = $this->getStep();
+        $validationRule = ($step === 1) ? 'integer' : 'multiple_of';
+
+        // Nonlinear section steps retain their existing validation policy.
+        if (filled($this->getNonLinearPoints()) || (! is_numeric($step)) || ((float) $step <= 0)) {
+            return ($validationRule === 'integer') ? 'integer' : "multiple_of:{$step}";
+        }
+
+        $step = (float) $step;
+        $minValue = $this->getMinValue();
+
+        // Keep the existing rules when steps from zero and the minimum coincide.
+        if (abs(($minValue / $step) - round($minValue / $step)) < 1e-9) {
+            return ($validationRule === 'integer') ? 'integer' : "multiple_of:{$step}";
+        }
+
+        return function (string $attribute, mixed $value, Closure $fail, Validator $validator) use ($step, $minValue, $validationRule): void {
+            if (! is_numeric($value)) {
+                return;
             }
 
-            return "multiple_of:{$step}";
-        }, static fn (Slider $component): bool => $component->isMultiple() && filled($component->getStep()));
+            $steps = ($value - $minValue) / $step;
+
+            // The original maximum is selectable even when it is off-step.
+            if (((float) $value === (float) $this->getMaxValue()) || (abs($steps - round($steps)) < 1e-9)) {
+                return;
+            }
+
+            // Apply field messages to individual handles as well as scalar state.
+            if ($message = $this->getValidationMessages()[$validationRule] ?? null) {
+                $validator->setCustomMessages(["{$attribute}.{$validationRule}" => $message]);
+            }
+
+            // Preserve named failures, custom messages, and replacers.
+            $validator->addFailure($attribute, ($validationRule === 'integer') ? 'Integer' : 'MultipleOf', [$step]);
+        };
+    }
+
+    public function getRequiredValidationRule(): string | Closure
+    {
+        // A slider always has a value, so a blank value is rejected even when `required(false)` is used.
+        return 'required';
     }
 
     public function range(int | float | Closure $minValue, int | float | Closure $maxValue): static
@@ -535,16 +572,28 @@ class Slider extends Field implements Contracts\HasNestedRecursiveValidationRule
             ->merge($this->getExtraAlpineAttributes(), escape: false)
             ->class([
                 'fi-fo-slider',
+                'fi-async-component-content',
                 'fi-fo-slider-has-pips' => $pipsMode,
                 'fi-fo-slider-has-tooltips' => $this->hasTooltips(),
                 'fi-fo-slider-vertical' => $isVertical,
             ]);
+        $accessibilityAttributes = $attributes
+            ->merge([
+                'aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby'],
+                'aria-invalid' => $this->isMultiple() ? null : $this->getAccessibilityAttributes()['aria-invalid'],
+            ], escape: false)
+            ->only(['aria-describedby', 'aria-invalid']);
 
         $alpineComponentSrc = FilamentAsset::getAlpineComponentSrc('slider', 'filament/forms');
 
         ob_start(); ?>
 
+        <div hidden data-field-accessibility <?= $accessibilityAttributes->toHtml() ?>></div>
         <div
+            x-bind:inert="isLoading"
+            x-bind:aria-hidden="isLoading"
+            inert
+            aria-hidden="true"
             x-load
             x-load-src="<?= e($alpineComponentSrc) ?>"
             x-data="sliderFormComponent({
@@ -577,7 +626,15 @@ class Slider extends Field implements Contracts\HasNestedRecursiveValidationRule
             <?= $attributes->toHtml() ?>
         ></div>
 
-        <?php return $this->wrapEmbeddedHtml(ob_get_clean(), inlineLabelVerticalAlignment: VerticalAlignment::Center, labelTag: 'div');
+        <?php return $this->wrapEmbeddedHtml(
+            $this->wrapAsyncComponentHtml(
+                ob_get_clean(),
+                key: $livewireKey . '.' . md5(serialize([$isDisabled])),
+            ),
+            extraWrapperAttributes: ['class' => 'fi-fo-slider-wrp'],
+            inlineLabelVerticalAlignment: VerticalAlignment::Center,
+            labelTag: 'div',
+        );
     }
 
     /**

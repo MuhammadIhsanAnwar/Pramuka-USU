@@ -1,20 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Desactivar',
 
     'modal' => [
 
-        'heading' => 'Desactivar l\'aplicació d\'autenticació',
+        'heading' => "Desactivar l'aplicació d'autenticació",
 
-        'description' => 'Estàs segur que vols deixar de fer servir l\'aplicació d\'autenticació? Desactivar-la eliminarà una capa addicional de seguretat del teu compte.',
+        'description' => "Estàs segur que vols deixar de fer servir l'aplicació d'autenticació? Desactivar-la eliminarà una capa addicional de seguretat del teu compte.",
 
         'form' => [
+            'password' => [
+                'label' => 'Contrasenya actual',
+                'validation_attribute' => 'contrasenya actual',
+            ],
 
             'code' => [
 
-                'label' => 'Introdueix el codi de 6 dígits de l\'aplicació d\'autenticació',
+                'label' => "Introdueix el codi de 6 dígits de l'aplicació d'autenticació",
 
                 'validation_attribute' => 'codi',
 
@@ -57,7 +63,7 @@ return [
         'actions' => [
 
             'submit' => [
-                'label' => 'Desactivar l\'aplicació d\'autenticació',
+                'label' => "Desactivar l'aplicació d'autenticació",
             ],
 
         ],
@@ -67,7 +73,7 @@ return [
     'notifications' => [
 
         'disabled' => [
-            'title' => 'L\'aplicació d\'autenticació ha estat desactivada',
+            'title' => "L'aplicació d'autenticació ha estat desactivada",
         ],
 
     ],

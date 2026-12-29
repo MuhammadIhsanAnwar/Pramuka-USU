@@ -1,6 +1,47 @@
 <?php
 
+declare(strict_types=1);
+
 return [
+
+    'callout' => [
+
+        'statuses' => [
+            'danger' => 'Chyba:',
+            'info' => 'Informace:',
+            'success' => 'Úspěch:',
+            'warning' => 'Upozornění:',
+        ],
+
+    ],
+
+    'section' => [
+
+        'actions' => [
+
+            'collapse' => [
+                'label' => 'Sbalit sekci',
+            ],
+
+            'expand' => [
+                'label' => 'Rozbalit sekci',
+            ],
+
+        ],
+
+    ],
+
+    'tabs' => [
+
+        'actions' => [
+
+            'more' => [
+                'label' => 'Další záložky',
+            ],
+
+        ],
+
+    ],
 
     'wizard' => [
 
@@ -12,6 +53,19 @@ return [
 
             'next_step' => [
                 'label' => 'Další',
+            ],
+
+        ],
+
+        'header' => [
+
+            'step' => [
+
+                'statuses' => [
+                    'completed' => 'Dokončeno',
+                    'upcoming' => 'Nedokončeno',
+                ],
+
             ],
 
         ],

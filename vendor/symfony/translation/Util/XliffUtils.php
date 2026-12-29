@@ -60,9 +60,20 @@ class XliffUtils
     {
         $xliffVersion = static::getVersionNumber($dom);
         $internalErrors = libxml_use_internal_errors(true);
+        $pendingErrors = libxml_get_errors();
 
-        if (!@$dom->schemaValidateSource(self::getSchema($xliffVersion))) {
-            return self::getXmlErrors($internalErrors);
+        // the subset compiles ten times faster than the full XLIFF 1.2 schema, and the documents it accepts are valid against the full schema too
+        if ('1.2' !== $xliffVersion || !@$dom->schemaValidateSource(file_get_contents(__DIR__.'/../Resources/schemas/xliff-core-1.2-subset.xsd'))) {
+            $schema = self::getSchema($xliffVersion);
+            if ('2.2' === $xliffVersion && 'urn:oasis:names:tc:xliff:document:2.0' === $dom->documentElement->namespaceURI) {
+                // Keep accepting XLIFF 2.2 files written with the legacy 2.0 namespace.
+                $schema = str_replace('urn:oasis:names:tc:xliff:document:2.2', 'urn:oasis:names:tc:xliff:document:2.0', $schema);
+            }
+            libxml_clear_errors();
+
+            if (!@$dom->schemaValidateSource($schema)) {
+                return self::getXmlErrors($internalErrors, $pendingErrors);
+            }
         }
 
         $dom->normalizeDocument();
@@ -130,11 +141,21 @@ class XliffUtils
      */
     private static function fixXmlLocation(string $schemaSource, string $xmlUri): string
     {
-        $path = __DIR__.'/../Resources/schemas/xml.xsd';
+        static $newPath;
 
-        if (0 === stripos($path, 'phar://')) {
-            if ($tmpfile = tempnam(sys_get_temp_dir(), 'symfony')) {
+        if (null === $newPath) {
+            $path = __DIR__.'/../Resources/schemas/xml.xsd';
+
+            if (0 !== stripos($path, 'phar://')) {
+                $newPath = self::getFileUrl($path);
+            } elseif ($tmpfile = tempnam(sys_get_temp_dir(), 'symfony')) {
                 copy($path, $tmpfile);
+                $pid = getmypid();
+                register_shutdown_function(static function () use ($tmpfile, $pid) {
+                    if (getmypid() === $pid) {
+                        @unlink($tmpfile);
+                    }
+                });
                 $newPath = self::getFileUrl($tmpfile);
             } else {
                 $parts = explode('/', '\\' === \DIRECTORY_SEPARATOR ? str_replace('\\', '/', $path) : $path);
@@ -142,8 +163,6 @@ class XliffUtils
                 $drive = '\\' === \DIRECTORY_SEPARATOR ? array_shift($parts).'/' : '';
                 $newPath = 'phar:///'.$drive.implode('/', array_map('rawurlencode', $parts));
             }
-        } else {
-            $newPath = self::getFileUrl($path);
         }
 
         return str_replace($xmlUri, $newPath, $schemaSource);
@@ -152,10 +171,10 @@ class XliffUtils
     /**
      * Returns the XML errors of the internal XML parser.
      */
-    private static function getXmlErrors(bool $internalErrors): array
+    private static function getXmlErrors(bool $internalErrors, array $pendingErrors): array
     {
         $errors = [];
-        foreach (libxml_get_errors() as $error) {
+        foreach ([...$pendingErrors, ...libxml_get_errors()] as $error) {
             $errors[] = [
                 'level' => \LIBXML_ERR_WARNING == $error->level ? 'WARNING' : 'ERROR',
                 'code' => $error->code,

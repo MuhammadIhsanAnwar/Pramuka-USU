@@ -3,28 +3,16 @@
 namespace Filament\Pages\Dashboard\Concerns;
 
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 
 trait HasFiltersForm /** @phpstan-ignore trait.unused */
 {
     use HasFilters;
 
-    public function bootedHasFiltersForm(): void
+    #[Unexposed]
+    public function defaultFiltersForm(Schema $schema): Schema
     {
-        $this->cacheSchema('filtersForm', $this->getFiltersForm());
-    }
-
-    public function filtersForm(Schema $schema): Schema
-    {
-        return $schema;
-    }
-
-    public function getFiltersForm(): Schema
-    {
-        if ((! $this->isCachingSchemas) && $this->hasCachedSchema('filtersForm')) {
-            return $this->getSchema('filtersForm');
-        }
-
-        $schema = $this->makeSchema()
+        return $schema
             ->columns([
                 'md' => 2,
                 'xl' => 3,
@@ -33,7 +21,17 @@ trait HasFiltersForm /** @phpstan-ignore trait.unused */
             ->extraAttributes(['wire:partial' => 'table-filters-form'])
             ->live()
             ->statePath('filters');
+    }
 
-        return $this->filtersForm($schema);
+    #[Unexposed]
+    public function filtersForm(Schema $schema): Schema
+    {
+        return $schema;
+    }
+
+    #[Unexposed]
+    public function getFiltersForm(): Schema
+    {
+        return $this->getSchema('filtersForm');
     }
 }

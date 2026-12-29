@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Поново генеришите кодове за опоравак',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Или унесите тренутну лозинку',
+                'label' => 'Унесите тренутну лозинку',
 
                 'validation_attribute' => 'лозинка',
 

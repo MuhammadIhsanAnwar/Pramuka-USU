@@ -18,10 +18,12 @@ trait HasPreview
 
     public function hasPreview(): bool
     {
-        return (bool) filled($this->evaluate($this->preview));
+        return filled($this->evaluate($this->preview));
     }
 
     /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
      * @param  array<string, mixed>  $data
      */
     public function renderPreview(array $data): View

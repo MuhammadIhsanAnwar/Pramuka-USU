@@ -77,6 +77,8 @@ trait CanOpenModal
 
     protected string | Htmlable | Closure | null $modalDescription = null;
 
+    protected string | Htmlable | Closure | null $modalEyebrow = null;
+
     protected Width | string | Closure | null $modalWidth = null;
 
     protected bool | Closure | null $hasModal = null;
@@ -92,6 +94,8 @@ trait CanOpenModal
     protected bool | Closure | null $isModalClosedByEscaping = null;
 
     protected bool | Closure | null $isModalAutofocused = null;
+
+    protected bool | Closure | null $hasUnsavedChangesAlert = null;
 
     protected string | BackedEnum | Htmlable | Closure | null $modalIcon = null;
 
@@ -117,6 +121,13 @@ trait CanOpenModal
     public function closeModalByEscaping(bool | Closure | null $condition = true): static
     {
         $this->isModalClosedByEscaping = $condition;
+
+        return $this;
+    }
+
+    public function unsavedChangesAlert(bool | Closure | null $condition = true): static
+    {
+        $this->hasUnsavedChangesAlert = $condition;
 
         return $this;
     }
@@ -323,6 +334,13 @@ trait CanOpenModal
         return $this;
     }
 
+    public function modalEyebrow(string | Htmlable | Closure | null $eyebrow = null): static
+    {
+        $this->modalEyebrow = $eyebrow;
+
+        return $this;
+    }
+
     /**
      * @deprecated Use `modalDescription()` instead.
      */
@@ -376,7 +394,7 @@ trait CanOpenModal
             $actions = [];
 
             foreach ($this->evaluate($this->modalFooterActions) as $modalAction) {
-                $actions[$modalAction->getName()] = $this->prepareModalAction($modalAction);
+                $actions[$modalAction->getName()] = $this->prepareModalAction($modalAction->getClone());
             }
 
             return $this->cachedModalFooterActions = $actions;
@@ -384,7 +402,7 @@ trait CanOpenModal
 
         $actions = [];
 
-        if ($submitAction = $this->getModalSubmitAction()) {
+        if (($submitAction = $this->getModalSubmitAction()) instanceof Action) {
             $actions['submit'] = $submitAction;
         }
 
@@ -393,7 +411,7 @@ trait CanOpenModal
             ...$this->getExtraModalFooterActions(),
         ];
 
-        if ($cancelAction = $this->getModalCancelAction()) {
+        if (($cancelAction = $this->getModalCancelAction()) instanceof Action) {
             $actions['cancel'] = $cancelAction;
         }
 
@@ -440,7 +458,7 @@ trait CanOpenModal
 
         foreach ($this->modalActions as $action) {
             foreach (Arr::wrap($this->evaluate($action)) as $modalAction) {
-                $actions[$modalAction->getName()] = $this->prepareModalAction($modalAction);
+                $actions[$modalAction->getName()] = $this->prepareModalAction($modalAction->getClone());
             }
         }
 
@@ -556,6 +574,8 @@ trait CanOpenModal
         $actions = [];
 
         foreach ($this->evaluate($this->extraModalFooterActions) as $action) {
+            $action = $action->getClone();
+
             if ($action instanceof ActionGroup) {
                 $actions[] = $this->prepareModalActionGroup($action);
             } else {
@@ -650,6 +670,16 @@ trait CanOpenModal
         return filled($this->getModalDescription());
     }
 
+    public function getModalEyebrow(): string | Htmlable | null
+    {
+        return $this->evaluate($this->modalEyebrow);
+    }
+
+    public function hasModalEyebrow(): bool
+    {
+        return filled($this->getModalEyebrow());
+    }
+
     public function getModalWidth(): Width | string
     {
         if ($width = $this->evaluate($this->modalWidth)) {
@@ -699,6 +729,7 @@ trait CanOpenModal
         }
 
         return $this->hasCustomModalHeading() ||
+            $this->hasModalEyebrow() ||
             $this->hasModalDescription() ||
             $this->hasModalContent() ||
             $this->hasModalContentFooter() ||
@@ -728,6 +759,11 @@ trait CanOpenModal
     public function isModalAutofocused(): bool
     {
         return $this->evaluate($this->isModalAutofocused) ?? ModalComponent::$isAutofocused;
+    }
+
+    public function hasUnsavedChangesAlert(): bool
+    {
+        return (bool) ($this->evaluate($this->hasUnsavedChangesAlert) ?? (! $this->isSchemaDisabled()));
     }
 
     /**

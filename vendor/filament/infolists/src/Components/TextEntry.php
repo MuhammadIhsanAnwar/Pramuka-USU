@@ -5,6 +5,7 @@ namespace Filament\Infolists\Components;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor\Models\Contracts\HasRichContent;
+use Filament\Forms\Components\RichEditor\RichContentAttribute;
 use Filament\Infolists\View\Components\TextEntryComponent\ItemComponent;
 use Filament\Infolists\View\Components\TextEntryComponent\ItemComponent\IconComponent;
 use Filament\Schemas\Components\Contracts\HasAffixActions;
@@ -102,10 +103,11 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
         return $this;
     }
 
-    public function getSize(mixed $state): TextSize | string
+    public function getSize(mixed $state, ?Model $relatedRecord = null): TextSize | string
     {
         $size = $this->evaluate($this->size, [
             'state' => $state,
+            'relatedRecord' => $relatedRecord,
         ]);
 
         if (blank($size)) {
@@ -133,9 +135,12 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
         return (bool) $this->evaluate($this->isBulleted);
     }
 
-    public function isProse(): bool
+    public function isProse(mixed $state = null, ?Model $relatedRecord = null): bool
     {
-        if ($this->evaluate($this->isProse)) {
+        if ($this->evaluate(
+            $this->isProse,
+            $this->getStateEvaluationParameters($state, $relatedRecord, hasState: func_num_args() > 0),
+        )) {
             return true;
         }
 
@@ -185,9 +190,16 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
         $attributes = $this->getExtraAttributeBag()
             ->class([
                 'fi-in-text',
+                'fi-numeric' => $this->isNumeric() || $this->isMoney(),
             ]);
 
-        if (blank($state instanceof Htmlable ? $state->toHtml() : $state)) {
+        $isEmpty = match (true) {
+            $state instanceof RichContentAttribute => $state->isEmpty(),
+            is_array($state) => collect($state)->every(static fn (mixed $stateItem): bool => ($stateItem instanceof RichContentAttribute) && $stateItem->isEmpty()),
+            default => blank($state instanceof Htmlable ? $state->toHtml() : $state),
+        };
+
+        if ($isEmpty) {
             $attributes = $attributes
                 ->merge([
                     'x-tooltip' => filled($tooltip = $this->getEmptyTooltip())
@@ -216,8 +228,8 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
 
         $shouldOpenUrlInNewTab = $this->shouldOpenUrlInNewTab();
 
-        $formatState = function (mixed $stateItem, mixed $formattedState = null) use ($shouldOpenUrlInNewTab): string {
-            $url = $this->getUrl($stateItem);
+        $formatState = function (mixed $stateItem, ?Model $relatedRecord, mixed $formattedState = null) use ($shouldOpenUrlInNewTab): string {
+            $url = $this->getUrl($stateItem, $relatedRecord);
 
             $item = '';
 
@@ -225,7 +237,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
                 $item .= '<a ' . generate_href_html($url, $shouldOpenUrlInNewTab)->toHtml() . '>';
             }
 
-            $item .= e($formattedState ?? $this->formatState($stateItem));
+            $item .= e($formattedState ?? $this->formatState($stateItem, $relatedRecord));
 
             if (filled($url)) {
                 $item .= '</a>';
@@ -236,6 +248,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
 
         /** @var array<mixed> $state */
         $state = Arr::wrap($state);
+        $relatedRecords = $this->getRelatedRecordsForState($state);
 
         $stateCount = count($state);
 
@@ -250,24 +263,35 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
                 (! $isLimitedListExpandable)
             ) {
                 $state = array_slice($state, 0, $listLimit);
+                $relatedRecords = array_slice($relatedRecords, 0, $listLimit);
             }
         }
 
         $isCollapsedList = false;
+        $collapsedListIsMarkdown = false;
+        $collapsedListIsProse = false;
 
         if (($stateCount > 1) && (! $isListWithLineBreaks) && (! $isBadge)) {
+            foreach ($relatedRecords as $stateItemIndex => $relatedRecord) {
+                $stateItem = $state[$stateItemIndex] ?? null;
+                $collapsedListIsMarkdown = $this->isMarkdown($stateItem, $relatedRecord) || $collapsedListIsMarkdown;
+                $collapsedListIsProse = $this->isProse($stateItem, $relatedRecord) || $collapsedListIsProse;
+            }
+
             $state = [
                 implode(
                     ', ',
                     array_map(
-                        fn (mixed $stateItem): string => $formatState($stateItem),
+                        fn (mixed $stateItem, ?Model $relatedRecord): string => $formatState($stateItem, $relatedRecord),
                         $state,
+                        $relatedRecords,
                     ),
                 ),
             ];
+            $relatedRecords = [null];
 
             $stateCount = 1;
-            $formatState = fn (mixed $stateItem, mixed $formattedState = null): string => $stateItem;
+            $formatState = fn (mixed $stateItem, ?Model $relatedRecord, mixed $formattedState = null): string => $stateItem;
             $isCollapsedList = true;
         }
 
@@ -283,61 +307,82 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
         $lineClamp = $this->getLineClamp();
         $iconPosition = $this->getIconPosition();
         $isBulleted = $this->isBulleted();
-        $isProse = $this->isProse();
-        $isMarkdown = $this->isMarkdown();
 
-        $getStateItem = function (mixed $stateItem, mixed $formattedState = null) use ($iconPosition, $isBadge, $isMarkdown, $isProse, $lineClamp): array {
-            $color = $this->getColor($stateItem) ?? ($isBadge ? 'primary' : null);
-            $iconColor = $this->getIconColor($stateItem);
+        $getStateItemData = function (mixed $stateItem, ?Model $relatedRecord) use ($collapsedListIsMarkdown, $collapsedListIsProse, $formatState, $iconPosition, $isBadge, $isCollapsedList, $lineClamp): array {
+            $formattedState = $isCollapsedList ? $stateItem : $this->formatState($stateItem, $relatedRecord);
+            $color = $this->getColor($stateItem, $relatedRecord) ?? ($isBadge ? 'primary' : null);
+            $iconColor = $this->getIconColor($stateItem, $relatedRecord);
 
-            $size = $this->getSize($stateItem);
+            $size = $this->getSize($stateItem, $relatedRecord);
+            $isProse = $isCollapsedList ? $collapsedListIsProse : $this->isProse($stateItem, $relatedRecord);
+            $isMarkdown = $isCollapsedList ? $collapsedListIsMarkdown : $this->isMarkdown($stateItem, $relatedRecord);
 
-            $iconHtml = generate_icon_html($this->getIcon($stateItem), attributes: (new FilamentComponentAttributeBag)
+            $iconHtml = generate_icon_html($this->getIcon($stateItem, $relatedRecord), attributes: (new FilamentComponentAttributeBag)
                 ->color(IconComponent::class, $iconColor), size: match ($size) {
                     TextSize::Medium => IconSize::Medium,
                     TextSize::Large => IconSize::Large,
                     default => IconSize::Small,
                 })?->toHtml();
 
-            $isCopyable = $this->isCopyable($stateItem);
+            $isCopyable = $this->isCopyable($stateItem, $relatedRecord);
 
             if ($isCopyable) {
-                $copyableStateJs = Js::from($this->getCopyableState($stateItem) ?? $formattedState ?? $this->formatState($stateItem));
-                $copyMessageJs = Js::from($this->getCopyMessage($stateItem));
-                $copyMessageDurationJs = Js::from($this->getCopyMessageDuration($stateItem));
+                $copyableState = $this->getCopyableState($stateItem, $relatedRecord) ?? $formattedState;
+
+                // JSON cannot encode `INF` or `NAN`, so they are copied as text.
+                if (is_float($copyableState) && (! is_finite($copyableState))) {
+                    $copyableState = (string) $copyableState;
+                }
+
+                $copyableStateJs = Js::from($copyableState);
+                $copyMessageJs = Js::from($this->getCopyMessage($stateItem, $relatedRecord));
+                $copyMessageDurationJs = Js::from($this->getCopyMessageDuration($stateItem, $relatedRecord));
+                $copyLabelJs = Js::from(__('filament::components/copyable.label', [
+                    'label' => ($formattedState instanceof Htmlable)
+                        ? html_entity_decode(strip_tags($formattedState->toHtml()), ENT_QUOTES | ENT_HTML5)
+                        : ($isCollapsedList ? html_entity_decode(strip_tags($formattedState), ENT_QUOTES | ENT_HTML5) : $formattedState),
+                ]));
+                $copyFailureMessageJs = Js::from(__('filament::components/copyable.messages.failed'));
             }
 
-            $tooltip = $this->getTooltip($stateItem);
+            $tooltip = $this->getTooltip($stateItem, $relatedRecord);
 
             return [
                 'attributes' => (new FilamentComponentAttributeBag)
                     ->class([
                         'fi-in-text-item',
                         'fi-prose' => $isProse || $isMarkdown,
-                        (($fontFamily = $this->getFontFamily($stateItem)) instanceof FontFamily) ? "fi-font-{$fontFamily->value}" : (is_string($fontFamily) ? $fontFamily : ''),
+                        (($fontFamily = $this->getFontFamily($stateItem, $relatedRecord)) instanceof FontFamily) ? "fi-font-{$fontFamily->value}" : (is_string($fontFamily) ? $fontFamily : ''),
                     ])
                     ->when(
                         ! $isBadge,
                         fn (ComponentAttributeBag $attributes) => $attributes
                             ->class([
                                 ($size instanceof TextSize) ? "fi-size-{$size->value}" : $size,
-                                (($weight = $this->getWeight($stateItem)) instanceof FontWeight) ? "fi-font-{$weight->value}" : (is_string($weight) ? $weight : ''),
+                                (($weight = $this->getWeight($stateItem, $relatedRecord)) instanceof FontWeight) ? "fi-font-{$weight->value}" : (is_string($weight) ? $weight : ''),
                             ])
                             ->when($lineClamp, fn (ComponentAttributeBag $attributes) => $attributes->style([
                                 "--line-clamp: {$lineClamp}",
                             ]))
-                            ->color(ItemComponent::class, $color)
+                            ->color(ItemComponent::class, $color),
                     ),
                 'contentAttributes' => ($isBadge || $isCopyable || filled($tooltip))
                     ? (new FilamentComponentAttributeBag)
                         ->merge([
+                            'x-data' => $isCopyable ? 'filamentCopyable' : null,
+                            'x-bind' => $isCopyable ? 'bindings' : null,
+                            'x-bind:aria-label' => $isCopyable ? "isStandalone ? {$copyLabelJs} : null" : null,
                             'x-on:click' => $isCopyable
                                 ? <<<JS
-                                window.navigator.clipboard.writeText({$copyableStateJs})
-                                \$tooltip({$copyMessageJs}, {
-                                    theme: \$store.theme,
-                                    timeout: {$copyMessageDurationJs},
-                                })
+                                if (isStandalone) {
+                                    copy({$copyableStateJs}, {$copyMessageJs}, {$copyMessageDurationJs}, {$copyFailureMessageJs})
+                                } else {
+                                    window.navigator.clipboard.writeText({$copyableStateJs})
+                                    \$tooltip({$copyMessageJs}, {
+                                        theme: \$store.theme,
+                                        timeout: {$copyMessageDurationJs},
+                                    })
+                                }
                                 JS
                                 : null,
                             'x-tooltip' => filled($tooltip)
@@ -358,11 +403,12 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
                                     'fi-badge',
                                     ($size instanceof TextSize) ? "fi-size-{$size->value}" : $size,
                                 ])
-                                ->color(BadgeComponent::class, $color ?? 'primary')
+                                ->color(BadgeComponent::class, $color ?? 'primary'),
                         )
                     : null,
                 'iconAfterHtml' => ($iconPosition === IconPosition::After) ? $iconHtml : '',
                 'iconBeforeHtml' => ($iconPosition === IconPosition::Before) ? $iconHtml : '',
+                'html' => $formatState($stateItem, $relatedRecord, $formattedState),
             ];
         };
 
@@ -381,32 +427,33 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
         if (
             ($stateCount === 1) &&
             (! $isBulleted) &&
-            empty($prefixActions) &&
-            empty($suffixActions)
+            $prefixActions === [] &&
+            $suffixActions === []
         ) {
             $stateItem = Arr::first($state);
-            $stateItemFormattedState = $isCollapsedList ? null : $this->formatState($stateItem);
+            $relatedRecord = Arr::first($relatedRecords);
             [
                 'attributes' => $stateItemAttributes,
                 'contentAttributes' => $stateItemContentAttributes,
+                'html' => $stateItemHtml,
                 'iconAfterHtml' => $stateItemIconAfterHtml,
                 'iconBeforeHtml' => $stateItemIconBeforeHtml,
-            ] = $getStateItem($stateItem, $stateItemFormattedState);
+            ] = $getStateItemData($stateItem, $relatedRecord);
 
             ob_start(); ?>
 
             <div <?= $attributes
                 ->merge($stateItemAttributes->getAttributes(), escape: false)
                 ->toHtml() ?>>
-                <?php if ($stateItemContentAttributes) { ?>
+                <?php if ($stateItemContentAttributes instanceof FilamentComponentAttributeBag) { ?>
                 <span <?= $stateItemContentAttributes->toHtml() ?>>
                 <?php } ?>
 
                 <?= $stateItemIconBeforeHtml ?>
-                <?= $formatState($stateItem, $stateItemFormattedState) ?>
+                <?= $stateItemHtml ?>
                 <?= $stateItemIconAfterHtml ?>
 
-                <?php if ($stateItemContentAttributes) { ?>
+                <?php if ($stateItemContentAttributes instanceof FilamentComponentAttributeBag) { ?>
                     </span>
             <?php } ?>
             </div>
@@ -435,7 +482,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
             ob_start(); ?>
 
             <div <?= $attributes->toHtml() ?>>
-                <?php if ($prefixActions) { ?>
+                <?php if ($prefixActions !== []) { ?>
                     <div class="fi-in-text-affix">
                         <?php foreach ($prefixActions as $prefixAction) { ?>
                             <?= $prefixAction->toHtml() ?>
@@ -450,14 +497,14 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
                 <ul>
                     <?php $stateIteration = 1; ?>
 
-                    <?php foreach ($state as $stateItem) { ?>
-                        <?php $stateItemFormattedState = $isCollapsedList ? null : $this->formatState($stateItem); ?>
+                    <?php foreach ($state as $stateItemIndex => $stateItem) { ?>
                         <?php [
                             'attributes' => $stateItemAttributes,
                             'contentAttributes' => $stateItemContentAttributes,
+                            'html' => $stateItemHtml,
                             'iconAfterHtml' => $stateItemIconAfterHtml,
                             'iconBeforeHtml' => $stateItemIconBeforeHtml,
-                        ] = $getStateItem($stateItem, $stateItemFormattedState); ?>
+                        ] = $getStateItemData($stateItem, $relatedRecords[$stateItemIndex] ?? null); ?>
 
                         <li
                             <?php if ($stateIteration > $listLimit) { ?>
@@ -467,15 +514,15 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
                             <?php } ?>
                             <?= $stateItemAttributes->toHtml() ?>
                         >
-                            <?php if ($stateItemContentAttributes) { ?>
+                            <?php if ($stateItemContentAttributes instanceof FilamentComponentAttributeBag) { ?>
                             <span <?= $stateItemContentAttributes->toHtml() ?>>
                             <?php } ?>
 
                             <?= $stateItemIconBeforeHtml ?>
-                            <?= $formatState($stateItem, $stateItemFormattedState) ?>
+                            <?= $stateItemHtml ?>
                             <?= $stateItemIconAfterHtml ?>
 
-                            <?php if ($stateItemContentAttributes) { ?>
+                            <?php if ($stateItemContentAttributes instanceof FilamentComponentAttributeBag) { ?>
                                 </span>
                         <?php } ?>
                         </li>
@@ -525,7 +572,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
                     </div>
                 <?php } ?>
 
-                <?php if ($suffixActions) { ?>
+                <?php if ($suffixActions !== []) { ?>
                     <div class="fi-in-text-affix">
                         <?php foreach ($suffixActions as $suffixAction) { ?>
                             <?= $suffixAction->toHtml() ?>
@@ -540,25 +587,25 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
         ob_start(); ?>
 
         <ul <?= $attributes->toHtml() ?>>
-            <?php foreach ($state as $stateItem) { ?>
-                <?php $stateItemFormattedState = $isCollapsedList ? null : $this->formatState($stateItem); ?>
+            <?php foreach ($state as $stateItemIndex => $stateItem) { ?>
                 <?php [
                     'attributes' => $stateItemAttributes,
                     'contentAttributes' => $stateItemContentAttributes,
+                    'html' => $stateItemHtml,
                     'iconAfterHtml' => $stateItemIconAfterHtml,
                     'iconBeforeHtml' => $stateItemIconBeforeHtml,
-                ] = $getStateItem($stateItem, $stateItemFormattedState); ?>
+                ] = $getStateItemData($stateItem, $relatedRecords[$stateItemIndex] ?? null); ?>
 
                 <li <?= $stateItemAttributes->toHtml() ?>>
-                    <?php if ($stateItemContentAttributes) { ?>
+                    <?php if ($stateItemContentAttributes instanceof FilamentComponentAttributeBag) { ?>
                     <span <?= $stateItemContentAttributes->toHtml() ?>>
                     <?php } ?>
 
                     <?= $stateItemIconBeforeHtml ?>
-                    <?= $formatState($stateItem, $stateItemFormattedState) ?>
+                    <?= $stateItemHtml ?>
                     <?= $stateItemIconAfterHtml ?>
 
-                    <?php if ($stateItemContentAttributes) { ?>
+                    <?php if ($stateItemContentAttributes instanceof FilamentComponentAttributeBag) { ?>
                         </span>
                 <?php } ?>
                 </li>
@@ -578,7 +625,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
      */
     public function avg(string | array | Closure | null $relationship, string | Expression | Closure | null $column): static
     {
-        $this->state(function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
+        $this->state(static function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
             if (blank($record)) {
                 return null;
             }
@@ -599,7 +646,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
      */
     public function counts(string | array | Closure | null $relationships): static
     {
-        $this->state(function (TextEntry $entry, ?Model $record) use ($relationships): int | float | null {
+        $this->state(static function (TextEntry $entry, ?Model $record) use ($relationships): int | float | null {
             if (blank($record)) {
                 return null;
             }
@@ -619,7 +666,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
      */
     public function max(string | array | Closure | null $relationship, string | Expression | Closure | null $column): static
     {
-        $this->state(function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
+        $this->state(static function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
             if (blank($record)) {
                 return null;
             }
@@ -640,7 +687,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
      */
     public function min(string | array | Closure | null $relationship, string | Expression | Closure | null $column): static
     {
-        $this->state(function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
+        $this->state(static function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
             if (blank($record)) {
                 return null;
             }
@@ -661,7 +708,7 @@ class TextEntry extends Entry implements HasAffixActions, HasEmbeddedView
      */
     public function sum(string | array | Closure | null $relationship, string | Expression | Closure | null $column): static
     {
-        $this->state(function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
+        $this->state(static function (TextEntry $entry, ?Model $record) use ($relationship, $column): int | float | null {
             if (blank($record)) {
                 return null;
             }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Återskapa återställningskoder',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Eller, ange ditt nuvarande lösenord',
+                'label' => 'Ange ditt nuvarande lösenord',
 
                 'validation_attribute' => 'lösenord',
 

@@ -68,7 +68,6 @@ abstract class TestDoubleBuilder
             $reflector = new ReflectionClass($this->type);
 
             // @codeCoverageIgnoreStart
-            /** @phpstan-ignore catch.neverThrown */
         } catch (\ReflectionException $e) {
             throw new ReflectionException(
                 $e->getMessage(),
@@ -173,10 +172,16 @@ abstract class TestDoubleBuilder
 
     protected function getTestDouble(?string $testDoubleClassName, bool $mockObject): MockObject|Stub
     {
+        $methods = null;
+
+        if (!$this->emptyMethodsArray) {
+            $methods = $this->methods;
+        }
+
         return (new Generator)->testDouble(
             $this->type,
             $mockObject,
-            !$this->emptyMethodsArray ? $this->methods : null,
+            $methods,
             $this->constructorArgs,
             $testDoubleClassName ?? '',
             $this->originalConstructor,

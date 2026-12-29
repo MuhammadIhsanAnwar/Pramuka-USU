@@ -34,7 +34,7 @@ trait CanBeAuthorized
     public function authorize(mixed $abilities, Model | string | array | null $arguments = null): static
     {
         $abilities = match (true) {
-            $abilities instanceof BackedEnum => $abilities->value,
+            $abilities instanceof BackedEnum => (string) $abilities->value,
             $abilities instanceof UnitEnum => $abilities->name,
             default => $abilities,
         };
@@ -147,16 +147,26 @@ trait CanBeAuthorized
         $arguments = $this->parseAuthorizationArguments($this->authorization['arguments'] ?? []);
         $type = $this->authorization['type'] ?? null;
 
+        $firstDeniedResponse = null;
+
         foreach ($abilities as $ability) {
             $response = Gate::inspect($ability, Arr::wrap($arguments));
 
-            if (($type === 'any') && $response->allowed()) {
-                return $response;
+            if ($type === 'any') {
+                if ($response->allowed()) {
+                    return $response;
+                }
+
+                $firstDeniedResponse ??= $response;
             }
 
             if (($type === 'all') && $response->denied()) {
                 return $response;
             }
+        }
+
+        if ($type === 'any') {
+            return $firstDeniedResponse ?? Response::deny();
         }
 
         return Response::allow();

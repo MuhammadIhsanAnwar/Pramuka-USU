@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Impordi :label',
@@ -72,7 +74,7 @@ return [
     ],
 
     'example_csv' => [
-        'file_name' => ':import-naidis',
+        'file_name' => ':importer-naidis',
     ],
 
     'failure_csv' => [

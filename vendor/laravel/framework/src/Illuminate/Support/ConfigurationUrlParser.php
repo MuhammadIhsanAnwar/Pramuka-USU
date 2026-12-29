@@ -2,10 +2,17 @@
 
 namespace Illuminate\Support;
 
+use Illuminate\Support\Traits\ParsesSqlServerConfigurationUrls;
 use InvalidArgumentException;
+
+use function is_array;
+use function is_null;
+use function is_string;
 
 class ConfigurationUrlParser
 {
+    use ParsesSqlServerConfigurationUrls;
+
     /**
      * The drivers aliases map.
      *
@@ -19,6 +26,8 @@ class ConfigurationUrlParser
         'sqlite3' => 'sqlite',
         'redis' => 'tcp',
         'rediss' => 'tls',
+        'valkey' => 'tcp',
+        'valkeys' => 'tls',
     ];
 
     /**
@@ -37,6 +46,10 @@ class ConfigurationUrlParser
 
         if (! $url) {
             return $config;
+        }
+
+        if ($this->isSqlServerDsn($url)) {
+            return $this->parseSqlServerDsnConfiguration($config, $url);
         }
 
         $rawComponents = $this->parseUrl($url);
@@ -67,7 +80,7 @@ class ConfigurationUrlParser
             'port' => $url['port'] ?? null,
             'username' => $url['user'] ?? null,
             'password' => $url['pass'] ?? null,
-        ], fn ($value) => ! is_null($value));
+        ], fn ($value): bool => ! is_null($value));
     }
 
     /**

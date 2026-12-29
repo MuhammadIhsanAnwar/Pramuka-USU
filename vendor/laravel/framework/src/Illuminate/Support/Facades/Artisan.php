@@ -14,6 +14,7 @@ use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
  * @method static void registerCommand(\Symfony\Component\Console\Command\Command $command)
  * @method static int call(\Symfony\Component\Console\Command\Command|string $command, array $parameters = [], \Symfony\Component\Console\Output\OutputInterface|null $outputBuffer = null)
  * @method static \Illuminate\Foundation\Bus\PendingDispatch queue(string $command, array $parameters = [])
+ * @method static \Symfony\Component\Console\Command\Command|null findCommand(string $name)
  * @method static array all()
  * @method static string output()
  * @method static void bootstrap()
@@ -22,6 +23,8 @@ use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
  * @method static \Illuminate\Foundation\Console\Kernel addCommands(array $commands)
  * @method static \Illuminate\Foundation\Console\Kernel addCommandPaths(array $paths)
  * @method static \Illuminate\Foundation\Console\Kernel addCommandRoutePaths(array $paths)
+ * @method static array|null discoveredCommands()
+ * @method static void alwaysUseDiscoveredCommands(\Closure|null $callback)
  *
  * @see \Illuminate\Foundation\Console\Kernel
  */

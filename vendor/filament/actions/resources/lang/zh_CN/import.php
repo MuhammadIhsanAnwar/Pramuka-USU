@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => '导入 :label',
@@ -61,12 +63,12 @@ return [
 
         'max_rows' => [
             'title' => '上传的 CSV 文件过大',
-            'body' => '一次最多只能导入 1 行记录。|一次最多只能导入 :count 行记录。',
+            'body' => '一次最多只能导入 :count 行记录。',
         ],
 
         'started' => [
             'title' => '导入已开始',
-            'body' => '导入已开始，将在后台处理 1 行数据。|导入已开始，将在后台处理 :count 行数据。',
+            'body' => '导入已开始，将在后台处理 :count 行数据。',
         ],
 
     ],

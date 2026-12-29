@@ -1,8 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'direction' => 'ltr',
+
+    'skip_to_content' => [
+        'label' => '跳至主要内容',
+    ],
 
     'actions' => [
 
@@ -16,6 +22,7 @@ return [
 
         'open_database_notifications' => [
             'label' => '打开通知',
+            'label_with_unread_count' => '通知，:count 条未读',
         ],
 
         'open_user_menu' => [
@@ -36,6 +43,8 @@ return [
 
         'theme_switcher' => [
 
+            'label' => '主题',
+
             'dark' => [
                 'label' => '切换至深色主题',
             ],
@@ -50,6 +59,13 @@ return [
 
         ],
 
+    ],
+    'navigation' => [
+        'label' => '侧边栏导航',
+    ],
+
+    'topbar' => [
+        'label' => '顶部栏',
     ],
 
     'avatar' => [

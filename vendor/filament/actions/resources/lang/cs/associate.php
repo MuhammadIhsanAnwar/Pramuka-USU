@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -25,7 +27,7 @@ return [
                 ],
 
                 'associate_another' => [
-                    'label' => 'Připojit & připojit další',
+                    'label' => 'Připojit a připojit další',
                 ],
 
             ],

@@ -18,8 +18,8 @@ use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag
 use Filament\Support\View\Components\InputComponent\WrapperComponent\IconComponent;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\MessageBag;
-use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\ComponentSlot;
@@ -44,25 +44,27 @@ class Field extends Component implements Contracts\HasValidationRules
 
     protected string $viewIdentifier = 'field';
 
-    const ABOVE_LABEL_SCHEMA_KEY = 'above_label';
+    protected bool $shouldRenderRequiredMarkDescription = true;
 
-    const BELOW_LABEL_SCHEMA_KEY = 'below_label';
+    public const ABOVE_LABEL_SCHEMA_KEY = 'above_label';
 
-    const BEFORE_LABEL_SCHEMA_KEY = 'before_label';
+    public const BELOW_LABEL_SCHEMA_KEY = 'below_label';
 
-    const AFTER_LABEL_SCHEMA_KEY = 'after_label';
+    public const BEFORE_LABEL_SCHEMA_KEY = 'before_label';
 
-    const ABOVE_CONTENT_SCHEMA_KEY = 'above_content';
+    public const AFTER_LABEL_SCHEMA_KEY = 'after_label';
 
-    const BELOW_CONTENT_SCHEMA_KEY = 'below_content';
+    public const ABOVE_CONTENT_SCHEMA_KEY = 'above_content';
 
-    const BEFORE_CONTENT_SCHEMA_KEY = 'before_content';
+    public const BELOW_CONTENT_SCHEMA_KEY = 'below_content';
 
-    const AFTER_CONTENT_SCHEMA_KEY = 'after_content';
+    public const BEFORE_CONTENT_SCHEMA_KEY = 'before_content';
 
-    const ABOVE_ERROR_MESSAGE_SCHEMA_KEY = 'above_error_message';
+    public const AFTER_CONTENT_SCHEMA_KEY = 'after_content';
 
-    const BELOW_ERROR_MESSAGE_SCHEMA_KEY = 'below_error_message';
+    public const ABOVE_ERROR_MESSAGE_SCHEMA_KEY = 'above_error_message';
+
+    public const BELOW_ERROR_MESSAGE_SCHEMA_KEY = 'below_error_message';
 
     final public function __construct(string $name)
     {
@@ -77,7 +79,7 @@ class Field extends Component implements Contracts\HasValidationRules
         $name ??= static::getDefaultName();
 
         if ($name === null) {
-            throw new InvalidArgumentException("Field of class [$fieldClass] must have a unique name, passed to the [make()] method.");
+            throw new InvalidArgumentException("Field of class [{$fieldClass}] must have a unique name, passed to the [make()] method.");
         }
 
         $static = app($fieldClass, ['name' => $name]);
@@ -106,7 +108,7 @@ class Field extends Component implements Contracts\HasValidationRules
     {
         $casts = parent::getDefaultStateCasts();
 
-        if ($enumStateCast = $this->getEnumDefaultStateCast()) {
+        if (($enumStateCast = $this->getEnumDefaultStateCast()) instanceof StateCast) {
             $casts[] = $enumStateCast;
         }
 
@@ -257,10 +259,10 @@ class Field extends Component implements Contracts\HasValidationRules
             $schema
                 ->inline()
                 ->embeddedInParentComponent()
-                ->modifyActionsUsing(fn (Action $action) => $action
+                ->modifyActionsUsing(static fn (Action $action) => $action
                     ->defaultSize(Size::Small)
                     ->defaultView(Action::LINK_VIEW))
-                ->modifyActionGroupsUsing(fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
+                ->modifyActionGroupsUsing(static fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
         }
 
         return $schema;
@@ -281,9 +283,68 @@ class Field extends Component implements Contracts\HasValidationRules
         return $errors->has($statePath);
     }
 
+    public function hasValidationError(): bool
+    {
+        $statePath = $this->getStatePath();
+
+        return $this->hasErrorForPath($statePath) || (
+            ($this instanceof Contracts\HasNestedRecursiveValidationRules)
+            && filled($statePath)
+            && $this->hasErrorForPath("{$statePath}.*")
+        );
+    }
+
     /**
-     * @internal This method is not part of the public API and should not be used. Its parameters may change at any time without notice.
-     *
+     * @return array<string>
+     */
+    public function getDescriptionIds(): array
+    {
+        if ($this->getFieldWrapperView() === 'filament-forms::plain-field-wrapper') {
+            return [];
+        }
+
+        $ids = [];
+
+        if ($helperTextId = $this->getHelperTextId()) {
+            $ids[] = $helperTextId;
+        }
+
+        if ($this->hasValidationError()) {
+            $ids[] = $this->getId() . '-error';
+        }
+
+        if (filled($this->getRequiredDescription())) {
+            $ids[] = $this->getId() . '-required';
+        }
+
+        return $ids;
+    }
+
+    public function getRequiredDescription(): ?string
+    {
+        return null;
+    }
+
+    public function shouldRenderRequiredMarkDescription(): bool
+    {
+        return $this->shouldRenderRequiredMarkDescription
+            && (($this->getFieldWrapperView() === 'filament-forms::plain-field-wrapper') || blank($this->getRequiredDescription()));
+    }
+
+    /**
+     * @return array<string, string | null>
+     */
+    public function getAccessibilityAttributes(): array
+    {
+        $descriptionIds = $this->getDescriptionIds();
+
+        return [
+            'aria-describedby' => $descriptionIds !== [] ? e(implode(' ', $descriptionIds)) : null,
+            'aria-invalid' => $this->hasValidationError() ? 'true' : null,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $extraWrapperAttributes
      */
     public function wrapEmbeddedHtml(
@@ -303,7 +364,7 @@ class Field extends Component implements Contracts\HasValidationRules
             ? view()->shared('errors')->getBag('default')
             : new MessageBag;
 
-        $hasError = filled($statePath) && ($errors->has($statePath) || ($hasNestedRecursiveValidationRules && $errors->has("{$statePath}.*")));
+        $hasError = $this->hasValidationError();
 
         $errorMessage = null;
         $errorMessages = null;
@@ -312,7 +373,7 @@ class Field extends Component implements Contracts\HasValidationRules
             if ($this->shouldShowAllValidationMessages()) {
                 $errorMessages = $errors->has($statePath)
                     ? $errors->get($statePath)
-                    : ($hasNestedRecursiveValidationRules ? $errors->get("{$statePath}.*") : []);
+                    : ($hasNestedRecursiveValidationRules ? Arr::flatten($errors->get("{$statePath}.*")) : []);
 
                 if (count($errorMessages) === 1) {
                     $errorMessage = Arr::first($errorMessages);
@@ -373,17 +434,28 @@ class Field extends Component implements Contracts\HasValidationRules
         $id = $this->getId();
         $isDisabled = $this->isDisabled();
         $label = $this->getLabel();
-        $labelSrOnly = $this->isLabelHidden();
+        $isLabelHidden = $this->isLabelHidden();
         $required = $this->isMarkedAsRequired();
 
         $aboveLabelSchema = $this->getChildSchema(static::ABOVE_LABEL_SCHEMA_KEY)?->toHtmlString();
         $belowLabelSchema = $this->getChildSchema(static::BELOW_LABEL_SCHEMA_KEY)?->toHtmlString();
         $beforeLabelSchema = $this->getChildSchema(static::BEFORE_LABEL_SCHEMA_KEY)?->toHtmlString();
         $afterLabelSchema = $this->getChildSchema(static::AFTER_LABEL_SCHEMA_KEY)?->toHtmlString();
-        $aboveContentSchema = $this->getChildSchema(static::ABOVE_CONTENT_SCHEMA_KEY)?->toHtmlString();
+
+        $aboveContentSchema = $this->getChildSchema(static::ABOVE_CONTENT_SCHEMA_KEY);
+        $hasAboveContentSchema = $this->hasChildSchemaConfiguration(static::ABOVE_CONTENT_SCHEMA_KEY) || $aboveContentSchema instanceof Schema;
+        $aboveContentSchema = $aboveContentSchema?->toHtmlString();
+
         $belowContentSchema = $this->getChildSchema(static::BELOW_CONTENT_SCHEMA_KEY)?->toHtmlString();
-        $beforeContentSchema = $this->getChildSchema(static::BEFORE_CONTENT_SCHEMA_KEY)?->toHtmlString();
-        $afterContentSchema = $this->getChildSchema(static::AFTER_CONTENT_SCHEMA_KEY)?->toHtmlString();
+
+        $beforeContentSchema = $this->getChildSchema(static::BEFORE_CONTENT_SCHEMA_KEY);
+        $hasBeforeContentSchema = $this->hasChildSchemaConfiguration(static::BEFORE_CONTENT_SCHEMA_KEY) || $beforeContentSchema instanceof Schema;
+        $beforeContentSchema = $beforeContentSchema?->toHtmlString();
+
+        $afterContentSchema = $this->getChildSchema(static::AFTER_CONTENT_SCHEMA_KEY);
+        $hasAfterContentSchema = $this->hasChildSchemaConfiguration(static::AFTER_CONTENT_SCHEMA_KEY) || $afterContentSchema instanceof Schema;
+        $afterContentSchema = $afterContentSchema?->toHtmlString();
+
         $aboveErrorMessageSchema = $this->getChildSchema(static::ABOVE_ERROR_MESSAGE_SCHEMA_KEY)?->toHtmlString();
         $belowErrorMessageSchema = $this->getChildSchema(static::BELOW_ERROR_MESSAGE_SCHEMA_KEY)?->toHtmlString();
 
@@ -402,7 +474,7 @@ class Field extends Component implements Contracts\HasValidationRules
         ob_start(); ?>
 
         <div data-field-wrapper <?= $wrapperAttributes->toHtml() ?>>
-            <?php if (filled($label) && $labelSrOnly) { ?>
+            <?php if (filled($label) && $isLabelHidden) { ?>
                 <<?= $labelTag ?>
                     <?php if ($labelTag === 'label') { ?>
                         for="<?= e($id) ?>"
@@ -415,7 +487,7 @@ class Field extends Component implements Contracts\HasValidationRules
                 </<?= $labelTag ?>>
             <?php } ?>
 
-            <?php if ((filled($label) && (! $labelSrOnly)) || $hasInlineLabel || $aboveLabelSchema || $belowLabelSchema || $beforeLabelSchema || $afterLabelSchema || $labelPrefix || $labelSuffix) { ?>
+            <?php if ((filled($label) && (! $isLabelHidden)) || $hasInlineLabel || $aboveLabelSchema instanceof HtmlString || $belowLabelSchema instanceof HtmlString || $beforeLabelSchema instanceof HtmlString || $afterLabelSchema instanceof HtmlString || $labelPrefix || $labelSuffix) { ?>
                 <div
                     <?= (new FilamentComponentAttributeBag)->class([
                         'fi-fo-field-label-col',
@@ -432,7 +504,7 @@ class Field extends Component implements Contracts\HasValidationRules
                     >
                         <?= $beforeLabelSchema?->toHtml() ?>
 
-                        <?php if ((filled($label) && (! $labelSrOnly)) || $labelPrefix || $labelSuffix) { ?>
+                        <?php if ((filled($label) && (! $isLabelHidden)) || $labelPrefix || $labelSuffix) { ?>
                             <<?= $labelTag ?>
                                 <?php if ($labelTag === 'label') { ?>
                                     for="<?= e($id) ?>"
@@ -443,9 +515,9 @@ class Field extends Component implements Contracts\HasValidationRules
                             >
                                 <?= e($labelPrefix) ?>
 
-                                <?php if (filled($label) && (! $labelSrOnly)) { ?>
+                                <?php if (filled($label) && (! $isLabelHidden)) { ?>
                                     <span class="fi-fo-field-label-content">
-                                        <?= e($label) ?><?php if ($required && (! $isDisabled)) { ?><sup class="fi-fo-field-label-required-mark">*</sup>
+                                        <?= e($label) ?><?php if ($required && (! $isDisabled)) { ?><sup aria-hidden="true" class="fi-fo-field-label-required-mark">*</sup><?php if ($this->shouldRenderRequiredMarkDescription()) { ?><span class="fi-sr-only"> <?= e(__('filament::components/required-mark.label')) ?></span><?php } ?>
                                         <?php } ?>
                                     </span>
                                 <?php } ?>
@@ -461,13 +533,26 @@ class Field extends Component implements Contracts\HasValidationRules
                 </div>
             <?php } ?>
 
-            <?php if (filled($html) || $hasError || $aboveContentSchema || $belowContentSchema || $beforeContentSchema || $afterContentSchema || $aboveErrorMessageSchema || $belowErrorMessageSchema) { ?>
+            <?php if (filled($html) || $hasError || $aboveContentSchema instanceof HtmlString || $belowContentSchema instanceof HtmlString || $beforeContentSchema instanceof HtmlString || $afterContentSchema instanceof HtmlString || $aboveErrorMessageSchema instanceof HtmlString || $belowErrorMessageSchema instanceof HtmlString) { ?>
                 <div class="fi-fo-field-content-col">
-                    <?= $aboveContentSchema?->toHtml() ?>
+                    <?php if ($hasAboveContentSchema) { ?>
+                        <div class="fi-fo-field-content-slot">
+                            <?= $aboveContentSchema?->toHtml() ?>
+                        </div>
+                    <?php } ?>
 
-                    <?php if ($beforeContentSchema || $afterContentSchema) { ?>
-                        <div class="fi-fo-field-content-ctn">
-                            <?= $beforeContentSchema?->toHtml() ?>
+                    <?php if ($hasBeforeContentSchema || $hasAfterContentSchema) { ?>
+                        <div
+                            <?= (new FilamentComponentAttributeBag)->class([
+                                'fi-fo-field-content-ctn',
+                                'fi-empty' => ! $beforeContentSchema instanceof HtmlString && ! $afterContentSchema instanceof HtmlString,
+                            ])->toHtml() ?>
+                        >
+                            <?php if ($hasBeforeContentSchema) { ?>
+                                <div class="fi-fo-field-content-slot">
+                                    <?= $beforeContentSchema?->toHtml() ?>
+                                </div>
+                            <?php } ?>
 
                             <div class="fi-fo-field-content">
                                 <?= $html ?>
@@ -485,23 +570,23 @@ class Field extends Component implements Contracts\HasValidationRules
                         <?= $aboveErrorMessageSchema?->toHtml() ?>
 
                         <?php if (filled($errorMessages)) { ?>
-                            <ul data-validation-error class="fi-fo-field-wrp-error-list">
-                                <?php foreach ($errorMessages as $errorMsg) { ?>
+                            <ul id="<?= e($id) ?>-error" data-validation-error class="fi-fo-field-wrp-error-list">
+                                <?php foreach ($errorMessages as $validationErrorMessage) { ?>
                                     <li class="fi-fo-field-wrp-error-message">
                                         <?php if ($areHtmlErrorMessagesAllowed) { ?>
-                                            <?= $errorMsg ?>
+                                            <?= $validationErrorMessage ?>
                                         <?php } else { ?>
-                                            <?= e($errorMsg) ?>
+                                            <?= e($validationErrorMessage) ?>
                                         <?php } ?>
                                     </li>
                                 <?php } ?>
                             </ul>
                         <?php } elseif ($areHtmlErrorMessagesAllowed) { ?>
-                            <div data-validation-error class="fi-fo-field-wrp-error-message">
+                            <div id="<?= e($id) ?>-error" data-validation-error class="fi-fo-field-wrp-error-message">
                                 <?= $errorMessage ?>
                             </div>
                         <?php } else { ?>
-                            <p data-validation-error class="fi-fo-field-wrp-error-message">
+                            <p id="<?= e($id) ?>-error" data-validation-error class="fi-fo-field-wrp-error-message">
                                 <?= e($errorMessage) ?>
                             </p>
                         <?php } ?>
@@ -510,13 +595,17 @@ class Field extends Component implements Contracts\HasValidationRules
                     <?php } ?>
                 </div>
             <?php } ?>
+
+            <?php if (filled($requiredDescription = $this->getRequiredDescription())) { ?>
+                <span id="<?= e($id) ?>-required" class="fi-sr-only"><?= e($requiredDescription) ?></span>
+            <?php } ?>
         </div>
 
         <?php return ob_get_clean();
     }
 
     /**
-     * @internal This method is not part of the public API and should not be used. Its parameters may change at any time without notice.
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
      */
     protected function wrapInputHtml(
         string $html,
@@ -561,12 +650,15 @@ class Field extends Component implements Contracts\HasValidationRules
         $loadingIndicatorTarget = $hasLoadingIndicator ? html_entity_decode((string) $wireTarget, ENT_QUOTES) : null;
         $loadingDelay = config('filament.livewire_loading_delay', 'default');
 
-        $hasFocusInputListener = $attributes->has('x-on:focus-input.stop');
-        $canClickPrefixAffix = $hasFocusInputListener && ($prefixIcon || filled($prefix));
-        $canClickSuffixAffix = $hasFocusInputListener && ($suffixIcon || filled($suffix));
+        $canClickPrefixAffix = $prefixIcon || filled($prefix);
+        $canClickSuffixAffix = $suffixIcon || filled($suffix);
 
         $wrapperAttributes = $attributes
             ->except(['wire:target', 'tabindex'])
+            ->merge([
+                'wire:loading.class.delay.' . $loadingDelay => $hasLoadingIndicator ? $attributes->prepends('fi-loading') : null,
+                'wire:target' => $loadingIndicatorTarget,
+            ], escape: false)
             ->class([
                 'fi-input-wrp',
                 'fi-disabled' => (! $hasAlpineClasses) && $isDisabled,
@@ -600,27 +692,15 @@ class Field extends Component implements Contracts\HasValidationRules
                     'fi-input-wrp-prefix-has-label' => filled($prefix),
                 ]);
 
-                if (! $hasPrefix) {
-                    $prefixDivAttributes = $prefixDivAttributes->merge([
-                        'wire:loading.delay.' . $loadingDelay . '.flex' => true,
-                        'wire:target' => $loadingIndicatorTarget,
-                        // Forces the loading indicator to hide once the request completes.
-                        'wire:key' => Str::random(),
-                    ], escape: false);
-                }
-
                 if ($canClickPrefixAffix) {
                     $prefixDivAttributes = $prefixDivAttributes->merge([
-                        'x-on:click' => '$dispatch(\'focus-input\')',
+                        'x-on:click' => "if (! \$event.target.closest('.fi-input-wrp-actions')) \$dispatch('focus-input')",
                     ], escape: false);
                 }
                 ?>
                 <div <?= $prefixDivAttributes->toHtml() ?>>
                     <?php if (count($prefixActions)) { ?>
-                        <div
-                            class="fi-input-wrp-actions"
-                            <?php if ($canClickPrefixAffix) { ?>x-on:click.stop<?php } ?>
-                        >
+                        <div class="fi-input-wrp-actions">
                             <?php foreach ($prefixActions as $prefixAction) { ?>
                                 <?= $prefixAction->toHtml() ?>
                             <?php } ?>
@@ -629,19 +709,11 @@ class Field extends Component implements Contracts\HasValidationRules
 
                     <?= generate_icon_html(
                         $prefixIcon,
-                        attributes: (new FilamentComponentAttributeBag)
-                            ->merge([
-                                'wire:loading.remove.delay.' . $loadingDelay => $hasLoadingIndicator,
-                                'wire:target' => $hasLoadingIndicator ? $loadingIndicatorTarget : false,
-                            ], escape: false)
-                            ->color(IconComponent::class, $prefixIconColor),
+                        attributes: (new FilamentComponentAttributeBag)->color(IconComponent::class, $prefixIconColor),
                     )?->toHtml() ?>
 
                     <?php if ($hasLoadingIndicator) { ?>
-                        <?= generate_loading_indicator_html((new FilamentComponentAttributeBag([
-                            'wire:loading.delay.' . $loadingDelay => $hasPrefix,
-                            'wire:target' => $hasPrefix ? $loadingIndicatorTarget : null,
-                        ]))->color(IconComponent::class, 'gray'))->toHtml() ?>
+                        <?= generate_loading_indicator_html((new FilamentComponentAttributeBag)->color(IconComponent::class, 'gray'))->toHtml() ?>
                     <?php } ?>
 
                     <?php if (filled($prefix)) { ?>
@@ -653,19 +725,12 @@ class Field extends Component implements Contracts\HasValidationRules
             <?php } ?>
 
             <?php
-                $contentCtnAttributes = (new FilamentComponentAttributeBag)->class([
+                $contentContainerAttributes = (new FilamentComponentAttributeBag)->class([
                     'fi-input-wrp-content-ctn',
                     'fi-input-wrp-content-ctn-ps' => $hasLoadingIndicator && (! $hasPrefix) && $hasInlinePrefix,
                 ]);
-
-        if ($hasLoadingIndicator && (! $hasPrefix)) {
-            $contentCtnAttributes = $contentCtnAttributes->merge([
-                'wire:target' => $loadingIndicatorTarget,
-                'wire:loading.delay.' . $loadingDelay . '.class.remove' => $hasInlinePrefix ? 'ps-3' : false,
-            ], escape: false);
-        }
         ?>
-            <div <?= $contentCtnAttributes->toHtml() ?>>
+            <div <?= $contentContainerAttributes->toHtml() ?>>
                 <?= $html ?>
             </div>
 
@@ -678,7 +743,7 @@ class Field extends Component implements Contracts\HasValidationRules
 
                 if ($canClickSuffixAffix) {
                     $suffixDivAttributes = $suffixDivAttributes->merge([
-                        'x-on:click' => '$dispatch(\'focus-input\')',
+                        'x-on:click' => "if (! \$event.target.closest('.fi-input-wrp-actions')) \$dispatch('focus-input')",
                     ], escape: false);
                 }
                 ?>
@@ -691,19 +756,11 @@ class Field extends Component implements Contracts\HasValidationRules
 
                     <?= generate_icon_html(
                         $suffixIcon,
-                        attributes: (new FilamentComponentAttributeBag)
-                            ->merge([
-                                'wire:loading.remove.delay.' . $loadingDelay => $hasLoadingIndicator,
-                                'wire:target' => $hasLoadingIndicator ? $loadingIndicatorTarget : false,
-                            ], escape: false)
-                            ->color(IconComponent::class, $suffixIconColor),
+                        attributes: (new FilamentComponentAttributeBag)->color(IconComponent::class, $suffixIconColor),
                     )?->toHtml() ?>
 
                     <?php if (count($suffixActions)) { ?>
-                        <div
-                            class="fi-input-wrp-actions"
-                            <?php if ($canClickSuffixAffix) { ?>x-on:click.stop<?php } ?>
-                        >
+                        <div class="fi-input-wrp-actions">
                             <?php foreach ($suffixActions as $suffixAction) { ?>
                                 <?= $suffixAction->toHtml() ?>
                             <?php } ?>

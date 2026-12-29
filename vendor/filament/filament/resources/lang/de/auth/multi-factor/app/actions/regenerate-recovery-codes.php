@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Wiederherstellungscodes neu generieren',
@@ -22,13 +24,15 @@ return [
 
                     'invalid' => 'Der eingegebene Code ist ungültig.',
 
+                    'rate_limited' => 'Zu viele Versuche. Bitte versuchen Sie es später erneut.',
+
                 ],
 
             ],
 
             'password' => [
 
-                'label' => 'Oder geben Sie Ihr aktuelles Passwort ein',
+                'label' => 'Geben Sie Ihr aktuelles Passwort ein',
 
                 'validation_attribute' => 'Passwort',
 

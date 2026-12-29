@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'callout' => [
@@ -23,6 +25,18 @@ return [
 
             'expand' => [
                 'label' => 'Laajenna osio',
+            ],
+
+        ],
+
+    ],
+
+    'tabs' => [
+
+        'actions' => [
+
+            'more' => [
+                'label' => 'Lisää välilehtiä',
             ],
 
         ],

@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'ដំណឹង',
+
+        'unread_label' => 'ការជូនដំណឹងមិនទាន់អាន',
 
         'actions' => [
 
@@ -19,8 +23,8 @@ return [
         ],
 
         'empty' => [
-            'heading' => 'គ្នានដំណឹង',
-            'description' => 'សូមពិនិត្យម្តងទៀតនៅពេលក្រោយ.',
+            'heading' => 'គ្មានការជូនដំណឹង',
+            'description' => 'សូមពិនិត្យម្តងទៀតនៅពេលក្រោយ។',
         ],
 
     ],

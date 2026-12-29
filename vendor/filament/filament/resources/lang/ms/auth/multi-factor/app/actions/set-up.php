@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Tetapkan',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Kata laluan semasa',
+                'validation_attribute' => 'kata laluan semasa',
+            ],
 
             'code' => [
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => '프로필',
@@ -53,6 +55,11 @@ return [
 
         'saved' => [
             'title' => '저장 완료',
+        ],
+
+        'throttled' => [
+            'title' => '요청이 너무 많습니다. :seconds초 후에 다시 시도하세요.',
+            'body' => ':seconds초 후에 다시 시도하세요.',
         ],
 
     ],

@@ -47,10 +47,18 @@ class Splitter implements IteratorAggregate
     public function __construct(protected GifDataStream $gif)
     {
         try {
-            $this->loops = $gif->mainApplicationExtension()?->loops() ?: 0;
+            $repetitions = $gif->mainApplicationExtension()?->loops();
         } catch (DecoderException $e) {
             throw new SplitterException('Failed to create instance from ' . GifDataStream::class, previous: $e);
         }
+
+        // the GIF format stores the number of repetitions after the first run, where 0 is
+        // infinite. Without netscape extension the animation runs only once.
+        $this->loops = match ($repetitions) {
+            null => 1,
+            0 => 0,
+            default => $repetitions + 1,
+        };
     }
 
     /**
@@ -146,7 +154,7 @@ class Splitter implements IteratorAggregate
             try {
                 $gif = Builder::canvas(
                     $this->gif->logicalScreenDescriptor()->width(),
-                    $this->gif->logicalScreenDescriptor()->height()
+                    $this->gif->logicalScreenDescriptor()->height(),
                 )->gifDataStream();
             } catch (InvalidArgumentException $e) {
                 throw new SplitterException('Failed to create separate stream resource for each frame', previous: $e);
@@ -159,23 +167,23 @@ class Splitter implements IteratorAggregate
                 $gif->logicalScreenDescriptor()->setGlobalColorTableExistance(true);
 
                 $gif->logicalScreenDescriptor()->setGlobalColorTableSorted(
-                    $this->gif->logicalScreenDescriptor()->globalColorTableSorted()
+                    $this->gif->logicalScreenDescriptor()->globalColorTableSorted(),
                 );
 
                 $gif->logicalScreenDescriptor()->setGlobalColorTableSize(
-                    $this->gif->logicalScreenDescriptor()->globalColorTableSize()
+                    $this->gif->logicalScreenDescriptor()->globalColorTableSize(),
                 );
 
                 $gif->logicalScreenDescriptor()->setBackgroundColorIndex(
-                    $this->gif->logicalScreenDescriptor()->backgroundColorIndex()
+                    $this->gif->logicalScreenDescriptor()->backgroundColorIndex(),
                 );
 
                 $gif->logicalScreenDescriptor()->setPixelAspectRatio(
-                    $this->gif->logicalScreenDescriptor()->pixelAspectRatio()
+                    $this->gif->logicalScreenDescriptor()->pixelAspectRatio(),
                 );
 
                 $gif->logicalScreenDescriptor()->setBitsPerPixel(
-                    $this->gif->logicalScreenDescriptor()->bitsPerPixel()
+                    $this->gif->logicalScreenDescriptor()->bitsPerPixel(),
                 );
             }
 
@@ -193,7 +201,7 @@ class Splitter implements IteratorAggregate
     }
 
     /**
-     * Transform current frames to an a rray of transparency flattened GdImage objects for each frame.
+     * Transform current frames to an array of transparency flattened GdImage objects for each frame.
      *
      * @throws SplitterException
      * @throws CoreException
@@ -203,122 +211,104 @@ class Splitter implements IteratorAggregate
         $frames = $this->unprocessedFramesOrFail();
         $gdImages = $this->extractFrames();
 
-        // non-animated gif files don't need to be flattened
+        // get main image size, any frame (even the first) can be smaller
+        $width = $this->gif->logicalScreenDescriptor()->width();
+        $height = $this->gif->logicalScreenDescriptor()->height();
+
+        // a single frame that covers the whole image doesn't need to be flattened
         // just replace frames with extracted
-        if (count($frames) === 1) {
+        if (count($frames) === 1 && imagesx($gdImages[0]) === $width && imagesy($gdImages[0]) === $height) {
             $this->frames = $gdImages;
 
             return $this;
         }
 
-        // get main image size
-        $width = imagesx($gdImages[0]);
-        $height = imagesy($gdImages[0]);
-        $transparent = imagecolortransparent($gdImages[0]);
+        // base image for the next frame and the area in it that must be cleared
+        $base = null;
+        $clear = null;
 
         foreach ($gdImages as $key => $gdImage) {
             // get meta data of frame
-            $gif = $frames[$key];
-            $descriptor = $gif->firstFrame()?->imageDescriptor();
+            $descriptor = $frames[$key]->firstFrame()?->imageDescriptor();
             $offsetX = $descriptor?->left() ?: 0;
             $offsetY = $descriptor?->top() ?: 0;
             $w = $descriptor?->width() ?: 0;
             $h = $descriptor?->height() ?: 0;
 
-            if (in_array($this->disposalMethod($gif), [DisposalMethod::NONE, DisposalMethod::PREVIOUS])) {
-                if ($key >= 1) {
-                    // create normalized gd image
-                    $canvas = imagecreatetruecolor($width, $height);
-
-                    if ($canvas === false) {
-                        throw new CoreException('Failed to create new image instance for animation frame #' . $key);
-                    }
-
-                    if (imagecolortransparent($gdImage) !== -1) {
-                        $transparent = imagecolortransparent($gdImage);
-                    } else {
-                        $transparent = imagecolorallocatealpha($gdImage, 255, 0, 255, 127);
-                    }
-
-                    if (!is_int($transparent)) {
-                        throw new CoreException(
-                            'Failed to allocate transparent color in animation frame #' . $key,
-                        );
-                    }
-
-                    // fill with transparent
-                    imagefill($canvas, 0, 0, $transparent);
-                    imagecolortransparent($canvas, $transparent);
-                    imagealphablending($canvas, true);
-
-                    // insert last as base
-                    imagecopy(
-                        $canvas,
-                        $gdImages[$key - 1],
-                        0,
-                        0,
-                        0,
-                        0,
-                        $width,
-                        $height
-                    );
-
-                    // insert gd image
-                    imagecopy(
-                        $canvas,
-                        $gdImage,
-                        $offsetX,
-                        $offsetY,
-                        0,
-                        0,
-                        $w,
-                        $h
-                    );
-                } else {
-                    imagealphablending($gdImage, true);
-                    $canvas = $gdImage;
-                }
-            } else {
-                // create normalized gd image
-                $canvas = imagecreatetruecolor($width, $height);
-                if ($canvas === false) {
-                    throw new CoreException('Failed to create new image instance for animation frame #' . $key);
-                }
-
-                if (imagecolortransparent($gdImage) !== -1) {
-                    $transparent = imagecolortransparent($gdImage);
-                } else {
-                    $transparent = imagecolorallocatealpha($gdImage, 255, 0, 255, 127);
-                }
-
-                if (!is_int($transparent)) {
-                    throw new CoreException('Animation frames cannot be converted into GdImage objects');
-                }
-
-                // fill with transparent
-                imagefill($canvas, 0, 0, $transparent);
-                imagecolortransparent($canvas, $transparent);
-                imagealphablending($canvas, true);
-
-                // insert frame gd image
-                imagecopy(
-                    $canvas,
-                    $gdImage,
-                    $offsetX,
-                    $offsetY,
-                    0,
-                    0,
-                    $w,
-                    $h
-                );
+            try {
+                // create normalized, transparency filled canvas
+                $canvas = $this->createTransparentCanvas($width, $height, $gdImage, $key);
+            } catch (InvalidArgumentException $e) {
+                throw new SplitterException('Failed to flatten image', previous: $e);
             }
 
+            if ($base !== null) {
+                // insert last as base
+                imagecopy($canvas, $base, 0, 0, 0, 0, $width, $height);
+            }
+
+            if ($clear !== null) {
+                // remove last frame from base
+                imagealphablending($canvas, false);
+                imagefilledrectangle($canvas, ...$clear, color: imagecolortransparent($canvas));
+                imagealphablending($canvas, true);
+            }
+
+            // insert gd image
+            imagecopy($canvas, $gdImage, $offsetX, $offsetY, 0, 0, $w, $h);
+
             $gdImages[$key] = $canvas;
+
+            // the disposal method of this frame defines what the next frame is drawn on,
+            // "previous" restores the image to the state before this frame was drawn
+            $disposalMethod = $this->disposalMethod($frames[$key]);
+
+            if ($disposalMethod !== DisposalMethod::PREVIOUS) {
+                $base = $canvas;
+                $clear = $disposalMethod === DisposalMethod::BACKGROUND
+                    ? [$offsetX, $offsetY, $offsetX + $w - 1, $offsetY + $h - 1]
+                    : null;
+            }
         }
 
         $this->frames = $gdImages;
 
         return $this;
+    }
+
+    /**
+     * Create a truecolor canvas of given size, filled entirely with a transparent color
+     * resolved from the given gd image.
+     *
+     * @throws InvalidArgumentException
+     * @throws CoreException
+     */
+    private function createTransparentCanvas(int $width, int $height, GdImage $gdImage, int $key): GdImage
+    {
+        if ($width < 1 || $height < 1) {
+            throw new InvalidArgumentException('Width and height must be greater than 0');
+        }
+
+        $canvas = imagecreatetruecolor($width, $height);
+
+        if ($canvas === false) {
+            throw new CoreException('Failed to create new image instance for animation frame #' . $key);
+        }
+
+        $transparent = imagecolortransparent($gdImage) !== -1
+            ? imagecolortransparent($gdImage)
+            : imagecolorallocatealpha($gdImage, 255, 0, 255, 127);
+
+        if (!is_int($transparent)) {
+            throw new CoreException('Failed to allocate transparent color in animation frame #' . $key);
+        }
+
+        imagefill($canvas, 0, 0, $transparent);
+        imagecolortransparent($canvas, $transparent);
+        imagealphablending($canvas, true);
+        imagesavealpha($canvas, true);
+
+        return $canvas;
     }
 
     /**
@@ -353,15 +343,12 @@ class Splitter implements IteratorAggregate
     }
 
     /**
-     * Find and return disposal method of given gif data stream.
-     *
-     * @throws SplitterException
+     * Find and return disposal method of given gif data stream. The graphic control
+     * extension is optional, without it there is no disposal method specified.
      */
     private function disposalMethod(GifDataStream $gif): DisposalMethod
     {
-        $disposalMethod = $gif->firstFrame()?->graphicControlExtension()?->disposalMethod();
-
-        return $disposalMethod ?: throw new SplitterException('Failed to find disposal method in gif data stream');
+        return $gif->firstFrame()?->graphicControlExtension()?->disposalMethod() ?? DisposalMethod::UNDEFINED;
     }
 
     /**

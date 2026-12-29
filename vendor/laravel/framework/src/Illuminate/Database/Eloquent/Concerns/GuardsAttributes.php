@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Initialize;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Support\Str;
+
+use function count;
+use function in_array;
 
 trait GuardsAttributes
 {
@@ -47,11 +52,13 @@ trait GuardsAttributes
     {
         $this->mergeFillable(static::resolveClassAttribute(Fillable::class, 'columns') ?? []);
 
-        if ($this->guarded === ['*']) {
+        $default = $this instanceof Pivot ? [] : ['*'];
+
+        if ($this->guarded === $default) {
             if (static::resolveClassAttribute(Unguarded::class) !== null) {
                 $this->guarded = [];
             } else {
-                $this->guarded = static::resolveClassAttribute(Guarded::class, 'columns') ?? ['*'];
+                $this->guarded = static::resolveClassAttribute(Guarded::class, 'columns') ?? $default;
             }
         }
     }
@@ -231,9 +238,25 @@ trait GuardsAttributes
             return false;
         }
 
-        return $this->getGuarded() == ['*'] ||
-               ! empty(preg_grep('/^'.preg_quote($key, '/').'$/i', $this->getGuarded())) ||
-               ! $this->isGuardableColumn($key);
+        if ($this->getGuarded() == ['*']) {
+            return true;
+        }
+
+        // Normalize the key to match against guarded list by using the same
+        // normalization applied in attribute resolution paths (studly/camel).
+        // This prevents bypass via alternate spellings like 'is-admin' vs 'is_admin'.
+        $normalizedKey = Str::studly($key);
+
+        foreach ($this->getGuarded() as $guardedKey) {
+            // Compare both the raw key (for backward compatibility with exact matches)
+            // and the normalized key (to prevent bypass via delimiter/case variations).
+            if (preg_match('/^'.preg_quote($key, '/').'$/i', $guardedKey) ||
+                preg_match('/^'.preg_quote($normalizedKey, '/').'$/i', Str::studly($guardedKey))) {
+                return true;
+            }
+        }
+
+        return ! $this->isGuardableColumn($key);
     }
 
     /**
@@ -248,7 +271,7 @@ trait GuardsAttributes
             return true;
         }
 
-        if (! isset(static::$guardableColumns[get_class($this)])) {
+        if (! isset(static::$guardableColumns[$this::class])) {
             $columns = $this->getConnection()
                 ->getSchemaBuilder()
                 ->getColumnListing($this->getTable());
@@ -257,10 +280,10 @@ trait GuardsAttributes
                 return true;
             }
 
-            static::$guardableColumns[get_class($this)] = $columns;
+            static::$guardableColumns[$this::class] = $columns;
         }
 
-        return in_array($key, static::$guardableColumns[get_class($this)]);
+        return in_array($key, static::$guardableColumns[$this::class]);
     }
 
     /**

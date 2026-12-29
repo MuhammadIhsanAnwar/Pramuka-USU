@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -32,16 +34,16 @@ return [
 
     'multiple' => [
 
-        'label' => 'Տարանջատել ընտրվածը',
+        'label' => 'Տարանջատել ընտրվածները',
 
         'modal' => [
 
-            'heading' => 'Տարանջատել ընտրված :labelը',
+            'heading' => 'Տարանջատել ընտրված :label',
 
             'actions' => [
 
                 'dissociate' => [
-                    'label' => 'Տարանջատել ընտրվածը',
+                    'label' => 'Տարանջատել',
                 ],
 
             ],

@@ -5,6 +5,10 @@
  * - Added `moveToNextField()` and `moveToPreviousField()` functions, and changed `Tab` and `Shift-Tab` key bindings to only indent the content when there is a selection in the editor. See https://github.com/filamentphp/filament/pull/16144.
  * - Wrapped the indent/outdent operations in `toggleCodeBlock()` in `cm.operation()` so they group into a single CodeMirror undo step. See https://github.com/filamentphp/filament/pull/19890.
  * - Changed `minHeight` and `maxHeight` to apply independently when both options are set. See https://github.com/Ionaru/easy-markdown-editor/issues/413.
+ * - Made the `CodeMirror` scroller keyboard-focusable when `maxHeight` is set so overflowing content can be scrolled with a keyboard. See https://github.com/filamentphp/filament/pull/20258.
+ * - Prevented `CodeMirror` from wrapping the ancestor form's `submit()` method, so detached editors can fully release their form listener during teardown.
+ * - Escaped image preview URLs before assigning them to the `--bg-image` CSS custom property. See https://github.com/filamentphp/filament/pull/21156.
+ * - Checked each line for an image preview once per update, in linear time, instead of matching `/^!\[.*?\]\(.*\)/` once per image marker.
  */
 
 // Some variables
@@ -2530,17 +2534,19 @@ EasyMDE.prototype.render = function (el) {
                 : true,
         autoRefresh:
             options.autoRefresh != undefined ? options.autoRefresh : false,
+        leaveSubmitMethodAlone: true,
     })
 
-    this.codemirror.getScrollerElement().style.minHeight = options.minHeight
+    var scrollerElement = this.codemirror.getScrollerElement()
+
+    scrollerElement.style.minHeight = options.minHeight
 
     if (typeof options.maxHeight !== 'undefined') {
-        this.codemirror
-            .getScrollerElement()
-            .style.setProperty(
-                this.hasExplicitMinHeight ? 'max-height' : 'height',
-                options.maxHeight,
-            )
+        scrollerElement.setAttribute('tabindex', '0')
+        scrollerElement.style.setProperty(
+            this.hasExplicitMinHeight ? 'max-height' : 'height',
+            options.maxHeight,
+        )
     }
 
     if (options.forceSync === true) {
@@ -2599,14 +2605,14 @@ EasyMDE.prototype.render = function (el) {
 
     function assignImageBlockAttributes(parentEl, img) {
         parentEl.setAttribute('data-img-src', img.url)
-        parentEl.setAttribute(
-            'style',
-            '--bg-image:url(' +
-                img.url +
-                ');--width:' +
-                img.naturalWidth +
-                'px;--height:' +
-                calcHeight(img.naturalWidth, img.naturalHeight),
+        parentEl.style.setProperty(
+            '--bg-image',
+            'url(' + CSS.escape(img.url) + ')',
+        )
+        parentEl.style.setProperty('--width', img.naturalWidth + 'px')
+        parentEl.style.setProperty(
+            '--height',
+            calcHeight(img.naturalWidth, img.naturalHeight),
         )
         _vm.codemirror.setSize()
     }
@@ -2616,16 +2622,34 @@ EasyMDE.prototype.render = function (el) {
             return
         }
 
+        var handledLines = new Set()
+
         easyMDEContainer
             .querySelectorAll('.cm-image-marker')
             .forEach(function (e) {
                 var parentEl = e.parentElement
-                if (!parentEl.innerText.match(/^!\[.*?\]\(.*\)/g)) {
+                // Markers on the same line share their parent, so each line is only checked once.
+                if (handledLines.has(parentEl)) {
+                    return
+                }
+                handledLines.add(parentEl)
+
+                var lineText = parentEl.innerText
+                // Matches the same lines as `/^!\[.*?\]\(.*\)/` without backtracking: the line starts with
+                // `![`, followed by `](`, then by `)`, all before the first line break, as `.` does not match line terminators.
+                var firstLineText = lineText.split(/[\n\r\u2028\u2029]/, 1)[0]
+                var urlStart = firstLineText.startsWith('![')
+                    ? firstLineText.indexOf('](', 2)
+                    : -1
+                if (
+                    urlStart === -1 ||
+                    firstLineText.indexOf(')', urlStart + 2) === -1
+                ) {
                     // if img pasted on the same line with other text, don't preview, preview only images on separate line
                     return
                 }
                 if (!parentEl.hasAttribute('data-img-src')) {
-                    var srcAttr = parentEl.innerText.match('\\((.*)\\)') // might require better parsing according to markdown spec
+                    var srcAttr = lineText.match('\\((.*)\\)') // might require better parsing according to markdown spec
                     if (!window.EMDEimagesCache) {
                         window.EMDEimagesCache = {}
                     }

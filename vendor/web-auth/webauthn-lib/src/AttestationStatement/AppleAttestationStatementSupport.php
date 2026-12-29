@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Webauthn\AttestationStatement;
 
+use function array_is_list;
 use function array_key_exists;
 use CBOR\Decoder;
 use CBOR\Normalizable;
 use Cose\Key\Ec2Key;
 use Cose\Key\Key;
 use Cose\Key\RsaKey;
-use function count;
+use function is_array;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use SpomkyLabs\Pki\ASN1\Type\Constructed\Sequence;
 use SpomkyLabs\Pki\ASN1\Type\Primitive\OctetString;
@@ -75,9 +76,9 @@ final class AppleAttestationStatementSupport implements AttestationStatementSupp
         );
         /** @var array<string> $certificates */
         $certificates = $attStmt['x5c'];
-        (is_countable($certificates) ? count(
+        (is_array($certificates) && $certificates !== [] && array_is_list(
             $certificates
-        ) : 0) > 0 || throw AttestationStatementLoadingException::create(
+        )) || throw AttestationStatementLoadingException::create(
             $attestation,
             'The attestation statement value "x5c" must be a list with at least one certificate.'
         );
@@ -108,7 +109,7 @@ final class AppleAttestationStatementSupport implements AttestationStatementSupp
 
         $certificates = $trustPath->certificates;
 
-        //Decode leaf attestation certificate
+        // Decode leaf attestation certificate
         $leaf = $certificates[0];
 
         $this->checkCertificateAndGetPublicKey($leaf, $clientDataJSONHash, $authenticatorData);
@@ -124,7 +125,7 @@ final class AppleAttestationStatementSupport implements AttestationStatementSupp
         string $clientDataHash,
         AuthenticatorData $authenticatorData
     ): void {
-        //Check that authData publicKey matches the public key in the attestation certificate
+        // Check that authData publicKey matches the public key in the attestation certificate
         $attestedCredentialData = $authenticatorData->attestedCredentialData;
         $attestedCredentialData !== null || throw AttestationStatementVerificationException::create(
             'No attested credential data found'
@@ -150,10 +151,10 @@ final class AppleAttestationStatementSupport implements AttestationStatementSupp
             'Unsupported key type'
         );
 
-        /*---------------------------*/
+        /* --------------------------- */
         $cert = Certificate::fromPEM(PEM::fromString($certificate));
 
-        //We check the attested key corresponds to the key in the certificate
+        // We check the attested key corresponds to the key in the certificate
         PEM::fromString($publicKey->asPEM())->string() === $cert->tbsCertificate()
             ->subjectPublicKeyInfo()
             ->toPEM()
@@ -162,7 +163,7 @@ final class AppleAttestationStatementSupport implements AttestationStatementSupp
         $extensions = $cert->tbsCertificate()
             ->extensions();
 
-        //Find Apple Extension with OID "1.2.840.113635.100.8.2" in certificate extensions
+        // Find Apple Extension with OID "1.2.840.113635.100.8.2" in certificate extensions
         $extensions->has(self::OID_APPLE) || throw AttestationStatementVerificationException::create(
             'The certificate extension "' . self::OID_APPLE . '" is missing'
         );

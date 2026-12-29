@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Seadistamine',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Praegune parool',
+                'validation_attribute' => 'praegune parool',
+            ],
 
             'code' => [
 

@@ -2,59 +2,67 @@
 
 namespace Livewire\Features\SupportAuthorization;
 
-use Attribute;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Arr;
 use Livewire\Features\SupportAttributes\Attribute as LivewireAttribute;
 use Livewire\ImplicitlyBoundMethod;
-use UnitEnum;
 
 use function Illuminate\Support\enum_value;
+use function Livewire\wrap;
 
-#[Attribute(Attribute::IS_REPEATABLE | Attribute::TARGET_METHOD)]
+#[\Attribute(\Attribute::IS_REPEATABLE | \Attribute::TARGET_METHOD)]
 class BaseAuthorize extends LivewireAttribute
 {
     use AuthorizesRequests;
 
     public function __construct(
-        public UnitEnum|string $ability,
+        public \UnitEnum|string $ability,
         public array|string|null $argument = null,
     ) {}
 
-    public function call(array $parameters) : void
+    public function call(array $parameters, ?\Closure $returnEarly = null) : bool
     {
-        // Action that does not require a model or class...
-        if (is_null($this->argument)) {
-            $this->authorize($this->ability);
+        $authorized = false;
 
-            return;
-        }
+        wrap($this->component)->tap(function () use ($parameters, &$authorized) {
+            // Authorize defined gate or class name
+            if (is_null($this->argument)) {
+                $this->authorize($this->ability);
 
-        $arguments = Arr::wrap($this->argument);
+                $authorized = true;
+    
+                return;
+            }
+    
+            // Resolve method dependencies lazily, then reuse them for multi-argument authorization checks...
+            $methodDependencies = null;
+            $resolveMethodDependencies = function () use (&$methodDependencies, $parameters): array {
+                return $methodDependencies ??= ImplicitlyBoundMethod::resolveMethodDependencies(
+                    app(),
+                    [$this->component, $this->getName()],
+                    $parameters,
+                );
+            };
+    
+            // Resolve each argument (prioritize method parameters first, then component properties)
+            $resolved = [];
+            foreach (Arr::wrap($this->argument) as $arg) {
+                $resolved[] = $this->resolveArgument($arg, $resolveMethodDependencies);
+            }
+    
+            $this->authorize($this->ability, $resolved);
 
-        // Resolve method dependencies lazily, then reuse them for multi-argument authorization checks...
-        $methodDependencies = null;
-        $resolveMethodDependencies = function () use (&$methodDependencies, $parameters): array {
-            return $methodDependencies ??= ImplicitlyBoundMethod::resolveMethodDependencies(
-                app(),
-                [$this->component, $this->getName()],
-                $parameters,
-            );
-        };
+            $authorized = true;
+        });
 
-        // Resolve each argument (prioritize method parameters first, then component properties)
-        $resolved = [];
-        foreach ($arguments as $arg) {
-            $resolved[] = $this->resolveArgument($arg, $parameters, $resolveMethodDependencies);
-        }
+        // When the component's exception() hook stops propagation, return early,
+        // the same as when $this->authorize() throws inside the method...
+        if (! $authorized && $returnEarly) $returnEarly();
 
-        $this->authorize($this->ability, $resolved);
+        return $authorized;
     }
 
-    /**
-     * Resolve a single argument.
-     */
-    protected function resolveArgument(string $arg, array $parameters, \Closure $resolveMethodDependencies): mixed
+    protected function resolveArgument(string $arg, \Closure $resolveMethodDependencies): mixed
     {
         // Action that does not require a model, for example a 'create' action...
         if (class_exists($arg)) {
@@ -63,7 +71,7 @@ class BaseAuthorize extends LivewireAttribute
 
         // Try method parameter first (prioritized per rules)
         $methodArgument = Arr::first(
-            (new \ReflectionObject($this->component))->getMethod($this->getName())->getParameters(),
+            (new \ReflectionMethod($this->component, $this->getName()))->getParameters(),
             fn (\ReflectionParameter $parameter) : bool => $parameter->getName() === $arg,
         );
 

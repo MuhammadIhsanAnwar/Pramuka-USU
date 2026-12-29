@@ -1,7 +1,6 @@
 ---
 title: Grouping rows
 ---
-import AutoScreenshot from "@components/AutoScreenshot.astro"
 
 ## Introduction
 
@@ -23,7 +22,21 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/grouping" alt="Table with grouping" version="5.x" />
+<AutoScreenshot name="tables/grouping" alt="Table with grouping" />
+
+### Setting the default grouping direction
+
+By default, groups are ordered in ascending order. To use descending order by default, pass the `direction` argument to the `defaultGroup()` method:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->defaultGroup('status', direction: 'desc');
+}
+```
 
 ## Allowing users to choose between groupings
 
@@ -42,7 +55,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/grouping-selectable" alt="Table with selectable grouping" version="5.x" />
+<AutoScreenshot name="tables/grouping-selectable" alt="Table with selectable grouping" />
 
 You can use both `groups()` and `defaultGroup()` together to allow users to choose between different groupings, but have a default grouping set:
 
@@ -148,7 +161,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/grouping-descriptions" alt="Table with group descriptions" version="5.x" />
+<AutoScreenshot name="tables/grouping-descriptions" alt="Table with group descriptions" />
 
 ## Setting a group key
 
@@ -186,7 +199,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/grouping-date" alt="Table with date grouping" version="5.x" />
+<AutoScreenshot name="tables/grouping-date" alt="Table with date grouping" />
 
 ## Collapsible groups
 
@@ -206,7 +219,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/grouping-collapsible" alt="Table with collapsible groups" version="5.x" />
+<AutoScreenshot name="tables/grouping-collapsible" alt="Table with collapsible groups" />
 
 ### Collapsing groups by default
 
@@ -256,7 +269,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/grouping-groups-only" alt="Table with groups only mode" version="5.x" />
+<AutoScreenshot name="tables/grouping-groups-only" alt="Table with groups only mode" />
 
 ## Customizing the Eloquent query ordering behavior
 
@@ -312,6 +325,9 @@ public function table(Table $table): Table
         ]);
 }
 ```
+
+> [!WARNING]
+> When a group uses a relationship and `groupQueryUsing()`, or uses a relationship that returns many records, its [summaries](summaries) join the related table without applying all of the relationship's constraints or the related model's global scopes, such as [tenancy](../users/tenancy) scopes. Only the soft-delete scope is applied. Rows whose related record is hidden by a global scope, or excluded by a relationship constraint, may be included in a group's summary.
 
 ## Customizing the groups dropdown trigger action
 
@@ -379,5 +395,23 @@ public function table(Table $table): Table
     return $table
 		->defaultGroup('status')
         ->groupingDirectionSettingHidden();
+}
+```
+
+## Persisting the grouping in the user's session
+
+To persist the grouping in the user's session, use the `persistGroupInSession()` method:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->groups([
+            'status',
+            'category',
+        ])
+        ->persistGroupInSession();
 }
 ```

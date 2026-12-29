@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => '重置密码',
@@ -31,6 +33,10 @@ return [
     ],
 
     'notifications' => [
+
+        'sent' => [
+            'body' => '账号不存在时，您不会收到邮件。',
+        ],
 
         'throttled' => [
             'title' => '尝试次数过多',

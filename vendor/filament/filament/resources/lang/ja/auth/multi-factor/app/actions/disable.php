@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => '無効化',
@@ -11,6 +13,10 @@ return [
         'description' => '本当に認証アプリの使用を停止しますか？この操作を行うと、アカウントのセキュリティが低下します。',
 
         'form' => [
+            'password' => [
+                'label' => '現在のパスワード',
+                'validation_attribute' => '現在のパスワード',
+            ],
 
             'code' => [
 

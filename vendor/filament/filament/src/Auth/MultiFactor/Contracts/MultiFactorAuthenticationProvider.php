@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Auth\MultiFactor\Contracts;
 
 use Filament\Actions\Action;
@@ -16,7 +18,7 @@ interface MultiFactorAuthenticationProvider
     public function getLoginFormLabel(): string;
 
     /**
-     * @return array<Component| Action>
+     * @return array<Component | Action | ActionGroup>
      */
     public function getManagementSchemaComponents(): array;
 

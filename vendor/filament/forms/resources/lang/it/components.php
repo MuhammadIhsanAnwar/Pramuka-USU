@@ -1,8 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'builder' => [
+
+        'reordering' => [
+            'item' => 'Blocco',
+            'position' => ':label, posizione :position di :count',
+            'moved' => ':label spostato in posizione :position di :count',
+        ],
 
         'actions' => [
 
@@ -104,9 +112,19 @@ return [
 
         ],
 
+        'block_picker' => [
+
+            'no_search_results_message' => 'Nessun blocco corrisponde alla ricerca.',
+
+            'search_prompt' => 'Cerca blocchi',
+
+        ],
+
     ],
 
     'checkbox_list' => [
+
+        'required_description' => "Seleziona almeno un'opzione.",
 
         'actions' => [
 
@@ -122,9 +140,55 @@ return [
 
     ],
 
+    'color_picker' => [
+
+        'panel_label' => 'Selettore colore',
+
+    ],
+
+    'date_time_picker' => [
+
+        'month_select' => [
+            'label' => 'Mese',
+        ],
+
+        'year_input' => [
+            'label' => 'Anno',
+        ],
+
+        'hour_input' => [
+            'label' => 'Ora',
+        ],
+
+        'minute_input' => [
+            'label' => 'Minuti',
+        ],
+
+        'second_input' => [
+            'label' => 'Secondi',
+        ],
+
+    ],
+
     'file_upload' => [
 
+        'placeholder' => 'Nessun file caricato',
+
+        'actions' => [
+
+            'download' => [
+                'label' => 'Scarica',
+            ],
+
+            'open' => [
+                'label' => 'Apri in una nuova scheda',
+            ],
+
+        ],
+
         'editor' => [
+
+            'label' => 'Editor immagini',
 
             'actions' => [
 
@@ -262,8 +326,28 @@ return [
                 'label' => 'Elimina riga',
             ],
 
+            'move_down' => [
+                'label' => 'Sposta giù',
+            ],
+
+            'move_up' => [
+                'label' => 'Sposta su',
+            ],
+
             'reorder' => [
                 'label' => 'Riordina riga',
+            ],
+
+        ],
+
+        'columns' => [
+
+            'actions' => [
+                'label' => 'Azioni',
+            ],
+
+            'reorder' => [
+                'label' => 'Riordina',
             ],
 
         ],
@@ -278,6 +362,12 @@ return [
                 'label' => 'Valore',
             ],
 
+        ],
+
+        'reordering' => [
+            'row' => 'Riga',
+            'position' => ':label, posizione :position di :count',
+            'moved' => ':label spostata in posizione :position di :count',
         ],
 
     ],
@@ -338,6 +428,24 @@ return [
     ],
 
     'repeater' => [
+
+        'reordering' => [
+            'item' => 'Elemento',
+            'position' => ':label, posizione :position di :count',
+            'moved' => ':label spostato in posizione :position di :count',
+        ],
+
+        'columns' => [
+
+            'actions' => [
+                'label' => 'Azioni',
+            ],
+
+            'reorder' => [
+                'label' => 'Riordina',
+            ],
+
+        ],
 
         'actions' => [
 
@@ -425,6 +533,10 @@ return [
 
                 ],
 
+            ],
+
+            'close_panel' => [
+                'label' => 'Chiudi pannello',
             ],
 
             'custom_block' => [
@@ -591,6 +703,28 @@ return [
 
         ],
 
+        'custom_blocks' => [
+
+            'actions' => [
+
+                'delete' => [
+                    'label' => 'Elimina blocco',
+                ],
+
+                'edit' => [
+                    'label' => 'Modifica blocco',
+                ],
+
+            ],
+
+            'no_search_results_message' => 'Nessun blocco corrisponde alla ricerca.',
+
+            'search_label' => 'Cerca blocchi',
+
+            'search_prompt' => 'Cerca blocchi',
+
+        ],
+
         'file_attachments_accepted_file_types_message' => 'I file caricati devono essere di tipo: :values.',
 
         'file_attachments_max_size_message' => 'I file caricati non devono superare i :max kilobyte.',
@@ -604,11 +738,15 @@ return [
             'searching_message' => 'Ricerca in corso...',
         ],
 
+        'toolbar' => [
+            'label' => "Barra degli strumenti dell'editor",
+        ],
+
         'tools' => [
             'align_center' => 'Allinea al centro',
             'align_end' => 'Allinea alla fine',
             'align_justify' => 'Giustifica',
-            'align_start' => 'Allinea all\'inizio',
+            'align_start' => "Allinea all'inizio",
             'attach_files' => 'Allega file',
             'blockquote' => 'Citazione',
             'bold' => 'Grassetto',
@@ -664,6 +802,10 @@ return [
 
         'actions' => [
 
+            'clear' => [
+                'label' => 'Svuota selezione',
+            ],
+
             'create_option' => [
 
                 'label' => 'Crea',
@@ -708,12 +850,18 @@ return [
 
             ],
 
+            'remove_option' => [
+                'label' => 'Rimuovi :label',
+            ],
+
         ],
 
         'boolean' => [
             'true' => 'Si',
             'false' => 'No',
         ],
+
+        'error_message' => 'Non è stato possibile caricare le opzioni. Riprova.',
 
         'loading_message' => 'Caricamento...',
 
@@ -725,13 +873,18 @@ return [
 
         'placeholder' => "Seleziona un'opzione",
 
+        'required_description' => "Seleziona un'opzione.",
+
         'searching_message' => 'Ricerca in corso...',
+
+        'search_label' => 'Cerca',
 
         'search_prompt' => 'Digita per cercare...',
 
     ],
 
     'tags_input' => [
+
         'actions' => [
 
             'delete' => [
@@ -741,6 +894,11 @@ return [
         ],
 
         'placeholder' => 'Nuovo tag',
+
+        'tag_added' => 'Aggiunto: :tag',
+
+        'tag_removed' => 'Rimosso: :tag',
+
     ],
 
     'text_input' => [
@@ -765,6 +923,8 @@ return [
     ],
 
     'toggle_buttons' => [
+
+        'required_description' => "Seleziona almeno un'opzione.",
 
         'boolean' => [
             'true' => 'Si',

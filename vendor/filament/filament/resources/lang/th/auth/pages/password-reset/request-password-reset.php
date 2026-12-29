@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'รีเซ็ตรหัสผ่าน',
@@ -31,6 +33,10 @@ return [
     ],
 
     'notifications' => [
+
+        'sent' => [
+            'body' => 'หากไม่มีบัญชีนี้ในระบบ คุณจะไม่ได้รับอีเมล',
+        ],
 
         'throttled' => [
             'title' => 'จำนวนการขอได้ถึงขีดจำกัดแล้ว',

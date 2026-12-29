@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Regenerează codurile de recuperare',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Sau, introduceți parola curentă',
+                'label' => 'Introduceți parola curentă',
 
                 'validation_attribute' => 'parolă',
 

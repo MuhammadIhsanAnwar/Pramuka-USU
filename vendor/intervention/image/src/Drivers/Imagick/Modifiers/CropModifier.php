@@ -42,9 +42,6 @@ class CropModifier extends GenericCropModifier implements SpecializedInterface
             );
         }
 
-        // save resolution to add it later
-        $resolution = $image->resolution()->perInch();
-
         // define position of the image on the new canvas
         $crop = $this->crop($image);
         $position = [
@@ -57,7 +54,9 @@ class CropModifier extends GenericCropModifier implements SpecializedInterface
             try {
                 $canvas = new Imagick();
                 $canvas->newImage($crop->width(), $crop->height(), $background, 'png');
-                $canvas->setImageResolution($resolution->x(), $resolution->y());
+                $resolution = $frame->native()->getImageResolution();
+                $canvas->setImageResolution($resolution['x'], $resolution['y']);
+                $canvas->setImageUnits($frame->native()->getImageUnits());
                 $canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET); // or ALPHACHANNEL_ACTIVATE?
                 $canvas->setImageColorspace(match ($image->colorspace()::class) {
                     Cmyk::class => Imagick::COLORSPACE_CMYK,
@@ -104,6 +103,16 @@ class CropModifier extends GenericCropModifier implements SpecializedInterface
 
                 // place original frame content onto prepared frame canvas
                 $canvas->compositeImage($frame->native(), Imagick::COMPOSITE_DEFAULT, ...$position);
+
+                $profile = $frame->native()->getImageProfiles('icc')['icc'] ?? null;
+                if ($profile !== null) {
+                    try {
+                        $canvas->profileImage('icc', $profile);
+                    } catch (ImagickException) {
+                        // Keep the crop usable if Imagick rejects the source profile.
+                        $canvas->profileImage('icc', null);
+                    }
+                }
 
                 // add newly built frame to container imagick
                 $imagick->addImage($canvas);

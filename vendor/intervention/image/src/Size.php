@@ -451,13 +451,13 @@ class Size implements SizeInterface, ArrayAccess, IteratorAggregate
      */
     public function offsetExists(mixed $offset): bool
     {
-        return in_array($offset, [0, 1, 'width', 'height']);
+        return in_array($offset, [0, 1, 'width', 'height'], true);
     }
 
     /**
      * {@inheritdoc}
      *
-     * @see ArrayAccess::offsetExists()
+     * @see ArrayAccess::offsetGet()
      *
      * @throws RuntimeException
      */
@@ -473,7 +473,7 @@ class Size implements SizeInterface, ArrayAccess, IteratorAggregate
     /**
      * {@inheritdoc}
      *
-     * @see ArrayAccess::offsetExists()
+     * @see ArrayAccess::offsetSet()
      *
      * @throws RuntimeException
      */
@@ -485,7 +485,7 @@ class Size implements SizeInterface, ArrayAccess, IteratorAggregate
     /**
      * {@inheritdoc}
      *
-     * @see ArrayAccess::offsetExists()
+     * @see ArrayAccess::offsetUnset()
      *
      * @throws RuntimeException
      */

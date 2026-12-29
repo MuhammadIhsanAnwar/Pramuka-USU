@@ -10,6 +10,8 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Builder;
+use Filament\Forms\Components\Repeater;
 use Filament\Notifications\Notification;
 use Filament\Pages\Concerns\CanUseDatabaseTransactions;
 use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
@@ -22,6 +24,8 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Facades\FilamentView;
@@ -32,6 +36,8 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Js;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -56,8 +62,10 @@ class EditRecord extends Page
      */
     public ?array $data = [];
 
+    #[Locked]
     public ?string $previousUrl = null;
 
+    #[Unexposed]
     public static function getNavigationIcon(): string | BackedEnum | Htmlable | null
     {
         return static::$navigationIcon
@@ -65,12 +73,14 @@ class EditRecord extends Page
             ?? Heroicon::OutlinedPencilSquare;
     }
 
+    #[Unexposed]
     public function getBreadcrumb(): string
     {
         return static::$breadcrumb ?? __('filament-panels::resources/pages/edit-record.breadcrumb');
     }
 
-    public static function getNavigationLabel(): string
+    #[Unexposed]
+    public static function getNavigationLabel(): string | Htmlable
     {
         if (filled(static::$navigationLabel)) {
             return static::$navigationLabel;
@@ -79,11 +89,13 @@ class EditRecord extends Page
         return __('filament-panels::resources/pages/edit-record.navigation_label');
     }
 
+    #[Unexposed]
     public function getContentTabLabel(): ?string
     {
         return __('filament-panels::resources/pages/edit-record.content.tab.label');
     }
 
+    #[Unexposed]
     public function mount(int | string $record): void
     {
         $this->record = $this->resolveRecord($record);
@@ -97,9 +109,10 @@ class EditRecord extends Page
 
     protected function authorizeAccess(): void
     {
-        abort_unless(static::getResource()::canEdit($this->getRecord()), 403);
+        static::getResource()::authorizeEdit($this->getRecord());
     }
 
+    #[Unexposed]
     public function hydrate(): void
     {
         $this->authorizeAccess();
@@ -133,6 +146,7 @@ class EditRecord extends Page
     /**
      * @param  array<string>  $statePaths
      */
+    #[Unexposed]
     public function refreshFormData(array $statePaths): void
     {
         $this->form->fillPartially(
@@ -156,6 +170,7 @@ class EditRecord extends Page
         return $data;
     }
 
+    #[Exposed]
     public function save(bool $shouldRedirect = true, bool $shouldSendSavedNotification = true): void
     {
         $this->authorizeAccess();
@@ -165,13 +180,16 @@ class EditRecord extends Page
 
             $this->callHook('beforeValidate');
 
-            $data = $this->form->getState(afterValidate: function (): void {
+            $data = [];
+
+            // Relationships are saved after this callback returns, so they are not saved when it halts.
+            $this->form->getState(afterValidate: function (array $state) use (&$data): void {
                 $this->callHook('afterValidate');
 
                 $this->callHook('beforeSave');
-            });
 
-            $data = $this->mutateFormDataBeforeSave($data);
+                $data = $this->mutateFormDataBeforeSave($state);
+            });
 
             $this->handleRecordUpdate($this->getRecord(), $data);
 
@@ -183,14 +201,23 @@ class EditRecord extends Page
                 $this->rollBackDatabaseTransaction() :
                 $this->commitDatabaseTransaction();
 
+            $this->discardUnsavedRecordChanges($this->getRecord());
+
             return;
         } catch (Throwable $exception) {
             $this->rollBackDatabaseTransaction();
+
+            // Livewire runs the rest of the request's calls after a validation error, but not after other exceptions.
+            if ($exception instanceof ValidationException) {
+                $this->discardUnsavedRecordChanges($this->getRecord());
+            }
 
             throw $exception;
         }
 
         $this->commitDatabaseTransaction();
+
+        $this->discardUnsavedRecordChanges($this->getRecord(), hasSucceeded: true);
 
         $this->rememberData();
 
@@ -203,6 +230,7 @@ class EditRecord extends Page
         }
     }
 
+    #[Unexposed]
     public function saveFormComponentOnly(Component $component): void
     {
         $this->authorizeAccess();
@@ -213,21 +241,50 @@ class EditRecord extends Page
             $this->callHook('beforeValidate');
 
             $oldContainer = $component->getContainer();
+            $container = $oldContainer;
+            $componentToSave = $component;
+            $componentKey = $component->getKey();
 
-            $data = Schema::make($component->getLivewire())
-                ->components([$component])
-                ->model($component->getRecord())
-                ->operation($oldContainer->getOperation())
-                ->statePath('data')
-                ->getState();
+            // Keep only the target branch, preserving the ancestors' persistence rules.
+            while ($parentComponent = $container->getParentComponent()) {
+                $childSchema = (clone $container)->components([$componentToSave]);
+                $componentToSave = clone $parentComponent;
 
-            $component->container($oldContainer);
+                // Repeater and builder items are built from the field's state, and their keys are not child
+                // schema configuration, so the clone keeps its own configuration and builds every item again.
+                $items = (($parentComponent instanceof Repeater) || ($parentComponent instanceof Builder))
+                    ? $parentComponent->getItems()
+                    : [];
 
-            $this->callHook('afterValidate');
+                foreach ($parentComponent->getChildSchemas(withHidden: true) as $key => $schema) {
+                    if (in_array($schema, $items, strict: true)) {
+                        continue;
+                    }
 
-            $data = $this->mutateFormDataBeforeSave($data);
+                    $isTargetSchema = ($schema === $container) || (
+                        filled($componentKey) && $schema->getComponent($componentKey, withHidden: true, isAbsoluteKey: true)
+                    );
 
-            $this->callHook('beforeSave');
+                    $componentToSave->childComponents($isTargetSchema ? $childSchema : null, $key);
+                }
+
+                $container = $parentComponent->getContainer();
+            }
+
+            $data = [];
+
+            try {
+                // Relationships are saved after this callback returns, so they are not saved when it halts.
+                (clone $container)->components([$componentToSave])->getState(afterValidate: function (array $state) use (&$data): void {
+                    $this->callHook('afterValidate');
+
+                    $data = $this->mutateFormDataBeforeSave($state);
+
+                    $this->callHook('beforeSave');
+                });
+            } finally {
+                $component->container($oldContainer);
+            }
 
             $this->handleRecordUpdate($this->getRecord(), $data);
 
@@ -237,14 +294,23 @@ class EditRecord extends Page
                 $this->rollBackDatabaseTransaction() :
                 $this->commitDatabaseTransaction();
 
+            $this->discardUnsavedRecordChanges($this->getRecord());
+
             return;
         } catch (Throwable $exception) {
             $this->rollBackDatabaseTransaction();
+
+            // Livewire runs the rest of the request's calls after a validation error, but not after other exceptions.
+            if ($exception instanceof ValidationException) {
+                $this->discardUnsavedRecordChanges($this->getRecord());
+            }
 
             throw $exception;
         }
 
         $this->commitDatabaseTransaction();
+
+        $this->discardUnsavedRecordChanges($this->getRecord(), hasSucceeded: true);
 
         $this->rememberData();
     }
@@ -294,6 +360,7 @@ class EditRecord extends Page
         return $data;
     }
 
+    #[Unexposed]
     public function getDefaultActionSchemaResolver(Action $action): ?Closure
     {
         return match (true) {
@@ -304,6 +371,7 @@ class EditRecord extends Page
         };
     }
 
+    #[Unexposed]
     public function getTitle(): string | Htmlable
     {
         if (filled(static::$title)) {
@@ -361,6 +429,7 @@ class EditRecord extends Page
             ->color('gray');
     }
 
+    #[Unexposed]
     public function defaultForm(Schema $schema): Schema
     {
         if (! $schema->hasCustomColumns()) {
@@ -374,11 +443,13 @@ class EditRecord extends Page
             ->statePath('data');
     }
 
+    #[Unexposed]
     public function form(Schema $schema): Schema
     {
         return static::getResource()::form($schema);
     }
 
+    #[Unexposed]
     public function getContentTabComponent(): Tab
     {
         return $this->getBaseContentTabComponent()
@@ -422,11 +493,13 @@ class EditRecord extends Page
         return [];
     }
 
+    #[Unexposed]
     public static function shouldRegisterNavigation(array $parameters = []): bool
     {
         return parent::shouldRegisterNavigation($parameters) && static::getResource()::canEdit($parameters['record']);
     }
 
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         if ($this->hasCombinedRelationManagerTabsWithContent()) {
@@ -443,6 +516,7 @@ class EditRecord extends Page
             ]);
     }
 
+    #[Unexposed]
     public function getFormContentComponent(): Component
     {
         if (! $this->hasFormWrapper()) {
@@ -460,6 +534,7 @@ class EditRecord extends Page
             ]);
     }
 
+    #[Unexposed]
     public function getFormActionsContentComponent(): Component
     {
         return Actions::make($this->getFormActions())
@@ -469,6 +544,7 @@ class EditRecord extends Page
             ->key('form-actions');
     }
 
+    #[Unexposed]
     public function hasFormWrapper(): bool
     {
         return true;
@@ -477,6 +553,7 @@ class EditRecord extends Page
     /**
      * @return array<string>
      */
+    #[Unexposed]
     public function getPageClasses(): array
     {
         return [
@@ -494,6 +571,7 @@ class EditRecord extends Page
     /**
      * @return TModel
      */
+    #[Unexposed]
     public function getRecord(): Model
     {
         return $this->getBaseRecord();

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => '設定',
@@ -42,6 +44,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => '現在のパスワード',
+                'validation_attribute' => '現在のパスワード',
+            ],
 
             'code' => [
 

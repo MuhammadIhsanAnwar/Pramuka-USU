@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -13,7 +15,7 @@ return [
             'fields' => [
 
                 'record_id' => [
-                    'label' => 'Գրառումներ',
+                    'label' => 'Գրառում',
                 ],
 
             ],
@@ -25,7 +27,7 @@ return [
                 ],
 
                 'attach_another' => [
-                    'label' => 'Կցել և կցել մեկ այլ',
+                    'label' => 'Կցել և կցել ևս մեկը',
                 ],
 
             ],

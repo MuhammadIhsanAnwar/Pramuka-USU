@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -32,11 +34,11 @@ return [
 
     'multiple' => [
 
-        'label' => 'ផ្ដាច់នៃការជ្រើសរើស',
+        'label' => 'ផ្ដាច់អ្វីដែលបានជ្រើសរើស',
 
         'modal' => [
 
-            'heading' => 'បានផ្ដាច់នៃការជ្រើសរើស :label',
+            'heading' => 'ផ្ដាច់ :label ដែលបានជ្រើសរើស',
 
             'actions' => [
 

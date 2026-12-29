@@ -3,6 +3,7 @@
 namespace Filament\Actions\Concerns;
 
 use Closure;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Support\ArrayRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -21,9 +22,11 @@ trait CanBeHidden
 
     protected ?bool $cachedIsAuthorizedOrNotHiddenWhenUnauthorized = null;
 
-    protected ?string $cachedVisibilityRecordKey = null;
+    protected Model | string | null $cachedVisibilityRecordKey = null;
 
     protected bool $hasVisibilityCache = false;
+
+    protected ?int $cachedVisibilityRenderPass = null;
 
     public function hidden(bool | Closure $condition = true): static
     {
@@ -101,6 +104,12 @@ trait CanBeHidden
 
     protected function prepareVisibilityCache(): bool
     {
+        $renderPass = Action::getVisibilityCacheRenderPass();
+
+        if ($renderPass === null) {
+            return false;
+        }
+
         $current = $this->getCurrentVisibilityRecordKey();
 
         if ($current === null) {
@@ -109,23 +118,28 @@ trait CanBeHidden
             return false;
         }
 
-        if ($this->hasVisibilityCache && ($this->cachedVisibilityRecordKey === $current)) {
+        if (
+            $this->hasVisibilityCache &&
+            ($this->cachedVisibilityRenderPass === $renderPass) &&
+            ($this->cachedVisibilityRecordKey === $current)
+        ) {
             return true;
         }
 
         $this->clearVisibilityCache();
         $this->cachedVisibilityRecordKey = $current;
+        $this->cachedVisibilityRenderPass = $renderPass;
         $this->hasVisibilityCache = true;
 
         return true;
     }
 
-    protected function getCurrentVisibilityRecordKey(): ?string
+    protected function getCurrentVisibilityRecordKey(): Model | string | null
     {
         $record = $this->getRecord();
 
         if ($record instanceof Model) {
-            return (string) spl_object_id($record);
+            return $record;
         }
 
         if (is_array($record)) {
@@ -144,6 +158,13 @@ trait CanBeHidden
         $this->cachedIsHiddenInGroup = null;
         $this->cachedIsAuthorizedOrNotHiddenWhenUnauthorized = null;
         $this->cachedVisibilityRecordKey = null;
+        $this->cachedVisibilityRenderPass = null;
         $this->hasVisibilityCache = false;
+
+        if ($this instanceof ActionGroup) {
+            foreach ($this->getActions() as $action) {
+                $action->clearVisibilityCache();
+            }
+        }
     }
 }

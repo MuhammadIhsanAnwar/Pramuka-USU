@@ -7,7 +7,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\View\FormsIconAlias;
 use Filament\Schemas\Components\Concerns\CanBeCollapsed;
-use Filament\Schemas\Components\Contracts\CanConcealComponents;
+use Filament\Schemas\Components\Concerns\CanLimitItemsForProcessing;
 use Filament\Schemas\Components\Contracts\HasExtraItemActions;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
@@ -17,11 +17,13 @@ use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\GridDirection;
 use Filament\Support\Enums\Size;
 use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Filament\Support\View\Components\DropdownComponent\ItemComponent;
 use Filament\Support\View\Components\DropdownComponent\ItemComponent\IconComponent;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Js;
@@ -31,13 +33,15 @@ use function Filament\Forms\array_move_after;
 use function Filament\Forms\array_move_before;
 use function Filament\Support\generate_icon_html;
 use function Filament\Support\generate_loading_indicator_html;
+use function Filament\Support\lcfirst_preserving_acronyms;
 
-class Builder extends Field implements CanConcealComponents, HasEmbeddedView, HasExtraItemActions
+class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
 {
     use CanBeCollapsed;
+    use CanLimitItemsForProcessing;
     use Concerns\CanBeCloned;
     use Concerns\CanGenerateUuids;
-    use Concerns\CanLimitItemsLength;
+    use Concerns\CanLimitItemsCount;
     use Concerns\HasExtraItemActions;
     use HasReorderAnimationDuration;
 
@@ -106,6 +110,17 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
 
     protected Width | string | Closure | null $blockPickerWidth = null;
 
+    /** @var array<string, string> */
+    protected array $blockGroups = [];
+
+    protected bool | Closure | null $isSearchable = false;
+
+    protected string | Htmlable | Closure | null $searchPrompt = null;
+
+    protected string | Htmlable | Closure | null $noSearchResultsMessage = null;
+
+    protected int | Closure $searchDebounce = 0;
+
     protected bool | Closure | null $shouldPartiallyRenderAfterActionsCalled = null;
 
     /**
@@ -124,18 +139,18 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
         });
 
         $this->registerActions([
-            fn (Builder $component): Action => $component->getAddAction(),
-            fn (Builder $component): Action => $component->getAddBetweenAction(),
-            fn (Builder $component): Action => $component->getCloneAction(),
-            fn (Builder $component): Action => $component->getCollapseAction(),
-            fn (Builder $component): Action => $component->getCollapseAllAction(),
-            fn (Builder $component): Action => $component->getDeleteAction(),
-            fn (Builder $component): Action => $component->getEditAction(),
-            fn (Builder $component): Action => $component->getExpandAction(),
-            fn (Builder $component): Action => $component->getExpandAllAction(),
-            fn (Builder $component): Action => $component->getMoveDownAction(),
-            fn (Builder $component): Action => $component->getMoveUpAction(),
-            fn (Builder $component): Action => $component->getReorderAction(),
+            static fn (Builder $component): Action => $component->getAddAction(),
+            static fn (Builder $component): Action => $component->getAddBetweenAction(),
+            static fn (Builder $component): Action => $component->getCloneAction(),
+            static fn (Builder $component): Action => $component->getCollapseAction(),
+            static fn (Builder $component): Action => $component->getCollapseAllAction(),
+            static fn (Builder $component): Action => $component->getDeleteAction(),
+            static fn (Builder $component): Action => $component->getEditAction(),
+            static fn (Builder $component): Action => $component->getExpandAction(),
+            static fn (Builder $component): Action => $component->getExpandAllAction(),
+            static fn (Builder $component): Action => $component->getMoveDownAction(),
+            static fn (Builder $component): Action => $component->getMoveUpAction(),
+            static fn (Builder $component): Action => $component->getReorderAction(),
         ]);
 
         $this->mutateDehydratedStateUsing(static function (?array $state): array {
@@ -159,21 +174,61 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     }
 
     /**
-     * @param  array<Block> | Closure  $blocks
+     * @param  array<Block | array<Block>> | Closure  $blocks
      */
     public function blocks(array | Closure $blocks): static
     {
-        $this->components($blocks);
+        $this->components($blocks instanceof Closure
+            ? static fn (Builder $component): array | Schema => $component->normalizeBlocks($component->evaluate($blocks) ?? [])
+            : $this->normalizeBlocks($blocks));
 
         return $this;
+    }
+
+    /**
+     * @param  array<Block | array<Block>> | Schema  $blocks
+     * @return array<Block> | Schema
+     */
+    protected function normalizeBlocks(array | Schema $blocks): array | Schema
+    {
+        $this->blockGroups = [];
+
+        if ($blocks instanceof Schema) {
+            return $blocks;
+        }
+
+        $components = [];
+
+        foreach ($blocks as $group => $groupBlocks) {
+            if (! is_array($groupBlocks)) {
+                $components[] = $groupBlocks;
+
+                continue;
+            }
+
+            foreach ($groupBlocks as $block) {
+                $components[] = $block;
+
+                if (is_string($group)) {
+                    $this->blockGroups[$block->getName()] = $group;
+                }
+            }
+        }
+
+        return $components;
+    }
+
+    protected function getBlockGroup(Block $block): ?string
+    {
+        return $this->blockGroups[$block->getName()] ?? null;
     }
 
     public function getAddAction(): Action
     {
         $action = Action::make($this->getAddActionName())
-            ->label(fn (Builder $component) => $component->getAddActionLabel())
+            ->label(static fn (Builder $component): string => $component->getAddActionLabel())
             ->color('gray')
-            ->action(function (array $arguments, Builder $component, array $data = []): void {
+            ->action(static function (array $arguments, Builder $component, array $data = []): void {
                 $newUuid = $component->generateUuid();
 
                 $items = $component->getRawState();
@@ -197,24 +252,26 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                 $component->collapsed(false, shouldMakeComponentCollapsible: false);
 
                 $component->callAfterStateUpdated();
+
+                $component->shouldPartiallyRenderAfterActionsCalled() ? $component->partiallyRender() : null;
             })
             ->livewireClickHandlerEnabled(false)
             ->button()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isAddable());
+            ->visible(static fn (Builder $component): bool => $component->isAddable());
 
         if ($this->hasBlockPreviews()) {
             $action
-                ->modalHeading(fn (Builder $component) => __('filament-forms::components.builder.actions.add.modal.heading', [
+                ->modalHeading(static fn (Builder $component) => __('filament-forms::components.builder.actions.add.modal.heading', [
                     'label' => $component->getLabel(),
                 ]))
                 ->modalSubmitActionLabel(__('filament-forms::components.builder.actions.add.modal.actions.add.label'))
-                ->schema(function (array $arguments, Builder $component): array {
+                ->schema(static function (array $arguments, Builder $component): array {
                     return $component->getBlock($arguments['block'])->getClone()->getDefaultChildComponents();
                 });
         }
 
-        if ($this->modifyAddActionUsing) {
+        if ($this->modifyAddActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyAddActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -256,30 +313,33 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     public function getAddBetweenAction(): Action
     {
         $action = Action::make($this->getAddBetweenActionName())
-            ->label(fn (Builder $component) => $component->getAddBetweenActionLabel())
+            ->label(static fn (Builder $component): string => $component->getAddBetweenActionLabel())
             ->color('gray')
-            ->action(function (array $arguments, Builder $component, array $data = []): void {
+            ->action(static function (array $arguments, Builder $component, array $data = []): void {
+                $state = $component->getRawState() ?? [];
+
+                if (! array_key_exists($arguments['afterItem'], $state)) {
+                    return;
+                }
+
                 $newKey = $component->generateUuid();
+
+                if (! $newKey) {
+                    $state[] = [];
+                    $newKey = array_key_last($state);
+                    unset($state[$newKey]);
+                }
 
                 $items = [];
 
-                foreach ($component->getRawState() ?? [] as $key => $item) {
+                foreach ($state as $key => $item) {
                     $items[$key] = $item;
 
-                    if ($key === $arguments['afterItem']) {
-                        if ($newKey) {
-                            $items[$newKey] = [
-                                'type' => $arguments['block'],
-                                'data' => $data,
-                            ];
-                        } else {
-                            $items[] = [
-                                'type' => $arguments['block'],
-                                'data' => $data,
-                            ];
-
-                            $newKey = array_key_last($items);
-                        }
+                    if ((string) $key === (string) $arguments['afterItem']) {
+                        $items[$newKey] = [
+                            'type' => $arguments['block'],
+                            'data' => $data,
+                        ];
                     }
                 }
 
@@ -296,20 +356,20 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->livewireClickHandlerEnabled(false)
             ->button()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isAddable());
+            ->visible(static fn (Builder $component): bool => $component->isAddable());
 
         if ($this->hasBlockPreviews()) {
             $action
-                ->modalHeading(fn (Builder $component) => __('filament-forms::components.builder.actions.add_between.modal.heading', [
+                ->modalHeading(static fn (Builder $component) => __('filament-forms::components.builder.actions.add_between.modal.heading', [
                     'label' => $component->getLabel(),
                 ]))
                 ->modalSubmitActionLabel(__('filament-forms::components.builder.actions.add_between.modal.actions.add.label'))
-                ->schema(function (array $arguments, Builder $component): array {
+                ->schema(static function (array $arguments, Builder $component): array {
                     return $component->getBlock($arguments['block'])->getClone()->getDefaultChildComponents();
                 });
         }
 
-        if ($this->modifyAddBetweenActionUsing) {
+        if ($this->modifyAddBetweenActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyAddBetweenActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -336,10 +396,14 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->label(__('filament-forms::components.builder.actions.clone.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_BUILDER_ACTIONS_CLONE) ?? Heroicon::Square2Stack)
             ->color('gray')
-            ->action(function (array $arguments, Builder $component): void {
-                $newUuid = $component->generateUuid();
+            ->action(static function (array $arguments, Builder $component): void {
+                $items = $component->getRawState() ?? [];
 
-                $items = $component->getRawState();
+                if (! array_key_exists($arguments['item'], $items)) {
+                    return;
+                }
+
+                $newUuid = $component->generateUuid();
 
                 if ($newUuid) {
                     $items[$newUuid] = $items[$arguments['item']];
@@ -357,15 +421,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             })
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isCloneable());
+            ->visible(static fn (Builder $component): bool => $component->isCloneable());
 
-        if ($this->modifyCloneActionUsing) {
+        if ($this->modifyCloneActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyCloneActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(static fn (array $arguments, Builder $component): array => $component->getItemActionAttributes($arguments), merge: true);
     }
 
     public function cloneAction(?Closure $callback): static
@@ -386,8 +450,13 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->label(__('filament-forms::components.builder.actions.delete.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_BUILDER_ACTIONS_DELETE) ?? Heroicon::Trash)
             ->color('danger')
-            ->action(function (array $arguments, Builder $component): void {
-                $items = $component->getRawState();
+            ->action(static function (array $arguments, Builder $component): void {
+                $items = $component->getRawState() ?? [];
+
+                if (! array_key_exists($arguments['item'], $items)) {
+                    return;
+                }
+
                 unset($items[$arguments['item']]);
 
                 $component->rawState($items);
@@ -398,15 +467,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             })
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isDeletable());
+            ->visible(static fn (Builder $component): bool => $component->isDeletable());
 
-        if ($this->modifyDeleteActionUsing) {
+        if ($this->modifyDeleteActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyDeleteActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(static fn (array $arguments, Builder $component): array => $component->getItemActionAttributes($arguments), merge: true);
     }
 
     public function deleteAction(?Closure $callback): static
@@ -427,8 +496,18 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->label(__('filament-forms::components.builder.actions.move_down.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_BUILDER_ACTIONS_MOVE_DOWN) ?? Heroicon::ArrowDown)
             ->color('gray')
-            ->action(function (array $arguments, Builder $component): void {
-                $items = array_move_after($component->getRawState(), $arguments['item']);
+            ->action(static function (array $arguments, Builder $component): void {
+                $items = $component->getRawState() ?? [];
+
+                if (! array_key_exists($arguments['item'], $items)) {
+                    return;
+                }
+
+                $renderedItems = array_intersect_key($items, array_filter(
+                    $component->getItems(),
+                    static fn (Schema $item): bool => $item->getParentComponent() instanceof Block,
+                ));
+                $items = array_replace(array_move_after($renderedItems, $arguments['item']), $items);
 
                 $component->rawState($items);
 
@@ -438,15 +517,18 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             })
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isReorderable());
+            ->visible(static fn (Builder $component): bool => $component->isReorderable());
 
-        if ($this->modifyMoveDownActionUsing) {
+        if ($this->modifyMoveDownActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyMoveDownActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(
+            static fn (Action $action, Builder $component): array => $component->getReorderingActionAttributes($action, 'down', ! $component->isReorderableWithButtons()),
+            merge: true,
+        );
     }
 
     public function moveDownAction(?Closure $callback): static
@@ -467,8 +549,18 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->label(__('filament-forms::components.builder.actions.move_up.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_BUILDER_ACTIONS_MOVE_UP) ?? Heroicon::ArrowUp)
             ->color('gray')
-            ->action(function (array $arguments, Builder $component): void {
-                $items = array_move_before($component->getRawState(), $arguments['item']);
+            ->action(static function (array $arguments, Builder $component): void {
+                $items = $component->getRawState() ?? [];
+
+                if (! array_key_exists($arguments['item'], $items)) {
+                    return;
+                }
+
+                $renderedItems = array_intersect_key($items, array_filter(
+                    $component->getItems(),
+                    static fn (Schema $item): bool => $item->getParentComponent() instanceof Block,
+                ));
+                $items = array_replace(array_move_before($renderedItems, $arguments['item']), $items);
 
                 $component->rawState($items);
 
@@ -478,15 +570,18 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             })
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isReorderable());
+            ->visible(static fn (Builder $component): bool => $component->isReorderable());
 
-        if ($this->modifyMoveUpActionUsing) {
+        if ($this->modifyMoveUpActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyMoveUpActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(
+            static fn (Action $action, Builder $component): array => $component->getReorderingActionAttributes($action, 'up', ! $component->isReorderableWithButtons()),
+            merge: true,
+        );
     }
 
     public function moveUpAction(?Closure $callback): static
@@ -514,11 +609,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->label(__('filament-forms::components.builder.actions.reorder.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_BUILDER_ACTIONS_REORDER) ?? Heroicon::ArrowsUpDown)
             ->color('gray')
-            ->action(function (array $arguments, Builder $component): void {
-                $items = [
-                    ...array_flip($arguments['items']),
-                    ...$component->getRawState(),
-                ];
+            ->action(static function (array $arguments, Builder $component): void {
+                $items = $component->getRawState() ?? [];
+                $order = array_flip($arguments['items']);
+
+                if (array_diff_key($order, $items)) {
+                    return;
+                }
+
+                $items = array_replace($order, $items);
 
                 $component->rawState($items);
 
@@ -529,15 +628,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->livewireClickHandlerEnabled(false)
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => $component->isReorderableWithDragAndDrop());
+            ->visible(static fn (Builder $component): bool => $component->isReorderableWithDragAndDrop());
 
-        if ($this->modifyReorderActionUsing) {
+        if ($this->modifyReorderActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyReorderActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(['x-sortable-handle' => true], merge: true);
     }
 
     public function reorderAction(?Closure $callback): static
@@ -562,7 +661,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->iconButton()
             ->size(Size::Small);
 
-        if ($this->modifyCollapseActionUsing) {
+        if ($this->modifyCollapseActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyCollapseActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -593,7 +692,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->iconButton()
             ->size(Size::Small);
 
-        if ($this->modifyExpandActionUsing) {
+        if ($this->modifyExpandActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyExpandActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -623,7 +722,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->link()
             ->size(Size::Small);
 
-        if ($this->modifyCollapseAllActionUsing) {
+        if ($this->modifyCollapseAllActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyCollapseAllActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -653,7 +752,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->link()
             ->size(Size::Small);
 
-        if ($this->modifyExpandAllActionUsing) {
+        if ($this->modifyExpandAllActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyExpandAllActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -681,18 +780,22 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->modalHeading(__('filament-forms::components.builder.actions.edit.modal.heading'))
             ->modalSubmitActionLabel(__('filament-forms::components.builder.actions.edit.modal.actions.save.label'))
             ->color('gray')
-            ->fillForm(function (array $arguments, Builder $component) {
+            ->fillForm(static function (array $arguments, Builder $component) {
                 $state = $component->getState();
 
-                return $state[$arguments['item']]['data'];
+                return $state[$arguments['item']]['data'] ?? [];
             })
-            ->schema(function (array $arguments, Builder $component) {
+            ->schema(static function (array $arguments, Builder $component): array {
                 return $component->getChildSchema($arguments['item'])
-                    ->getClone()
-                    ->getComponents(withHidden: true);
+                    ?->getClone()
+                    ->getComponents(withHidden: true) ?? [];
             })
-            ->action(function (array $arguments, Builder $component, $data): void {
-                $state = $component->getRawState();
+            ->action(static function (array $arguments, Builder $component, $data): void {
+                $state = $component->getRawState() ?? [];
+
+                if (! array_key_exists($arguments['item'], $state)) {
+                    return;
+                }
 
                 $state[$arguments['item']]['data'] = $data;
 
@@ -705,17 +808,17 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                 $component->shouldPartiallyRenderAfterActionsCalled() ? $component->partiallyRender() : null;
             })
             ->iconButton()
-            ->icon(Heroicon::Cog6Tooth)
+            ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_BUILDER_ACTIONS_EDIT) ?? Heroicon::Cog6Tooth)
             ->size(Size::Small)
-            ->visible(fn (Builder $component): bool => (! $component->isDisabled()) && $component->hasBlockPreviews());
+            ->visible(static fn (Builder $component): bool => (! $component->isDisabled()) && $component->hasBlockPreviews());
 
-        if ($this->modifyEditActionUsing) {
+        if ($this->modifyEditActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyEditActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(static fn (array $arguments, Builder $component): array => $component->getItemActionAttributes($arguments), merge: true);
     }
 
     public function editAction(?Closure $callback): static
@@ -797,7 +900,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
      */
     public function disableItemCreation(bool | Closure $condition = true): static
     {
-        $this->addable(fn (Builder $component): bool => ! $this->evaluate($condition));
+        $this->addable(static fn (Builder $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -807,7 +910,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
      */
     public function disableItemDeletion(bool | Closure $condition = true): static
     {
-        $this->deletable(fn (Builder $component): bool => ! $this->evaluate($condition));
+        $this->deletable(static fn (Builder $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -817,7 +920,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
      */
     public function disableItemMovement(bool | Closure $condition = true): static
     {
-        $this->reorderable(fn (Builder $component): bool => ! $this->evaluate($condition));
+        $this->reorderable(static fn (Builder $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -935,7 +1038,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
      */
     public function getDefaultChildSchemas(): array
     {
-        $rawState = $this->getRawState();
+        $this->ensureItemsCanBeProcessed($this->getItemsCount());
+
+        $rawState = $this->getRawState() ?? [];
+        $rawStateWithSafeKeys = $this->rekeyItemsWithUnsafeKeys($rawState);
+
+        if ($rawStateWithSafeKeys !== $rawState) {
+            $this->rawState($rawStateWithSafeKeys);
+            $rawState = $rawStateWithSafeKeys;
+        }
 
         $this->cachedItemsRawStateStructure = $this->getRawStateStructure($rawState);
 
@@ -952,6 +1063,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                     ->getChildSchema()
                     ->statePath("{$itemIndex}.data")
                     ->constantState($itemData['data'] ?? [])
+                    ->constantStateFromRawState()
                     ->inlineLabel(false)
                     ->getClone(),
             )
@@ -968,6 +1080,16 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     protected function areCachedDefaultChildSchemasFresh(): bool
     {
         return $this->cachedItemsRawStateStructure === $this->getRawStateStructure($this->getRawState());
+    }
+
+    protected function isCachedDefaultChildSchemaFresh(string | int $key): bool
+    {
+        $rawState = $this->getRawState();
+
+        return is_array($rawState)
+            && array_key_exists($key, $rawState)
+            && array_key_exists($key, $this->cachedItemsRawStateStructure ?? [])
+            && ($this->cachedItemsRawStateStructure[$key] === (is_array($rawState[$key]) ? ($rawState[$key]['type'] ?? null) : null));
     }
 
     /**
@@ -989,7 +1111,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     public function getAddActionLabel(): string
     {
         return $this->evaluate($this->addActionLabel) ?? __('filament-forms::components.builder.actions.add.label', [
-            'label' => Str::lcfirst($this->getLabel()),
+            'label' => lcfirst_preserving_acronyms((string) $this->getLabel()),
         ]);
     }
 
@@ -1062,11 +1184,6 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     public function hasInteractiveBlockPreviews(): bool
     {
         return (bool) $this->evaluate($this->hasInteractiveBlockPreviews);
-    }
-
-    public function canConcealComponents(): bool
-    {
-        return $this->isCollapsible();
     }
 
     public function getLabelBetweenItems(): ?string
@@ -1213,6 +1330,54 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
         };
     }
 
+    public function searchable(bool | Closure | null $condition = true): static
+    {
+        $this->isSearchable = $condition;
+
+        return $this;
+    }
+
+    public function isSearchable(): bool
+    {
+        return (bool) $this->evaluate($this->isSearchable);
+    }
+
+    public function searchPrompt(string | Htmlable | Closure | null $message): static
+    {
+        $this->searchPrompt = $message;
+
+        return $this;
+    }
+
+    public function getSearchPrompt(): string | Htmlable
+    {
+        return $this->evaluate($this->searchPrompt) ?? __('filament-forms::components.builder.block_picker.search_prompt');
+    }
+
+    public function noSearchResultsMessage(string | Htmlable | Closure | null $message): static
+    {
+        $this->noSearchResultsMessage = $message;
+
+        return $this;
+    }
+
+    public function getNoSearchResultsMessage(): string | Htmlable
+    {
+        return $this->evaluate($this->noSearchResultsMessage) ?? __('filament-forms::components.builder.block_picker.no_search_results_message');
+    }
+
+    public function searchDebounce(int | Closure $debounce): static
+    {
+        $this->searchDebounce = $debounce;
+
+        return $this;
+    }
+
+    public function getSearchDebounce(): int
+    {
+        return $this->evaluate($this->searchDebounce);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -1222,9 +1387,19 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     }
 
     /**
+     * @deprecated Use `getItemStateSnapshot()` instead.
+     *
      * @return array<string, mixed>
      */
     public function getRawItemState(string $key): array
+    {
+        return $this->getItemStateSnapshot($key);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getItemStateSnapshot(string $key): array
     {
         return $this->getChildSchema($key)->getStateSnapshot();
     }
@@ -1279,6 +1454,8 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
     }
 
     /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
      * @param  array<Block>  $blocks
      * @param  array<string, ?int> | int | null  $columns
      */
@@ -1292,6 +1469,14 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
         array | int | null $columns = null,
         Width | string | null $width = null,
     ): string {
+        $isSearchable = $this->isSearchable();
+        $searchPrompt = $isSearchable ? $this->getSearchPrompt() : null;
+        $searchDebounce = $this->getSearchDebounce();
+
+        if ($searchPrompt instanceof Htmlable) {
+            $searchPrompt = html_entity_decode(strip_tags($searchPrompt->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+
         /** @var view-string $publishedView */
         $publishedView = 'filament-forms::components.builder.block-picker';
 
@@ -1303,10 +1488,23 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                 'blocks' => $blocks,
                 'columns' => $columns,
                 'key' => $key,
+                'noSearchResultsMessage' => $isSearchable ? $this->getNoSearchResultsMessage() : null,
+                'searchable' => $isSearchable,
+                'searchDebounce' => $searchDebounce,
+                'searchPrompt' => $searchPrompt,
                 'trigger' => new HtmlString($triggerHtml),
                 'width' => $width,
             ])->render();
         }
+
+        $blockGroups = ['' => []];
+
+        foreach ($blocks as $block) {
+            $blockGroups[$this->getBlockGroup($block) ?? ''][] = $block;
+        }
+
+        $blockGroups = array_filter($blockGroups);
+        $hasBlockGroups = array_keys($blockGroups) !== [''] && filled($blockGroups);
 
         $placement = match ($actionAlignment) {
             Alignment::Start, Alignment::Left => 'bottom-start',
@@ -1328,8 +1526,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
 
         $xFloatDirective = 'x-float' . ($placement ? ".placement.{$placement}" : '') . '.flip.shift.offset';
 
+        // Reinitialize when the panel appears or its ignored layout attributes change.
+        // Ordinary block catalog updates must preserve the active search and focus.
+        $blockPickerKey = "{$key}.{$action->getName()}.{$afterItem}.block-picker." . md5(serialize([$widthClass, $placement, filled($blocks), $isSearchable]));
+
         $dropdownAttributes = (new FilamentComponentAttributeBag)
-            ->merge(['x-data' => 'filamentDropdown'], escape: false)
+            ->merge([
+                'x-data' => 'filamentDropdown({ isMenu: ' . ($isSearchable ? 'false' : 'true') . ' })',
+                'wire:key' => $blockPickerKey,
+            ], escape: false)
             ->class([
                 'fi-dropdown',
                 'fi-fo-builder-block-picker',
@@ -1340,6 +1545,8 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             ->merge([
                 'x-cloak' => true,
                 'x-ref' => 'panel',
+                'wire:key' => "{$blockPickerKey}.panel",
+                'wire:ignore.self' => true,
                 'x-transition:enter-start' => 'fi-opacity-0',
                 'x-transition:leave-end' => 'fi-opacity-0',
                 $xFloatDirective => '{ offset: 8 }',
@@ -1349,14 +1556,18 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                 $widthClass,
             ]);
 
+        $listAttributes = (new FilamentComponentAttributeBag)
+            ->merge([
+                'x-data' => $isSearchable ? 'blockPicker()' : null,
+            ], escape: false)
+            ->class(['fi-dropdown-list']);
+
         $loadingDelay = config('filament.livewire_loading_delay', 'default');
 
         ob_start(); ?>
 
         <div <?= $dropdownAttributes->toHtml() ?>>
             <div
-                x-on:keyup.enter="toggle($event)"
-                x-on:keyup.space="toggle($event)"
                 x-on:mousedown="if ($event.button === 0) toggle($event)"
                 class="fi-dropdown-trigger"
             >
@@ -1365,10 +1576,45 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
 
             <?php if (filled($blocks)) { ?>
                 <div <?= $panelAttributes->toHtml() ?>>
-                    <div class="fi-dropdown-list">
-                        <div <?= (new FilamentComponentAttributeBag)->grid($columns, GridDirection::Column)->toHtml() ?>>
-                            <?php foreach ($blocks as $block) {
+                    <div <?= $listAttributes->toHtml() ?>>
+                        <?php if ($isSearchable) { ?>
+                            <div class="fi-fo-builder-block-picker-search-ctn">
+                                <input
+                                    aria-label="<?= e($searchPrompt) ?>"
+                                    placeholder="<?= e($searchPrompt) ?>"
+                                    type="text"
+                                    x-ref="searchInput"
+                                    x-model.debounce.<?= $searchDebounce ?>="search"
+                                    x-on:keydown.enter.prevent
+                                    class="fi-input"
+                                />
+                            </div>
+                        <?php } ?>
+                        <div <?= $hasBlockGroups ? (new FilamentComponentAttributeBag)->grid($columns, GridDirection::Column)->class(['fi-fo-builder-block-picker-groups'])->toHtml() : '' ?>>
+                            <?php foreach ($blockGroups as $group => $groupBlocks) { ?>
+                                <div
+                                    <?= ($hasBlockGroups ? new FilamentComponentAttributeBag : (new FilamentComponentAttributeBag)->grid($columns, GridDirection::Column))->class(['fi-fo-builder-block-picker-group' => $hasBlockGroups])->toHtml() ?>
+                                    <?= ($hasBlockGroups && $isSearchable) ? 'x-show="isGroupVisible($el)"' : '' ?>
+                                    <?= filled($group) ? 'role="group" aria-label="' . e($group) . '"' : '' ?>
+                                >
+                                    <?php if (filled($group)) { ?>
+                                        <div class="fi-fo-builder-block-picker-group-label"><?= e($group) ?></div>
+                                    <?php } ?>
+                            <?php foreach ($groupBlocks as $block) {
                                 $blockIcon = $block->getIcon();
+                                $blockLabel = $block->getLabel();
+
+                                $blockSearchLabel = null;
+
+                                if ($isSearchable) {
+                                    $blockSearchLabel = $blockLabel;
+
+                                    if ($blockSearchLabel instanceof Htmlable) {
+                                        $blockSearchLabel = html_entity_decode(strip_tags($blockSearchLabel->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                                    }
+
+                                    $blockSearchLabel = Str::lower($blockSearchLabel);
+                                }
 
                                 $wireClickArguments = ['block' => $block->getName()];
 
@@ -1383,32 +1629,45 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                                         'x-on:click' => 'close',
                                         'wire:click' => $wireClick,
                                         'type' => 'button',
-                                        'wire:loading.attr' => 'disabled',
+                                        'wire:loading.attr' => 'aria-disabled',
+                                        'wire:loading.class' => 'fi-disabled',
+                                        'wire:loading.class.delay.' . $loadingDelay => 'fi-loading',
                                         'wire:target' => $wireClick,
+                                        'wire:key' => $isSearchable ? md5($wireClick . $blockSearchLabel) : null,
+                                        'data-block-label' => $isSearchable ? e($blockSearchLabel) : null,
+                                        'x-show' => $isSearchable ? 'isBlockVisible($el)' : null,
                                     ], escape: false)
                                     ->class(['fi-dropdown-list-item'])
                                     ->color(ItemComponent::class, 'gray');
                                 ?>
 
                             <button <?= $itemAttributes->toHtml() ?>>
+                                <?= generate_loading_indicator_html((new FilamentComponentAttributeBag)->color(IconComponent::class, 'gray'))->toHtml() ?>
+
                                 <?php if (filled($blockIcon)) { ?>
-                                    <?= generate_icon_html($blockIcon, attributes: (new FilamentComponentAttributeBag([
-                                        'wire:loading.remove.delay.' . $loadingDelay => true,
-                                        'wire:target' => $wireClick,
-                                    ]))->color(IconComponent::class, 'gray'))?->toHtml() ?>
+                                    <?= generate_icon_html($blockIcon, attributes: (new FilamentComponentAttributeBag)->color(IconComponent::class, 'gray'))?->toHtml() ?>
                                 <?php } ?>
 
-                                <?= generate_loading_indicator_html((new FilamentComponentAttributeBag([
-                                    'wire:loading.delay.' . $loadingDelay => '',
-                                    'wire:target' => $wireClick,
-                                ]))->color(IconComponent::class, 'gray'))->toHtml() ?>
-
                                 <span class="fi-dropdown-list-item-label">
-                                    <?= e($block->getLabel()) ?>
+                                    <?= e($blockLabel) ?>
                                 </span>
                             </button>
                             <?php } ?>
+                                </div>
+                            <?php } ?>
                         </div>
+
+                        <?php if ($isSearchable) { ?>
+                            <div
+                                x-cloak
+                                x-show="hasNoSearchResults"
+                                role="status"
+                                aria-live="polite"
+                                class="fi-fo-builder-block-picker-no-search-results-message"
+                            >
+                                <?= e($this->getNoSearchResultsMessage()) ?>
+                            </div>
+                        <?php } ?>
                     </div>
                 </div>
             <?php } ?>
@@ -1425,7 +1684,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
         // `$isFirst` / `$isLast` calculations.
         $items = array_filter(
             $items,
-            static fn ($item): bool => $item->getParentComponent() instanceof Block,
+            static fn (Schema $item): bool => $item->getParentComponent() instanceof Block,
         );
 
         $blockPickerBlocks = $this->getBlockPickerBlocks();
@@ -1459,7 +1718,6 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
         $persistCollapsed = $this->shouldPersistCollapsed();
 
         $key = $this->getKey();
-        $statePath = $this->getStatePath();
 
         $blockLabelHeadingTag = $this->getHeadingTag();
         $isBlockLabelTruncated = $this->isBlockLabelTruncated();
@@ -1469,7 +1727,9 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
 
         $outerAttributes = (new FilamentComponentAttributeBag)
             ->merge($this->getExtraAttributes(), escape: false)
+            ->merge($this->getAlpineAttributes($items), escape: false)
             ->merge([
+                'aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby'] ?? null,
                 'aria-labelledby' => "{$id}-label",
                 'id' => $id,
                 'role' => 'group',
@@ -1490,6 +1750,8 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
         ob_start(); ?>
 
         <div <?= $outerAttributes->toHtml() ?>>
+            <span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+
             <?php if ($collapseAllActionIsVisible || $expandAllActionIsVisible) { ?>
                 <div
                     <?= (new FilamentComponentAttributeBag)->class([
@@ -1498,13 +1760,13 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                     ])->toHtml() ?>
                 >
                     <?php if ($collapseAllActionIsVisible) { ?>
-                        <span x-on:click="$dispatch('builder-collapse', '<?= e($statePath) ?>')">
+                        <span x-on:click="collapseAll">
                             <?= $collapseAllAction->toHtml() ?>
                         </span>
                     <?php } ?>
 
                     <?php if ($expandAllActionIsVisible) { ?>
-                        <span x-on:click="$dispatch('builder-expand', '<?= e($statePath) ?>')">
+                        <span x-on:click="expandAll">
                             <?= $expandAllAction->toHtml() ?>
                         </span>
                     <?php } ?>
@@ -1514,8 +1776,9 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
             <?php if ($itemCount) { ?>
                 <ul
                     x-sortable
+                    x-ref="reorderItems"
                     data-sortable-animation-duration="<?= e($this->getReorderAnimationDuration()) ?>"
-                    x-on:end.stop="$wire.mountAction('reorder', { items: $event.target.sortable.toArray() }, { schemaComponent: '<?= e($key) ?>' })"
+                    x-on:end.stop="reorder"
                     class="fi-fo-builder-items"
                 >
                     <?php foreach ($items as $itemKey => $item) {
@@ -1528,7 +1791,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
 
                         $visibleExtraItemActions = array_filter(
                             $extraItemActions,
-                            fn (Action $action): bool => $action(['item' => $itemKey])->isVisible(),
+                            static fn (Action $action): bool => $action(['item' => $itemKey])->isVisible(),
                         );
                         $itemCloneAction = $cloneAction(['item' => $itemKey]);
                         $cloneActionIsVisible = $isCloneable && $itemCloneAction->isVisible();
@@ -1536,35 +1799,38 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                         $deleteActionIsVisible = $isDeletable && $itemDeleteAction->isVisible();
                         $itemEditAction = $editAction(['item' => $itemKey]);
                         $editActionIsVisible = $hasBlockPreviews && $itemEditAction->isVisible();
-                        $itemMoveDownAction = $moveDownAction(['item' => $itemKey])->disabled($isLast);
-                        $moveDownActionIsVisible = $isReorderableWithButtons && $itemMoveDownAction->isVisible();
-                        $itemMoveUpAction = $moveUpAction(['item' => $itemKey])->disabled($isFirst);
-                        $moveUpActionIsVisible = $isReorderableWithButtons && $itemMoveUpAction->isVisible();
                         $reorderActionIsVisible = $isReorderableWithDragAndDrop && $reorderAction->isVisible();
+                        $itemMoveDownAction = $moveDownAction(['item' => $itemKey]);
+                        $itemMoveDownAction->disabled($isLast || $itemMoveDownAction->isDisabled());
+                        $moveDownActionIsVisible = ($isReorderableWithButtons || $reorderActionIsVisible) && $itemMoveDownAction->isVisible();
+                        $itemMoveUpAction = $moveUpAction(['item' => $itemKey]);
+                        $itemMoveUpAction->disabled($isFirst || $itemMoveUpAction->isDisabled());
+                        $moveUpActionIsVisible = ($isReorderableWithButtons || $reorderActionIsVisible) && $itemMoveUpAction->isVisible();
                         $hasItemHeader = $hasBlockHeaders && ($reorderActionIsVisible || $moveUpActionIsVisible || $moveDownActionIsVisible || $hasBlockIcons || $hasBlockLabels || $editActionIsVisible || $cloneActionIsVisible || $deleteActionIsVisible || $isCollapsible || $visibleExtraItemActions);
                         ?>
 
                         <li
                             wire:ignore.self
                             wire:key="<?= e($item->getLivewireKey()) ?>.item"
-                            x-data="{
-                                isCollapsed: <?php if ($persistCollapsed) { ?>$persist(<?= Js::from($this->isCollapsed($item)) ?>).as(`builder-${<?= Js::from($key) ?>}-${<?= Js::from($itemKey) ?>}-isCollapsed`)<?php } else { ?><?= Js::from($this->isCollapsed($item)) ?><?php } ?>,
-                            }"
-                            x-on:builder-expand.window="$event.detail === '<?= e($statePath) ?>' && (isCollapsed = false)"
-                            x-on:builder-collapse.window="$event.detail === '<?= e($statePath) ?>' && (isCollapsed = true)"
-                            x-on:expand="isCollapsed = false"
+                            x-data="item(<?= Js::from([
+                                'isCollapsed' => $this->isCollapsed($item),
+                                'collapseKey' => $persistCollapsed ? "filament:builder:collapsed:{$key}-{$itemKey}" : null,
+                            ]) ?>)"
+                            x-on:builder-expand.window="expandFromEvent"
+                            x-on:builder-collapse.window="collapseFromEvent"
+                            x-on:expand="expand"
                             x-sortable-item="<?= e($itemKey) ?>"
                             <?= $block->getExtraAttributeBag()
                                 ->class([
                                     'fi-fo-builder-item',
                                     'fi-fo-builder-item-has-header' => $hasItemHeader,
                                 ])->toHtml() ?>
-                            x-bind:class="{ 'fi-collapsed': isCollapsed }"
+                            x-bind:class="itemClasses"
                         >
                             <?php if ($hasItemHeader) { ?>
                                 <div
                                     <?php if ($isCollapsible) { ?>
-                                        x-on:click.stop="isCollapsed = !isCollapsed"
+                                        x-on:click.stop="toggleCollapsed"
                                     <?php } ?>
                                     class="fi-fo-builder-item-header"
                                 >
@@ -1572,13 +1838,15 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                                         <ul class="fi-fo-builder-item-header-start-actions">
                                             <?php if ($reorderActionIsVisible) { ?>
                                                 <li x-on:click.stop>
-                                                    <?= $reorderAction->extraAttributes(['x-sortable-handle' => true], merge: true)->toHtml() ?>
+                                                    <?= $reorderAction->toHtml() ?>
                                                 </li>
                                             <?php } ?>
 
-                                            <?php if ($moveUpActionIsVisible || $moveDownActionIsVisible) { ?>
-                                                <li x-on:click.stop><?= $itemMoveUpAction->toHtml() ?></li>
-                                                <li x-on:click.stop><?= $itemMoveDownAction->toHtml() ?></li>
+                                            <?php if ($moveUpActionIsVisible) { ?>
+                                                <li x-on:click.stop class="<?= $isReorderableWithButtons ? '' : 'fi-sr-only' ?>"><?= $itemMoveUpAction->toHtml() ?></li>
+                                            <?php } ?>
+                                            <?php if ($moveDownActionIsVisible) { ?>
+                                                <li x-on:click.stop class="<?= $isReorderableWithButtons ? '' : 'fi-sr-only' ?>"><?= $itemMoveDownAction->toHtml() ?></li>
                                             <?php } ?>
                                         </ul>
                                     <?php } ?>
@@ -1624,7 +1892,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                                             <?php } ?>
 
                                             <?php if ($isCollapsible) { ?>
-                                                <li class="fi-fo-builder-item-header-collapsible-actions" x-on:click.stop="isCollapsed = !isCollapsed">
+                                                <li class="fi-fo-builder-item-header-collapsible-actions" x-on:click.stop="toggleCollapsed">
                                                     <div class="fi-fo-builder-item-header-collapse-action">
                                                         <?= $this->getAction('collapse')->toHtml() ?>
                                                     </div>
@@ -1659,7 +1927,7 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                                         <div
                                             class="fi-fo-builder-item-preview-edit-overlay"
                                             role="button"
-                                            x-on:click.stop="<?= e('$wire.mountAction(\'edit\', { item: \'' . $itemKey . '\' }, { schemaComponent: \'' . $key . '\' })') ?>"
+                                            x-on:click.stop="editItem(<?= Js::from($itemKey) ?>)"
                                         ></div>
                                     <?php } ?>
                                 <?php } else { ?>
@@ -1708,8 +1976,82 @@ class Builder extends Field implements CanConcealComponents, HasEmbeddedView, Ha
                     width: $blockPickerWidth,
                 ) ?>
             <?php } ?>
+
+            <?= $this->generateReorderingDescriptionHtml($items) ?>
         </div>
 
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
+     * @param  array<Schema>  $items
+     * @return array<string, mixed>
+     */
+    protected function getAlpineAttributes(array $items): array
+    {
+        return [
+            'data-reorder-owner' => true,
+            'data-reorder-items' => e(json_encode(array_map(strval(...), array_keys($items)))),
+            'x-load' => true,
+            'x-load-src' => FilamentAsset::getAlpineComponentSrc('builder', 'filament/forms'),
+            'x-data' => 'builderFormComponent(' . Js::from([
+                'statePath' => $this->getStatePath(),
+                'schemaComponent' => $this->getKey(),
+                'moveUpAction' => $this->getMoveUpActionName(),
+                'moveDownAction' => $this->getMoveDownActionName(),
+                'reorderAction' => $this->getReorderActionName(),
+                'message' => __('filament-forms::components.builder.reordering.moved'),
+                'hasCustomReorderAction' => (bool) $this->modifyReorderActionUsing,
+            ]) . ')',
+        ];
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getReorderingActionAttributes(Action $action, string $direction, bool $isVisuallyHidden): array
+    {
+        return [
+            ...($isVisuallyHidden ? ['tabindex' => -1, 'data-reorder-hidden' => true] : []),
+            'data-reorder-direction' => $direction,
+            'data-reorder-action' => ($action->getActionFunction() instanceof Closure && (! $action->getLivewireEventClickHandler()) && blank($action->getParentActionCallLivewireClickHandler())) ? $action->getLivewireClickHandler() : null,
+            ...$this->getItemActionAttributes($action->getArguments()),
+        ];
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
+     * @param  array<Schema>  $items
+     */
+    protected function generateReorderingDescriptionHtml(array $items): string
+    {
+        $html = '';
+        $position = 0;
+
+        foreach ($items as $itemKey => $item) {
+            /** @var Block $block */
+            $block = $item->getParentComponent();
+            $label = $block->getLabel($item->getRawState(), $itemKey, $position);
+
+            if ($label instanceof Htmlable) {
+                $label = html_entity_decode(strip_tags($label->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            $label = trim($label);
+
+            if ($label === '') {
+                $label = __('filament-forms::components.builder.reordering.item');
+            }
+
+            $description = __('filament-forms::components.builder.reordering.position', ['label' => $label, 'position' => ++$position, 'count' => count($items)]);
+            $html .= '<span class="fi-sr-only" data-reorder-description="' . e($itemKey) . '" data-reorder-label="' . e($label) . '" id="' . e($this->getId() . '-item-' . md5((string) $itemKey)) . '">' . e($description) . '</span>';
+        }
+
+        return $html;
     }
 }

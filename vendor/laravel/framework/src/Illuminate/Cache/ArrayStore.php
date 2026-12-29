@@ -4,10 +4,12 @@ namespace Illuminate\Cache;
 
 use Illuminate\Contracts\Cache\CanFlushLocks;
 use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\InteractsWithTime;
 use RuntimeException;
+
+use function array_key_exists;
+use function is_null;
 
 class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
 {
@@ -28,29 +30,15 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
     public $locks = [];
 
     /**
-     * Indicates if values are serialized within the store.
-     *
-     * @var bool
-     */
-    protected $serializesValues;
-
-    /**
-     * The classes that should be allowed during unserialization.
-     *
-     * @var array|bool|null
-     */
-    protected $serializableClasses;
-
-    /**
      * Create a new Array store.
      *
-     * @param  bool  $serializesValues
-     * @param  array|bool|null  $serializableClasses
+     * @param  bool  $serializesValues  Indicates if values are serialized within the store.
+     * @param  array|bool|null  $serializableClasses  The classes that should be allowed during unserialization.
      */
-    public function __construct($serializesValues = false, $serializableClasses = null)
-    {
-        $this->serializesValues = $serializesValues;
-        $this->serializableClasses = $serializableClasses;
+    public function __construct(
+        protected $serializesValues = false,
+        protected $serializableClasses = null,
+    ) {
     }
 
     /**
@@ -130,7 +118,7 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
     public function increment($key, $value = 1)
     {
         if (! is_null($existing = $this->get($key))) {
-            return tap(((int) $existing) + $value, function ($incremented) use ($key) {
+            return tap(((int) $existing) + $value, function ($incremented) use ($key): void {
                 $value = $this->serializesValues ? serialize($incremented) : $incremented;
 
                 $this->storage[$key]['value'] = $value;
@@ -175,7 +163,7 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
      */
     public function touch($key, $seconds)
     {
-        $item = Arr::get($this->storage, $key = $this->getPrefix().$key, null);
+        $item = $this->storage[$key = $this->getPrefix().$key] ?? null;
 
         if (is_null($item)) {
             return false;
@@ -227,8 +215,6 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
 
     /**
      * Remove all locks from the store.
-     *
-     * @return bool
      *
      * @throws \RuntimeException
      */
@@ -302,8 +288,6 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
 
     /**
      * Determine if the lock store is separate from the cache store.
-     *
-     * @return bool
      */
     public function hasSeparateLockStore(): bool
     {

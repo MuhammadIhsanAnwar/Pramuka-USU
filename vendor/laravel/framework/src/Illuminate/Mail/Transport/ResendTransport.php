@@ -13,6 +13,10 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\MessageConverter;
 
+use function in_array;
+use function is_int;
+use function sprintf;
+
 /*
 MIT License
 
@@ -113,7 +117,9 @@ class ResendTransport extends AbstractTransport
                 'attachments' => $attachments,
             ]);
 
-            throw_if(isset($result['statusCode']) && $result['statusCode'] != Response::HTTP_OK, Exception::class, $result['message']);
+            if (isset($result['statusCode']) && $result['statusCode'] != Response::HTTP_OK) {
+                throw new Exception($result['message']);
+            }
         } catch (Exception $exception) {
             throw new TransportException(
                 sprintf('Request to Resend API failed. Reason: %s.', $exception->getMessage()),
@@ -124,7 +130,11 @@ class ResendTransport extends AbstractTransport
 
         $messageId = $result->id;
 
-        $email->getHeaders()->addHeader('X-Resend-Email-ID', $messageId);
+        $message->setMessageId($messageId);
+
+        if ($message->getOriginalMessage() instanceof \Symfony\Component\Mime\Message) {
+            $message->getOriginalMessage()->getHeaders()->addHeader('X-Resend-Email-ID', $messageId);
+        }
     }
 
     /**
@@ -132,7 +142,7 @@ class ResendTransport extends AbstractTransport
      */
     protected function getRecipients(Email $email, Envelope $envelope): array
     {
-        return array_filter($envelope->getRecipients(), function (Address $address) use ($email) {
+        return array_filter($envelope->getRecipients(), function (Address $address) use ($email): bool {
             return in_array($address, array_merge($email->getCc(), $email->getBcc()), true) === false;
         });
     }

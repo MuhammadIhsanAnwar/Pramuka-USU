@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Cài đặt',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Mật khẩu hiện tại',
+                'validation_attribute' => 'mật khẩu hiện tại',
+            ],
 
             'code' => [
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'column_manager' => [
@@ -24,6 +26,15 @@ return [
 
         'actions' => [
             'label' => 'Handling|Handlinger',
+        ],
+
+        'icon' => [
+
+            'boolean' => [
+                'true' => 'Ja',
+                'false' => 'Nej',
+            ],
+
         ],
 
         'select' => [

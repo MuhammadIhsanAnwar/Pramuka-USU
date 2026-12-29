@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Regenerate recovery codes',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Or, tun a I password enter rawh',
+                'label' => 'I password hman mek chhut lut rawh',
 
                 'validation_attribute' => 'password',
 

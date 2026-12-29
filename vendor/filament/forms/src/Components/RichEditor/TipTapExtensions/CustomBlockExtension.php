@@ -39,19 +39,23 @@ class CustomBlockExtension extends Node
     {
         return [
             'config' => [
-                'parseHTML' => fn ($DOMNode) => json_decode($DOMNode->getAttribute('data-config')) ?: null,
-                'renderHTML' => fn ($attributes) => ['data-config' => json_encode($attributes->config ?? null)],
+                'parseHTML' => function ($DOMNode) {
+                    $configuration = json_decode($DOMNode->getAttribute('data-config'));
+
+                    return (json_encode($configuration) === false) ? null : ($configuration ?: null);
+                },
+                'renderHTML' => fn ($attributes): array => ['data-config' => json_encode($attributes->config ?? null)],
             ],
             'id' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('data-id') ?: null,
-                'renderHTML' => fn ($attributes) => ['data-id' => $attributes->id ?? null],
+                'renderHTML' => fn ($attributes): array => ['data-id' => $attributes->id ?? null],
             ],
             'label' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('data-label') ?: null,
                 'rendered' => false,
             ],
             'preview' => [
-                'parseHTML' => fn ($DOMNode) => base64_decode($DOMNode->getAttribute('data-preview') ?: ''),
+                'parseHTML' => fn () => null,
                 'rendered' => false,
             ],
         ];

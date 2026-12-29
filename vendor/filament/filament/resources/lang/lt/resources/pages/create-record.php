@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
-    'title' => 'Sukurti :label',
+    'title' => 'Įrašo kūrimas',
 
     'breadcrumb' => 'Sukurti',
 

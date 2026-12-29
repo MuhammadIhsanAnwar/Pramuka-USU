@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'រៀបចំ',
@@ -31,6 +33,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'ពាក្យសម្ងាត់បច្ចុប្បន្ន',
+                'validation_attribute' => 'ពាក្យសម្ងាត់បច្ចុប្បន្ន',
+            ],
 
             'code' => [
 

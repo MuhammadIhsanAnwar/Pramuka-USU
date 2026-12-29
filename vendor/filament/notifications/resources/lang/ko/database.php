@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => '알림',
+
+        'unread_label' => '읽지 않은 알림',
 
         'actions' => [
 

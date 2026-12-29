@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Nastaviť',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Aktuálne heslo',
+                'validation_attribute' => 'aktuálne heslo',
+            ],
 
             'code' => [
 

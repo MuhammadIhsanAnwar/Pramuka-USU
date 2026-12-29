@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'actions' => [
@@ -8,6 +10,10 @@ return [
             'label' => 'フィルター',
         ],
 
+    ],
+
+    'filter' => [
+        'label' => 'チャートのデータを絞り込む',
     ],
 
     'filters' => [
@@ -24,6 +30,10 @@ return [
 
         ],
 
+    ],
+
+    'empty' => [
+        'heading' => '表示するデータがありません',
     ],
 
 ];

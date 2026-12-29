@@ -6,6 +6,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
+use Filament\QueryBuilder\Constraints\Constraint;
 use Filament\QueryBuilder\Constraints\Operators\Operator;
 use Filament\QueryBuilder\Constraints\RelationshipConstraint;
 use Filament\Schemas\Components\Component;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
 use Znck\Eloquent\Relations\BelongsToThrough;
+
+use function Filament\Support\get_query_orders;
 
 class IsRelatedToOperator extends Operator
 {
@@ -107,6 +110,8 @@ class IsRelatedToOperator extends Operator
     public function getFormSchema(): array
     {
         $constraint = $this->getConstraint();
+        $modifyConstraintRelationshipQueryUsing = $constraint->getModifyRelationshipQueryUsing();
+        $modifyOperatorRelationshipQueryUsing = $this->modifyRelationshipQueryUsing;
 
         $field = Select::make($constraint->isMultiple() ? 'values' : 'value')
             ->label(__($constraint->isMultiple() ? 'filament-query-builder::query-builder.operators.relationship.is_related_to.form.values.label' : 'filament-query-builder::query-builder.operators.relationship.is_related_to.form.value.label'))
@@ -120,25 +125,37 @@ class IsRelatedToOperator extends Operator
             ->relationship(
                 $constraint->getRelationshipName(),
                 $this->getTitleAttribute(),
-                $this->modifyRelationshipQueryUsing,
+                ($modifyConstraintRelationshipQueryUsing instanceof Closure || $modifyOperatorRelationshipQueryUsing instanceof Closure)
+                    ? function (Builder $query, Select $component, ?string $search) use ($constraint, $modifyConstraintRelationshipQueryUsing, $modifyOperatorRelationshipQueryUsing): Builder {
+                        if ($modifyConstraintRelationshipQueryUsing instanceof Closure) {
+                            $query = $this->evaluate($modifyConstraintRelationshipQueryUsing, ['query' => $query, 'constraint' => $constraint]) ?? $query;
+                        }
+
+                        if ($modifyOperatorRelationshipQueryUsing instanceof Closure) {
+                            $query = $component->evaluate($modifyOperatorRelationshipQueryUsing, ['query' => $query, 'search' => $search]) ?? $query;
+                        }
+
+                        return $query;
+                    }
+                : null,
             )
             ->forceSearchCaseInsensitive($this->isSearchForcedCaseInsensitive())
             ->dehydrated()
             ->columnSpanFull();
 
-        if ($this->getOptionLabelUsing) {
+        if ($this->getOptionLabelUsing instanceof Closure) {
             $field->getOptionLabelUsing($this->getOptionLabelUsing);
         }
 
-        if ($this->getOptionLabelsUsing) {
+        if ($this->getOptionLabelsUsing instanceof Closure) {
             $field->getOptionLabelsUsing($this->getOptionLabelsUsing);
         }
 
-        if ($this->getOptionLabelFromRecordUsing) {
+        if ($this->getOptionLabelFromRecordUsing instanceof Closure) {
             $field->getOptionLabelFromRecordUsing($this->getOptionLabelFromRecordUsing);
         }
 
-        if ($this->getSearchResultsUsing) {
+        if ($this->getSearchResultsUsing instanceof Closure) {
             $field->getSearchResultsUsing($this->getSearchResultsUsing);
         }
 
@@ -194,10 +211,10 @@ class IsRelatedToOperator extends Operator
         return $query->{$this->isInverse() ? 'whereDoesntHave' : 'whereHas'}(
             $constraint->getRelationshipName(),
             function (Builder $query) use ($value): Builder {
-                if ($this->modifyRelationshipQueryUsing) {
-                    $query = $this->evaluate($this->modifyRelationshipQueryUsing, [
-                        'query' => $query,
-                    ]) ?? $query;
+                foreach ([$this->getConstraint()->getModifyRelationshipQueryUsing(), $this->modifyRelationshipQueryUsing] as $callback) {
+                    if ($callback instanceof Closure) {
+                        $query = $this->evaluate($callback, ['query' => $query]) ?? $query;
+                    }
                 }
 
                 return $query->whereKey($value);
@@ -224,7 +241,7 @@ class IsRelatedToOperator extends Operator
     {
         $constraint = parent::getConstraint();
 
-        if (! $constraint) {
+        if (! $constraint instanceof Constraint) {
             return null;
         }
 
@@ -282,17 +299,17 @@ class IsRelatedToOperator extends Operator
 
     public function getRelationshipQuery(): ?Builder
     {
-        $relationship = Relation::noConstraints(fn () => $this->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
-        if ($this->getModifyRelationshipQueryUsing()) {
-            $relationshipQuery = $this->evaluate($this->modifyRelationshipQueryUsing, [
-                'query' => $relationshipQuery,
-            ]) ?? $relationshipQuery;
+        foreach ([$this->getConstraint()->getModifyRelationshipQueryUsing(), $this->modifyRelationshipQueryUsing] as $callback) {
+            if ($callback instanceof Closure) {
+                $relationshipQuery = $this->evaluate($callback, ['query' => $relationshipQuery]) ?? $relationshipQuery;
+            }
         }
 
-        if (empty($relationshipQuery->getQuery()->orders)) {
+        if (blank(get_query_orders($relationshipQuery))) {
             $relationshipQuery->orderBy($relationshipQuery->qualifyColumn($this->getTitleAttribute()));
         }
 

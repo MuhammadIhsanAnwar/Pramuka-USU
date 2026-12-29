@@ -159,40 +159,15 @@ final class Generator
             throw new RuntimeException('Interfaces must not declare the same method');
         }
 
-        $unqualifiedNames = [];
-
-        foreach ($interfaces as $interface) {
-            $parts              = explode('\\', $interface);
-            $unqualifiedNames[] = array_pop($parts);
-        }
-
-        sort($unqualifiedNames);
-
-        do {
-            $intersectionName = sprintf(
-                'Intersection_%s_%s',
-                implode('_', $unqualifiedNames),
-                substr(md5((string) mt_rand()), 0, 8),
-            );
-        } while (interface_exists($intersectionName, false));
-
-        $template = $this->loadTemplate('intersection.tpl');
-
-        $template->setVar(
-            [
-                'intersection' => $intersectionName,
-                'interfaces'   => implode(', ', $interfaces),
-            ],
-        );
-
-        eval($template->render());
-
-        assert(interface_exists($intersectionName));
-
         return $this->testDouble(
-            $intersectionName,
+            $this->declareIntersectionInterface($interfaces),
             $mockObject,
-            returnValueGeneration: $returnValueGeneration,
+            [],
+            [],
+            '',
+            true,
+            true,
+            $returnValueGeneration,
         );
     }
 
@@ -222,9 +197,15 @@ final class Generator
             );
         }
 
+        if ($mockObject) {
+            $kind = 'MockObject';
+        } else {
+            $kind = 'TestStub';
+        }
+
         $key = md5(
             $type .
-            ($mockObject ? 'MockObject' : 'TestStub') .
+            $kind .
             serialize($methods) .
             serialize($callOriginalClone),
         );
@@ -348,15 +329,20 @@ final class Generator
      */
     private function generateCodeForTestDoubleClass(string $type, bool $mockObject, ?array $explicitMethods, string $mockClassName, bool $callOriginalClone): DoubledClass
     {
-        $classTemplate         = $this->loadTemplate('test_double_class.tpl');
-        $additionalInterfaces  = [];
-        $doubledCloneMethod    = false;
-        $proxiedCloneMethod    = false;
-        $isClass               = false;
-        $isReadonly            = false;
-        $isInterface           = false;
-        $mockMethods           = new DoubledMethodSet;
-        $testDoubleClassPrefix = $mockObject ? 'MockObject_' : 'TestStub_';
+        $classTemplate        = $this->loadTemplate('test_double_class.tpl');
+        $additionalInterfaces = [];
+        $doubledCloneMethod   = false;
+        $proxiedCloneMethod   = false;
+        $isClass              = false;
+        $isReadonly           = false;
+        $isInterface          = false;
+        $mockMethods          = new DoubledMethodSet;
+
+        if ($mockObject) {
+            $testDoubleClassPrefix = 'MockObject_';
+        } else {
+            $testDoubleClassPrefix = 'TestStub_';
+        }
 
         $_mockClassName = $this->generateClassName(
             $type,
@@ -615,10 +601,16 @@ final class Generator
                 $buffer .= $mockClassName['originalClassName'];
             }
         } else {
+            $namespacePrefix = '';
+
+            if ($mockClassName['namespaceName'] !== '') {
+                $namespacePrefix = $mockClassName['namespaceName'] . '\\';
+            }
+
             $buffer .= sprintf(
                 '%s extends %s%s implements %s',
                 $mockClassName['className'],
-                $mockClassName['namespaceName'] !== '' ? $mockClassName['namespaceName'] . '\\' : '',
+                $namespacePrefix,
                 $mockClassName['originalClassName'],
                 $interfaces,
             );
@@ -786,6 +778,46 @@ final class Generator
         }
 
         return $methods;
+    }
+
+    /**
+     * @param list<class-string> $interfaces
+     *
+     * @return class-string
+     */
+    private function declareIntersectionInterface(array $interfaces): string
+    {
+        $unqualifiedNames = [];
+
+        foreach ($interfaces as $interface) {
+            $parts              = explode('\\', $interface);
+            $unqualifiedNames[] = array_pop($parts);
+        }
+
+        sort($unqualifiedNames);
+
+        do {
+            $intersectionName = sprintf(
+                'Intersection_%s_%s',
+                implode('_', $unqualifiedNames),
+                substr(md5((string) mt_rand()), 0, 8),
+            );
+        } while (interface_exists($intersectionName, false));
+
+        $template = $this->loadTemplate('intersection.tpl');
+
+        $template->setVar(
+            [
+                'intersection' => $intersectionName,
+                'interfaces'   => implode(', ', $interfaces),
+            ],
+        );
+
+        eval($template->render());
+
+        assert(interface_exists($intersectionName));
+
+        return $intersectionName;
     }
 
     /**

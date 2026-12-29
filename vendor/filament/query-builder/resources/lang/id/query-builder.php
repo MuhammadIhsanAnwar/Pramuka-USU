@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Penyusun Kueri',
@@ -14,8 +16,13 @@ return [
 
             'label' => 'Grup',
 
+            'group' => [
+                'label' => 'Grup',
+            ],
+
             'block' => [
                 'label' => 'Disjungsi (ATAU)',
+                'picker_group' => 'Logika',
                 'or' => 'ATAU',
             ],
 
@@ -34,6 +41,8 @@ return [
     ],
 
     'no_rules' => '(Tanpa aturan)',
+
+    'max_rules_reached_tooltip' => 'Anda telah mencapai batas maksimum :count aturan.',
 
     'item_separators' => [
         'and' => 'DAN',
@@ -455,7 +464,7 @@ return [
                     'inverse' => ':attribute bukan :values',
                     'values_glue' => [
                         ', ',
-                        'final' => ' or ',
+                        'final' => ' atau ',
                     ],
                 ],
 

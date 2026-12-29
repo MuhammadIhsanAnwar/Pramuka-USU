@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Градител на барања',
@@ -13,6 +15,10 @@ return [
         'or_groups' => [
 
             'label' => 'Групи',
+
+            'group' => [
+                'label' => 'Група',
+            ],
 
             'block' => [
                 'label' => 'ИЛИ услов',
@@ -34,6 +40,8 @@ return [
     ],
 
     'no_rules' => '(Нема правила)',
+
+    'max_rules_reached_tooltip' => 'Го достигнавте максимумот од :count правила.',
 
     'item_separators' => [
         'and' => 'И',

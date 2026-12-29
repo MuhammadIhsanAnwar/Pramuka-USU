@@ -2,19 +2,23 @@
 
 namespace Filament\Forms\Components;
 
+use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\View\FormsIconAlias;
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
 use Filament\Schemas\Components\StateCasts\OptionsArrayStateCast;
 use Filament\Schemas\Components\StateCasts\OptionStateCast;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Enums\IconPosition;
+use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
 use Filament\Support\Services\RelationshipJoiner;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Filament\Support\View\Components\BadgeComponent;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,9 +33,10 @@ use Illuminate\Support\Str;
 use LogicException;
 use Znck\Eloquent\Relations\BelongsToThrough;
 
-class ModalTableSelect extends Field implements HasEmbeddedView
+class ModalTableSelect extends Field implements Contracts\HasNestedRecursiveValidationRules, HasEmbeddedView
 {
-    use Concerns\CanLimitItemsLength;
+    use Concerns\CanLimitItemsCount;
+    use Concerns\HasNestedRecursiveValidationRules;
     use Concerns\HasPivotData;
     use Concerns\HasPlaceholder;
 
@@ -39,13 +44,17 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
     protected ?Model $cachedSelectedRecord = null;
 
+    protected mixed $cachedSelectedRecordState = null;
+
+    protected ?string $cachedSelectedRecordStatePath = null;
+
     protected bool | Closure $isMultiple = false;
 
-    protected ?Closure $getOptionLabelUsing;
+    protected ?Closure $getOptionLabelUsing = null;
 
     protected ?Closure $getSelectedRecordUsing = null;
 
-    protected ?Closure $getOptionLabelsUsing;
+    protected ?Closure $getOptionLabelsUsing = null;
 
     protected string | Closure | null $relationshipTitleAttribute = null;
 
@@ -54,6 +63,8 @@ class ModalTableSelect extends Field implements HasEmbeddedView
     protected string | Closure | null $relationship = null;
 
     protected ?Closure $modifyRelationshipQueryUsing = null;
+
+    protected bool $shouldUseLoadedRelationshipForSelectedRecords = true;
 
     protected string | Closure | null $tableConfiguration = null;
 
@@ -74,8 +85,10 @@ class ModalTableSelect extends Field implements HasEmbeddedView
     {
         parent::setUp();
 
+        $this->prohibited(static fn (ModalTableSelect $component): bool => filled($component->getRawState()) && blank($component->getState()));
+
         $this->registerActions([
-            fn (ModalTableSelect $component): Action => $component->getSelectAction(),
+            static fn (ModalTableSelect $component): ?Action => $component->isDisabled() ? null : $component->getSelectAction(),
         ]);
     }
 
@@ -110,11 +123,11 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             ->slideOver()
             ->modalHeading($this->getLabel())
             ->modalSubmitActionLabel(__('filament-forms::components.modal_table_select.actions.select.actions.select.label'))
-            ->icon(Heroicon::PencilSquare)
+            ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_MODAL_TABLE_SELECT_ACTIONS_SELECT) ?? Heroicon::PencilSquare)
             ->iconPosition(IconPosition::After)
             ->fillForm(['selection' => $this->getState()])
             ->schema([$this->getTableSelect()])
-            ->action(fn (array $data) => $this->state($data['selection'])->callAfterStateUpdated());
+            ->action(static fn (ModalTableSelect $component, array $data) => $component->state($data['selection'])->callAfterStateUpdated());
 
         if ($this->isMultiple() || blank($this->getState())) {
             $action->link();
@@ -122,13 +135,16 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             $action->iconButton();
         }
 
-        if ($this->modifySelectActionUsing) {
+        if ($this->modifySelectActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifySelectActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(
+            static fn (ModalTableSelect $component): array => ['aria-describedby' => $component->getAccessibilityAttributes()['aria-describedby']],
+            merge: true,
+        );
     }
 
     public function getTableSelect(): TableSelect
@@ -142,7 +158,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             ->maxItems($this->getMaxItems())
             ->tableArguments($this->getTableArguments());
 
-        if ($this->modifyTableSelectUsing) {
+        if ($this->modifyTableSelectUsing instanceof Closure) {
             $select = $this->evaluate(
                 $this->modifyTableSelectUsing,
                 namedInjections: [
@@ -209,7 +225,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
     public function getOptionLabels(bool $withDefaults = true): array
     {
         $labels = $this->evaluate($this->getOptionLabelsUsing, [
-            'values' => fn (): array => $this->getState(),
+            'values' => $this->getState(...),
         ]);
 
         if ($labels instanceof Arrayable) {
@@ -251,7 +267,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         $this->getOptionLabelUsing(static function (ModalTableSelect $component) {
             $record = $component->getSelectedRecord();
 
-            if (! $record) {
+            if (! $record instanceof Model) {
                 return null;
             }
 
@@ -280,7 +296,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             $component->saveStateToRelationship();
         });
 
-        $this->dehydrated(fn (ModalTableSelect $component): bool => (! $component->isMultiple()) && $component->isSaved());
+        $this->dehydrated(static fn (ModalTableSelect $component): bool => (! $component->isMultiple()) && $component->isSaved());
 
         return $this;
     }
@@ -291,6 +307,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         if (
             (! $this->modifyRelationshipQueryUsing) &&
+            $this->shouldUseLoadedRelationshipForSelectedRecords &&
             ($relationship instanceof BelongsTo)
         ) {
             $record = $this->getRecord();
@@ -300,30 +317,40 @@ class ModalTableSelect extends Field implements HasEmbeddedView
                 $record->relationLoaded($this->getRelationshipName())
             ) {
                 $relatedRecord = $record->getRelationValue($this->getRelationshipName());
+                $relatedKey = $relatedRecord?->getAttribute($relationship->getOwnerKeyName());
 
                 if (
                     ($relatedRecord instanceof Model) &&
-                    ((string) $relatedRecord->getAttribute($relationship->getOwnerKeyName()) === (string) $state)
+                    ((string) (($relatedKey instanceof BackedEnum) ? $relatedKey->value : $relatedKey) === (string) $state)
                 ) {
                     return $relatedRecord;
                 }
             }
         }
 
-        $relationship = Relation::noConstraints(fn () => $this->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
-        $relationshipQuery->where($this->getQualifiedRelatedKeyNameForRelationship($relationship), $state);
+        $qualifiedRelatedKeyName = $this->getQualifiedRelatedKeyNameForRelationship($relationship);
 
-        if ($this->modifyRelationshipQueryUsing) {
+        $relationshipQuery->where($qualifiedRelatedKeyName, $state);
+
+        if ($this->modifyRelationshipQueryUsing instanceof Closure) {
             $relationshipQuery = $this->evaluate($this->modifyRelationshipQueryUsing, [
                 'query' => $relationshipQuery,
                 'search' => null,
             ]) ?? $relationshipQuery;
         }
 
-        return $relationshipQuery->first();
+        $record = $relationshipQuery->first();
+        $relatedKey = $record?->getAttribute(Str::afterLast($qualifiedRelatedKeyName, '.'));
+
+        if ((! $record) || ((string) (($relatedKey instanceof BackedEnum) ? $relatedKey->value : $relatedKey) !== (string) $state)) {
+            return null;
+        }
+
+        return $record;
     }
 
     /**
@@ -338,6 +365,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         if (
             (! $this->modifyRelationshipQueryUsing) &&
+            $this->shouldUseLoadedRelationshipForSelectedRecords &&
             ($record instanceof Model) &&
             $record->relationLoaded($relationshipName) &&
             (
@@ -352,8 +380,8 @@ class ModalTableSelect extends Field implements HasEmbeddedView
                     ? $relationship->getRelatedKeyName()
                     : $relationship->getRelated()->getKeyName();
 
-                $loadedKeys = $relatedRecords->pluck($relatedKeyName)->map(fn ($key) => (string) $key)->all();
-                $requestedKeys = array_map(fn ($value) => (string) $value, $values);
+                $loadedKeys = $relatedRecords->pluck($relatedKeyName)->map(fn ($key): string => (string) $key)->all();
+                $requestedKeys = array_map(fn (string | int $value): string => (string) $value, $values);
 
                 if (empty(array_diff($requestedKeys, $loadedKeys))) {
                     $relationshipTitleAttribute = $this->getRelationshipTitleAttribute();
@@ -362,17 +390,15 @@ class ModalTableSelect extends Field implements HasEmbeddedView
                         $relationshipTitleAttribute = str_replace('->', '.', $relationshipTitleAttribute);
                     }
 
+                    $requestedKeyLookup = array_fill_keys($requestedKeys, true);
+
                     $filteredRecords = $relatedRecords->filter(
-                        fn (Model $relatedRecord): bool => in_array(
-                            (string) $relatedRecord->getAttribute($relatedKeyName),
-                            $requestedKeys,
-                            strict: true,
-                        ),
+                        static fn (Model $relatedRecord): bool => isset($requestedKeyLookup[(string) $relatedRecord->getAttribute($relatedKeyName)]),
                     );
 
                     if ($this->hasOptionLabelFromRecordUsingCallback()) {
                         return $filteredRecords
-                            ->mapWithKeys(fn (Model $relatedRecord) => [
+                            ->mapWithKeys(fn (Model $relatedRecord): array => [
                                 $relatedRecord->getAttribute($relatedKeyName) => $this->getOptionLabelFromRecord($relatedRecord),
                             ])
                             ->toArray();
@@ -385,7 +411,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             }
         }
 
-        $relationship = Relation::noConstraints(fn () => $this->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
@@ -393,7 +419,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         $relationshipQuery->whereIn($qualifiedRelatedKeyName, $values);
 
-        if ($this->modifyRelationshipQueryUsing) {
+        if ($this->modifyRelationshipQueryUsing instanceof Closure) {
             $relationshipQuery = $this->evaluate($this->modifyRelationshipQueryUsing, [
                 'query' => $relationshipQuery,
                 'search' => null,
@@ -403,7 +429,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         if ($this->hasOptionLabelFromRecordUsingCallback()) {
             return $relationshipQuery
                 ->get()
-                ->mapWithKeys(fn (Model $record) => [
+                ->mapWithKeys(fn (Model $record): array => [
                     $record->{Str::afterLast($qualifiedRelatedKeyName, '.')} => $this->getOptionLabelFromRecord($record),
                 ])
                 ->toArray();
@@ -500,11 +526,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             ($relationship instanceof BelongsToMany) ||
             ($relationship instanceof HasOneOrManyThrough)
         ) {
-            if ($this->modifyRelationshipQueryUsing) {
-                $this->evaluate($this->modifyRelationshipQueryUsing, [
-                    'query' => $relationship->getQuery(),
-                ]);
-            }
+            $this->modifyRelationshipQuery($relationship->getQuery());
 
             /** @var Collection $relatedRecords */
             $relatedRecords = $relationship->getResults();
@@ -537,6 +559,10 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         }
 
         if ($relationship instanceof HasMany) {
+            $relationship->getQuery()->getQuery()->columns ??= [$relationship->getRelated()->qualifyColumn('*')];
+
+            $this->modifyRelationshipQuery($relationship->getQuery());
+
             /** @var Collection $relatedRecords */
             $relatedRecords = $relationship->getResults();
 
@@ -555,6 +581,10 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         }
 
         if ($relationship instanceof HasOne) {
+            $relationship->getQuery()->getQuery()->columns ??= [$relationship->getRelated()->qualifyColumn('*')];
+
+            $this->modifyRelationshipQuery($relationship->getQuery());
+
             $relatedModel = $relationship->getResults();
 
             $this->state(
@@ -576,6 +606,18 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         );
     }
 
+    protected function modifyRelationshipQuery(Builder $query): void
+    {
+        if (! $this->modifyRelationshipQueryUsing instanceof Closure) {
+            return;
+        }
+
+        app(RelationshipJoiner::class)->scopeQueryToModifiedQuery($query, $this->evaluate($this->modifyRelationshipQueryUsing, [
+            'query' => $query,
+            'search' => null,
+        ]));
+    }
+
     public function saveStateToRelationship(): void
     {
         $relationship = $this->getRelationship();
@@ -586,34 +628,22 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         if (($relationship instanceof HasOne) || ($relationship instanceof HasMany)) {
             $query = $relationship->getQuery();
 
-            if ($this->modifyRelationshipQueryUsing) {
-                $this->evaluate($this->modifyRelationshipQueryUsing, [
-                    'query' => $query,
-                    'search' => null,
-                ]);
-            }
+            $this->modifyRelationshipQuery($query);
 
             $query->update([
                 $relationship->getForeignKeyName() => null,
             ]);
 
             if (! empty($state)) {
-                $relationship::noConstraints(function () use ($record, $state): void {
-                    $relationship = $this->getRelationship();
+                $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
 
-                    $query = $relationship->getQuery()->whereIn($relationship->getLocalKeyName(), Arr::wrap($state));
+                $query = $relationship->getQuery()->whereIn($relationship->getLocalKeyName(), Arr::wrap($state));
 
-                    if ($this->modifyRelationshipQueryUsing) {
-                        $this->evaluate($this->modifyRelationshipQueryUsing, [
-                            'query' => $query,
-                            'search' => null,
-                        ]);
-                    }
+                $this->modifyRelationshipQuery($query);
 
-                    $query->update([
-                        $relationship->getForeignKeyName() => $record->getAttribute($relationship->getLocalKeyName()),
-                    ]);
-                });
+                $query->update([
+                    $relationship->getForeignKeyName() => $record->getAttribute($relationship->getLocalKeyName()),
+                ]);
             }
 
             $record->unsetRelation($relationshipName);
@@ -641,17 +671,15 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             }
 
             $relationship->associate($state);
-            $record->wasRecentlyCreated && $record->save();
+
+            if ($record->wasRecentlyCreated) {
+                $record->save();
+            }
 
             return;
         }
 
-        if ($this->modifyRelationshipQueryUsing) {
-            $this->evaluate($this->modifyRelationshipQueryUsing, [
-                'query' => $relationship->getQuery(),
-                'search' => null,
-            ]);
-        }
+        $this->modifyRelationshipQuery($relationship->getQuery());
 
         /** @var Collection $relatedRecords */
         $relatedRecords = $relationship->getResults();
@@ -692,7 +720,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
     public function hasOptionLabelFromRecordUsingCallback(): bool
     {
-        return $this->getOptionLabelFromRecordUsing !== null;
+        return $this->getOptionLabelFromRecordUsing instanceof Closure;
     }
 
     public function getOptionLabelFromRecord(Model $record): string | Htmlable
@@ -772,15 +800,26 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
     public function getSelectedRecord(): ?Model
     {
-        if ($this->cachedSelectedRecord) {
+        $state = $this->getState();
+        $statePath = $this->getStatePath();
+
+        if (
+            $this->cachedSelectedRecord instanceof Model &&
+            ($this->cachedSelectedRecordState === $state) &&
+            ($this->cachedSelectedRecordStatePath === $statePath)
+        ) {
             return $this->cachedSelectedRecord;
         }
 
-        if (blank($this->getState())) {
-            return null;
+        if (blank($state)) {
+            return $this->cachedSelectedRecord = null;
         }
 
-        return $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
+        $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
+        $this->cachedSelectedRecordState = $state;
+        $this->cachedSelectedRecordStatePath = $statePath;
+
+        return $this->cachedSelectedRecord;
     }
 
     public function hasRelationship(): bool
@@ -828,10 +867,28 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         }
 
         if ($this->isMultiple()) {
-            return array_keys($this->getOptionLabels(withDefaults: false));
+            $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
+            $this->shouldUseLoadedRelationshipForSelectedRecords = false;
+
+            try {
+                return array_keys($this->getOptionLabels(withDefaults: false));
+            } finally {
+                $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
+            }
         }
 
-        return blank($this->getOptionLabel(withDefault: false)) ? [] : null;
+        $this->cachedSelectedRecord = null;
+        $this->cachedSelectedRecordState = null;
+        $this->cachedSelectedRecordStatePath = null;
+
+        $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
+        $this->shouldUseLoadedRelationshipForSelectedRecords = false;
+
+        try {
+            return blank($this->getOptionLabel(withDefault: false)) ? [] : null;
+        } finally {
+            $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
+        }
     }
 
     public function hasInValidationOnMultipleValues(): bool
@@ -919,6 +976,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
                 'role' => 'group',
             ], escape: false)
             ->merge($extraAttributes, escape: false)
+            ->merge(['aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby'] ?? null], escape: false)
             ->class([
                 'fi-fo-modal-table-select',
                 'fi-fo-modal-table-select-disabled' => $isDisabled,
@@ -957,9 +1015,9 @@ class ModalTableSelect extends Field implements HasEmbeddedView
                 </div>
             <?php } ?>
 
-            <?php if (! $isDisabled) { ?>
+            <?php if ((! $isDisabled) && ($selectAction = $this->getAction('select'))) { ?>
                 <div>
-                    <?= $this->getAction('select')->toHtml() ?>
+                    <?= $selectAction->toHtml() ?>
                 </div>
             <?php } ?>
         </div>
@@ -967,6 +1025,9 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function generateBadgeHtml(string | Htmlable $label, ?string $color): string
     {
         $attributes = (new FilamentComponentAttributeBag)

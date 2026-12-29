@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace SpomkyLabs\Pki\X501\ASN1;
 
 use ArrayIterator;
+use function count;
 use Countable;
+use const E_USER_DEPRECATED;
 use IteratorAggregate;
 use LogicException;
 use SpomkyLabs\Pki\ASN1\Type\Constructed\Sequence;
 use SpomkyLabs\Pki\ASN1\Type\Constructed\Set;
 use SpomkyLabs\Pki\ASN1\Type\UnspecifiedType;
 use SpomkyLabs\Pki\X501\ASN1\AttributeValue\AttributeValue;
-use function count;
 use function sprintf;
 
 /**
@@ -57,6 +58,9 @@ final class Attribute implements Countable, IteratorAggregate
 
     /**
      * Initialize from ASN.1.
+     *
+     * Attribute has two fields (RFC 5280 appendix A.1, RFC 2986 section 4.1). Elements after them are ignored,
+     * with a deprecation notice, and will be refused in 2.0.0.
      */
     public static function fromASN1(Sequence $seq): self
     {
@@ -67,6 +71,13 @@ final class Attribute implements Countable, IteratorAggregate
                 ->asSet()
                 ->elements()
         );
+        if (count($seq) > 2) {
+            @trigger_error(
+                'An Attribute with ' . count($seq) . ' elements is deprecated and will be refused in 2.0.0. '
+                . 'Only the first 2 elements are read.',
+                E_USER_DEPRECATED
+            );
+        }
         return self::create($type, ...$values);
     }
 
@@ -144,7 +155,9 @@ final class Attribute implements Countable, IteratorAggregate
             },
             $this->values
         );
-        return self::fromAttributeValues(...$values);
+        // the attribute type is carried by the attribute itself: deriving it from the first value would refuse an
+        // attribute with an empty value set, which the encoding permits and OpenSSL emits
+        return self::create($this->type, ...$values);
     }
 
     /**

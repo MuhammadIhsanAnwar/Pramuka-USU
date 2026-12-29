@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Helyreállítási kódok újragenerálása',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Vagy add meg a jelenlegi jelszavadat',
+                'label' => 'Add meg a jelenlegi jelszavadat',
 
                 'validation_attribute' => 'jelszó',
 

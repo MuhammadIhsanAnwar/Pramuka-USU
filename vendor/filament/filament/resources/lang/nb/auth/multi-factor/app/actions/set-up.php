@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Aktiver',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Nåværende passord',
+                'validation_attribute' => 'nåværende passord',
+            ],
 
             'code' => [
 

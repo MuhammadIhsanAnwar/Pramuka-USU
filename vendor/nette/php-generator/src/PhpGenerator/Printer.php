@@ -8,8 +8,7 @@
 namespace Nette\PhpGenerator;
 
 use Nette;
-use Nette\Utils\Strings;
-use function array_filter, array_map, count, end, get_debug_type, implode, is_scalar, ltrim, preg_replace, rtrim, str_contains, str_repeat, str_replace, strlen, substr;
+use function count, is_scalar, strlen;
 
 
 /**
@@ -132,7 +131,8 @@ class Printer
 	private function printFunctionBody(Closure|GlobalFunction|Method|PropertyHook $function): string
 	{
 		$code = Helpers::simplifyTaggedNames($function->getBody(), $this->namespace);
-		$code = Strings::normalize($code);
+		$code = str_replace(["\r\n", "\r"], "\n", $code); // Strings::normalize() would alter names and strings
+		$code = Helpers::trimLines($code);
 		return ltrim(rtrim($code) . "\n");
 	}
 
@@ -187,7 +187,7 @@ class Printer
 				$method = clone $method;
 				array_map(fn($param) => $param instanceof PromotedParameter ? $param->setReadOnly(false) : null, $method->getParameters());
 			}
-			$methods[] = $this->printMethod($method, $namespace, $class->isInterface());
+			$methods[] = $this->indent($this->printMethod($method, $namespace, $class->isInterface())); // one by one, saves memory
 		}
 
 		$properties = [];
@@ -198,10 +198,10 @@ class Printer
 		}
 
 		$members = array_filter([
-			implode('', $traits),
-			$this->joinProperties($consts),
-			$this->joinProperties($cases),
-			$this->joinProperties($properties),
+			$this->indent(implode('', $traits)),
+			$this->indent($this->joinProperties($consts)),
+			$this->indent($this->joinProperties($cases)),
+			$this->indent($this->joinProperties($properties)),
 			($methods && $properties ? str_repeat("\n", $this->linesBetweenMethods - 1) : '')
 			. implode(str_repeat("\n", $this->linesBetweenMethods), $methods),
 		]);
@@ -230,7 +230,7 @@ class Printer
 			. $this->printAttributes($class->getAttributes())
 			. implode(' ', array_filter($line))
 			. ($class->getName() ? "\n{\n" : "\n")
-			. ($members ? $this->indent(implode("\n", $members)) : '')
+			. implode("\n", $members)
 			. '}'
 			. ($class->getName() ? "\n" : '');
 	}
@@ -259,15 +259,12 @@ class Printer
 		$body = ($uses ? $uses . "\n" : '')
 			. implode("\n", $items);
 
-		if ($namespace->hasBracketedSyntax()) {
-			return 'namespace' . ($name ? " $name" : '') . "\n{\n"
+		return $namespace->hasBracketedSyntax()
+			? 'namespace' . ($name ? " $name" : '') . "\n{\n"
 				. $this->indent($body)
-				. "}\n";
-
-		} else {
-			return ($name ? "namespace $name;\n\n" : '')
+				. "}\n"
+			: ($name ? "namespace $name;\n\n" : '')
 				. $body;
-		}
 	}
 
 
@@ -290,7 +287,10 @@ class Printer
 	}
 
 
-	/** @param  PhpNamespace::Name*  $of */
+	/**
+	 * Generates use statements for the given namespace.
+	 * @param  PhpNamespace::Name*  $of
+	 */
 	protected function printUses(PhpNamespace $namespace, string $of = PhpNamespace::NameNormal): string
 	{
 		$prefix = [
@@ -300,9 +300,12 @@ class Printer
 		][$of];
 		$uses = [];
 		foreach ($namespace->getUses($of) as $alias => $original) {
+			$name = Helpers::isKeyword($original, $of) || strtolower($original) === 'enum' // PHP takes 'enum as' for a declaration
+				? '\\' . $original
+				: $original;
 			$uses[] = Helpers::extractShortName($original) === $alias
-				? "use $prefix$original;\n"
-				: "use $prefix$original as $alias;\n";
+				? "use $prefix$name;\n"
+				: "use $prefix$name as $alias;\n";
 		}
 
 		return implode('', $uses);
@@ -362,6 +365,7 @@ class Printer
 
 	private function printConstant(Constant $const): string
 	{
+		$const->validate();
 		$def = ($const->isFinal() ? 'final ' : '')
 			. ($const->getVisibility() ? $const->getVisibility() . ' ' : '')
 			. 'const '
@@ -403,7 +407,7 @@ class Printer
 
 	private function printPropertyVisibility(Property|PromotedParameter $param): string
 	{
-		$get = $param->getVisibility(PropertyAccessMode::Get);
+		$get = $param->getVisibility();
 		$set = $param->getVisibility(PropertyAccessMode::Set);
 		return $set
 			? ($get ? "$get $set(set)" : "$set(set)")
@@ -428,7 +432,7 @@ class Printer
 
 
 	/** @param  PhpFile|ClassLike|GlobalFunction|Method|Property|Constant|Parameter|EnumCase|TraitUse|PropertyHook  $commentable */
-	protected function printDocComment(/*Traits\CommentAware*/ $commentable): string
+	protected function printDocComment(/* Traits\CommentAware */ $commentable): string
 	{
 		$multiLine = $commentable instanceof GlobalFunction
 			|| $commentable instanceof Method
@@ -458,7 +462,11 @@ class Printer
 		foreach ($attrs as $attr) {
 			$args = $this->dumper->format('...?:', $attr->getArguments());
 			$args = Helpers::simplifyTaggedNames($args, $this->namespace);
-			$items[] = $this->printType($attr->getName(), nullable: false) . ($args === '' ? '' : "($args)");
+			$name = $attr->getName();
+			$name = Helpers::isKeyword($name) && !Nette\Utils\Validators::isClassKeyword($name)
+				? '\\' . $name
+				: $this->printType($name, nullable: false);
+			$items[] = $name . ($args === '' ? '' : "($args)");
 			$inline = $inline && !str_contains($args, "\n");
 		}
 
@@ -477,6 +485,7 @@ class Printer
 
 		$simple = true;
 		foreach ($hooks as $type => $hook) {
+			$hook->validate();
 			$simple = $simple && ($hook->isAbstract() || $isInterface);
 			$hooks[$type] = $this->printDocComment($hook)
 				. $this->printAttributes($hook->getAttributes())
@@ -489,7 +498,7 @@ class Printer
 						. ($hook->getParameters() ? $this->printParameters($hook) : '')
 						. ' '
 						. ($hook->isShort()
-							? '=> ' . $hook->getBody() . ';'
+							? '=> ' . Helpers::simplifyTaggedNames($hook->getBody(), $this->namespace) . ';'
 							: "{\n" . $this->indent($this->printFunctionBody($hook)) . '}'));
 		}
 
@@ -499,6 +508,9 @@ class Printer
 	}
 
 
+	/**
+	 * Enables or disables automatic simplification of fully qualified type names using namespace use statements.
+	 */
 	public function setTypeResolving(bool $state = true): static
 	{
 		$this->resolveTypes = $state;
@@ -508,8 +520,7 @@ class Printer
 
 	protected function indent(string $s): string
 	{
-		$s = str_replace("\t", $this->indentation, $s);
-		return Strings::indent($s, 1, $this->indentation);
+		return Helpers::indent($s, $this->indentation);
 	}
 
 
@@ -526,9 +537,18 @@ class Printer
 	/** @param  string[]  $props */
 	private function joinProperties(array $props): string
 	{
-		return $this->linesBetweenProperties
-			? implode(str_repeat("\n", $this->linesBetweenProperties), $props)
-			: preg_replace('#^(\w.*\n)\n(?=\w.*;)#m', '$1', implode("\n", $props));
+		if ($this->linesBetweenProperties) {
+			return implode(str_repeat("\n", $this->linesBetweenProperties), $props);
+		}
+
+		$res = $last = '';
+		foreach ($props as $prop) {
+			$oneLiners = preg_match('#^\w.*\n\z#m', $last) && preg_match('#^\w.*;#', $prop);
+			$res .= ($last === '' || $oneLiners ? '' : "\n") . $prop;
+			$last = $prop;
+		}
+
+		return $res;
 	}
 
 

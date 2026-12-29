@@ -9,6 +9,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\QueryBuilder\Constraints\DateConstraint;
 use Filament\QueryBuilder\Constraints\DateConstraint\DateUnit;
+use Filament\QueryBuilder\Constraints\DateConstraint\Operators\Concerns\CanQueryDateRanges;
 use Filament\QueryBuilder\Constraints\Operators\Operator;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\FusedGroup;
@@ -18,6 +19,8 @@ use Illuminate\Support\Carbon;
 
 class IsBeforeOperator extends Operator
 {
+    use CanQueryDateRanges;
+
     public function getName(): string
     {
         return 'isBefore';
@@ -64,7 +67,7 @@ class IsBeforeOperator extends Operator
                 'filament-query-builder::query-builder.operators.date.is_before.summary.direct',
             [
                 'attribute' => $constraint->getAttributeLabel(),
-                'date' => $parsedDate === null ? null : ($hasTime ? $parsedDate->toFormattedDayDateString() . ' ' . $parsedDate->format('H:i:s') : $parsedDate->toFormattedDateString()),
+                'date' => $parsedDate instanceof Carbon ? ($hasTime ? $parsedDate->toFormattedDayDateString() . ' ' . $parsedDate->format('H:i:s') : $parsedDate->toFormattedDateString()) : null,
             ],
         );
     }
@@ -90,16 +93,16 @@ class IsBeforeOperator extends Operator
             DateTimePicker::make('date')
                 ->label(__('filament-query-builder::query-builder.operators.date.form.date.label'))
                 ->time($hasTime)
-                ->hidden(fn (Get $get): bool => $get('mode') === 'relative')
-                ->required(fn (Get $get): bool => $get('mode') !== 'relative'),
+                ->hidden(static fn (Get $get): bool => $get('mode') === 'relative')
+                ->required(static fn (Get $get): bool => $get('mode') !== 'relative'),
             Select::make('preset')
                 ->label(__('filament-query-builder::query-builder.operators.date.form.preset.label'))
                 ->selectablePlaceholder(false)
                 ->live()
                 ->options($this->getPresetOptions($hasTime))
                 ->default('past_month')
-                ->hidden(fn (Get $get): bool => $get('mode') !== 'relative')
-                ->required(fn (Get $get): bool => $get('mode') === 'relative'),
+                ->hidden(static fn (Get $get): bool => $get('mode') !== 'relative')
+                ->required(static fn (Get $get): bool => $get('mode') === 'relative'),
             FusedGroup::make([
                 Select::make('tense')
                     ->label(__('filament-query-builder::query-builder.operators.date.form.tense.label'))
@@ -122,14 +125,14 @@ class IsBeforeOperator extends Operator
                         collect(DateUnit::cases())
                             ->reject(fn (DateUnit $unit): bool => (! $hasTime) && $unit->isTimeUnit())
                             ->mapWithKeys(fn (DateUnit $unit): array => [$unit->value => $unit->getLabel()])
-                            ->all()
+                            ->all(),
                     )
                     ->default(DateUnit::Day->value)
                     ->required(),
             ])
                 ->columns(3)
                 ->columnSpanFull()
-                ->hidden(fn (Get $get): bool => $get('mode') !== 'relative' || $get('preset') !== 'custom'),
+                ->hidden(static fn (Get $get): bool => $get('mode') !== 'relative' || $get('preset') !== 'custom'),
         ];
     }
 
@@ -200,7 +203,7 @@ class IsBeforeOperator extends Operator
                 return $query->where($qualifiedColumn, $this->isInverse() ? '>' : '<=', $dateTime);
             }
 
-            return $query->whereDate($qualifiedColumn, $this->isInverse() ? '>' : '<=', $dateTime);
+            return $this->whereDateUsingRange($query, $qualifiedColumn, $this->isInverse() ? '>' : '<=', $dateTime);
         }
 
         $date = $this->getDateSetting('date');
@@ -214,7 +217,7 @@ class IsBeforeOperator extends Operator
             return $query->where($qualifiedColumn, $this->isInverse() ? '>' : '<=', $date);
         }
 
-        return $query->whereDate($qualifiedColumn, $this->isInverse() ? '>' : '<=', $date);
+        return $this->whereDateUsingRange($query, $qualifiedColumn, $this->isInverse() ? '>' : '<=', $date);
     }
 
     /**

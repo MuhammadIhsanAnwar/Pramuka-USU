@@ -12,6 +12,7 @@ use Filament\Enums\ThemeMode;
 use Filament\Enums\UserMenuPosition;
 use Filament\Events\ServingFilament;
 use Filament\Events\TenantSet;
+use Filament\Exceptions\CurrentDomainNotSetException;
 use Filament\Exceptions\NoDefaultPanelSetException;
 use Filament\GlobalSearch\Providers\Contracts\GlobalSearchProvider;
 use Filament\Models\Contracts\HasAvatar;
@@ -29,6 +30,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentView;
 use Filament\Widgets\Widget;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\Guard;
@@ -40,6 +42,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Livewire\Component;
 use LogicException;
+
+use function Filament\Support\encode_key_segments;
 
 class FilamentManager
 {
@@ -188,31 +192,49 @@ class FilamentManager
         return $this->getCurrentOrDefaultPanel()->getSerifFontFamily();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function getFontHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getFontHtml();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function getMonoFontHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getMonoFontHtml();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function getSerifFontHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getSerifFontHtml();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function getFontPreloadHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getFontPreloadHtml();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function getMonoFontPreloadHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getMonoFontPreloadHtml();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function getSerifFontPreloadHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getSerifFontPreloadHtml();
@@ -323,7 +345,9 @@ class FilamentManager
     public function getNameForDefaultAvatar(Model | Authenticatable $record): string
     {
         if ($this->getTenantModel() === $record::class) {
-            return $this->getTenantName($record);
+            $name = $this->getTenantName($record);
+
+            return ($name instanceof Htmlable) ? html_entity_decode(strip_tags($name->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8') : $name;
         }
 
         return $this->getUserName($record);
@@ -504,7 +528,7 @@ class FilamentManager
         return $this->getCurrentOrDefaultPanel()->getTenantModel();
     }
 
-    public function getTenantName(Model $tenant): string
+    public function getTenantName(Model $tenant): string | Htmlable
     {
         if ($tenant instanceof HasName) {
             return $tenant->getFilamentName();
@@ -596,7 +620,7 @@ class FilamentManager
             $tenant = $user->getDefaultTenant($panel);
         }
 
-        if (! $tenant) {
+        if (! $tenant instanceof Model) {
             $tenant = Arr::first($this->getUserTenants($user));
         }
 
@@ -614,10 +638,27 @@ class FilamentManager
     public function getUserName(Model | Authenticatable $user): string
     {
         if ($user instanceof HasName) {
-            return $user->getFilamentName();
+            $name = $user->getFilamentName();
+
+            return ($name instanceof Htmlable) ? html_entity_decode(strip_tags($name->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8') : $name;
         }
 
         return $user->getAttributeValue('name');
+    }
+
+    public function getUserScopedAuthIdentifier(?Authenticatable $user = null): string
+    {
+        $user ??= $this->auth()->user();
+
+        if (! $user) {
+            throw new LogicException('A user must be authenticated to generate a scoped identifier.');
+        }
+
+        $guard = $this->getAuthGuard();
+        $userClass = $user::class;
+        $authIdentifier = (string) $user->getAuthIdentifier();
+
+        return hash('sha256', encode_key_segments($guard, $userClass, $authIdentifier));
     }
 
     /**
@@ -664,7 +705,7 @@ class FilamentManager
     }
 
     /**
-     * @return array<class-string<Widget>>
+     * @return array<class-string<Widget> | WidgetConfiguration>
      */
     public function getWidgets(): array
     {
@@ -691,9 +732,17 @@ class FilamentManager
         return $this->getCurrentOrDefaultPanel()->hasDarkMode();
     }
 
+    /**
+     * @deprecated Use `isDarkModeForced()` instead.
+     */
     public function hasDarkModeForced(): bool
     {
-        return $this->getCurrentOrDefaultPanel()->hasDarkModeForced();
+        return $this->isDarkModeForced();
+    }
+
+    public function isDarkModeForced(): bool
+    {
+        return $this->getCurrentOrDefaultPanel()->isDarkModeForced();
     }
 
     public function hasThemeSwitcher(): bool
@@ -826,7 +875,7 @@ class FilamentManager
 
     public function isGlobalSearchEnabled(): bool
     {
-        if ($this->getGlobalSearchProvider() === null) {
+        if (! $this->getGlobalSearchProvider() instanceof GlobalSearchProvider) {
             return false;
         }
 
@@ -877,7 +926,15 @@ class FilamentManager
         Event::listen(ServingFilament::class, $callback);
     }
 
+    /**
+     * @deprecated Use `setCurrentDomain()` instead.
+     */
     public function currentDomain(?string $domain): void
+    {
+        $this->setCurrentDomain($domain);
+    }
+
+    public function setCurrentDomain(?string $domain): void
     {
         $this->currentDomain = $domain;
     }
@@ -900,7 +957,7 @@ class FilamentManager
     {
         $this->tenant = $tenant;
 
-        if ($tenant && (! $isQuiet)) {
+        if ($tenant instanceof Model && (! $isQuiet)) {
             event(new TenantSet($tenant, $this->auth()->user()));
         }
     }
@@ -978,7 +1035,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->navigationGroups($groups);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `navigationGroups()` method on the panel configuration to register navigation groups. See the documentation - https://filamentphp.com/docs/panels/navigation#customizing-navigation-groups');
         }
     }
@@ -992,7 +1049,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->navigationItems($items);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `navigationItems()` method on the panel configuration to register navigation items. See the documentation - https://filamentphp.com/docs/panels/navigation#registering-custom-navigation-items');
         }
     }
@@ -1006,7 +1063,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->pages($pages);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `pages()` method on the panel configuration to register pages.');
         }
     }
@@ -1028,7 +1085,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->resources($resources);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `resources()` method on the panel configuration to register resources.');
         }
     }
@@ -1070,7 +1127,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->theme($theme);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `theme()` method on the panel configuration to register themes.');
         }
     }
@@ -1084,7 +1141,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->viteTheme($theme, $buildDirectory);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `viteTheme()` method on the panel configuration to register themes.');
         }
     }
@@ -1098,7 +1155,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->userMenuItems($items);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `userMenuItems()` method on the panel configuration to register user menu items. See the documentation - https://filamentphp.com/docs/panels/navigation#customizing-the-user-menu');
         }
     }
@@ -1112,7 +1169,7 @@ class FilamentManager
     {
         try {
             $this->getDefaultPanel()->widgets($widgets);
-        } catch (NoDefaultPanelSetException $exception) {
+        } catch (NoDefaultPanelSetException) {
             throw new LogicException('Please use the `widgets()` method on the panel configuration to register widgets.');
         }
     }
@@ -1127,6 +1184,9 @@ class FilamentManager
         return $this->getCurrentOrDefaultPanel()->arePasswordsRevealable();
     }
 
+    /**
+     * @throws CurrentDomainNotSetException
+     */
     public function getCurrentDomain(?string $testingDomain = null): string
     {
         if (filled($this->currentDomain)) {
@@ -1138,7 +1198,7 @@ class FilamentManager
         }
 
         if (app()->runningInConsole()) {
-            throw new LogicException('The current domain is not set, but multiple domains are registered for the panel. Please use [Filament::currentDomain(\'example.com\')] to set the current domain to ensure that panel URLs are generated correctly.');
+            throw new CurrentDomainNotSetException("The current domain is not set, but multiple domains are registered for the panel. Please use [Filament::setCurrentDomain('example.com')] to set the current domain to ensure that panel URLs are generated correctly.");
         }
 
         return request()->getHost();
@@ -1173,7 +1233,7 @@ class FilamentManager
     }
 
     /**
-     * @return array<array{ title: string | Closure, body: string | Closure | null }>
+     * @return array<array{ title: ?string, body: ?string, isHidden: bool, isDisabled: bool }>
      */
     public function getErrorNotifications(): array
     {

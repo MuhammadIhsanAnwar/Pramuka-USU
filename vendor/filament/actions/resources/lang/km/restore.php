@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -32,11 +34,11 @@ return [
 
     'multiple' => [
 
-        'label' => 'បានជ្រើសរើសឡើងវិញ',
+        'label' => 'ស្តារអ្វីដែលបានជ្រើសរើស',
 
         'modal' => [
 
-            'heading' => 'បានជ្រើសរើសឡើងវិញ :label',
+            'heading' => 'ស្តារ :label ដែលបានជ្រើសរើស',
 
             'actions' => [
 

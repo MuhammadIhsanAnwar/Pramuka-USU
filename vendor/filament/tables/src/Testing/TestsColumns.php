@@ -107,10 +107,10 @@ class TestsColumns
                 $column->record($record);
             }
 
-            if ($checkColumnUsing) {
+            if ($checkColumnUsing instanceof Closure) {
                 Assert::assertTrue(
                     $checkColumnUsing($column),
-                    "Failed asserting that a column with the name [{$name}] and provided configuration exists on the [{$livewireClass}] component."
+                    "Failed asserting that a column with the name [{$name}] and provided configuration exists on the [{$livewireClass}] component.",
                 );
             }
 
@@ -145,10 +145,10 @@ class TestsColumns
                 $column->record($record);
             }
 
-            if ($checkColumnUsing) {
+            if ($checkColumnUsing instanceof Closure) {
                 Assert::assertFalse(
                     $checkColumnUsing($column),
-                    "Failed asserting that a column with the name [{$name}] and provided configuration does not exist on the [{$livewireClass}] component."
+                    "Failed asserting that a column with the name [{$name}] and provided configuration does not exist on the [{$livewireClass}] component.",
                 );
             } else {
                 Assert::assertNotInstanceOf(
@@ -298,6 +298,66 @@ class TestsColumns
         };
     }
 
+    public function assertTableColumnEnabled(): Closure
+    {
+        return function (string $name, $record): static {
+            /** @phpstan-ignore-next-line */
+            $this->assertTableColumnExists($name);
+
+            $column = $this->instance()->getTable()->getColumn($name);
+
+            $recordKey = ($record instanceof Model) || is_array($record)
+                ? $this->instance()->getTableRecordKey($record)
+                : (string) $record;
+
+            /** @phpstan-ignore-next-line */
+            $this->assertTableRecordKeyExists($recordKey);
+
+            $record = $this->instance()->getTableRecord($recordKey);
+
+            $column->record($record);
+
+            $livewireClass = $this->instance()::class;
+
+            Assert::assertFalse(
+                $column->isDisabled(),
+                "Failed asserting that a table column with name [{$name}] is enabled for record [{$recordKey}] on the [{$livewireClass}] component.",
+            );
+
+            return $this;
+        };
+    }
+
+    public function assertTableColumnDisabled(): Closure
+    {
+        return function (string $name, $record): static {
+            /** @phpstan-ignore-next-line */
+            $this->assertTableColumnExists($name);
+
+            $column = $this->instance()->getTable()->getColumn($name);
+
+            $recordKey = ($record instanceof Model) || is_array($record)
+                ? $this->instance()->getTableRecordKey($record)
+                : (string) $record;
+
+            /** @phpstan-ignore-next-line */
+            $this->assertTableRecordKeyExists($recordKey);
+
+            $record = $this->instance()->getTableRecord($recordKey);
+
+            $column->record($record);
+
+            $livewireClass = $this->instance()::class;
+
+            Assert::assertTrue(
+                $column->isDisabled(),
+                "Failed asserting that a table column with name [{$name}] is disabled for record [{$recordKey}] on the [{$livewireClass}] component.",
+            );
+
+            return $this;
+        };
+    }
+
     public function assertTableColumnFormattedStateSet(): Closure
     {
         return function (string $name, $state, $record): static {
@@ -325,10 +385,13 @@ class TestsColumns
             $livewireClass = $this->instance()::class;
 
             $column->clearCachedState();
+            $columnState = $column->getState();
+            $relatedRecords = $column->getRelatedRecords();
+            $relatedRecord = count($relatedRecords) === 1 ? reset($relatedRecords) : null;
 
             Assert::assertEquals(
                 $state,
-                $column->formatState($column->getState()),
+                $column->formatState($columnState, $relatedRecord),
                 "Failed asserting that a table column with name [{$name}] has a formatted state of [{$state}] for record [{$recordKey}] on the [{$livewireClass}] component.",
             );
 
@@ -363,10 +426,13 @@ class TestsColumns
             $livewireClass = $this->instance()::class;
 
             $column->clearCachedState();
+            $columnState = $column->getState();
+            $relatedRecords = $column->getRelatedRecords();
+            $relatedRecord = count($relatedRecords) === 1 ? reset($relatedRecords) : null;
 
             Assert::assertNotEquals(
                 $state,
-                $column->formatState($column->getState()),
+                $column->formatState($columnState, $relatedRecord),
                 "Failed asserting that a table column with name [{$name}] does not have a formatted state of [{$state}] for record [{$recordKey}] on the [{$livewireClass}] component.",
             );
 
@@ -376,7 +442,7 @@ class TestsColumns
 
     public function assertTableColumnHasExtraAttributes(): Closure
     {
-        return function (string $name, array $attributes, $record) {
+        return function (string $name, array $attributes, $record): static {
             /** @phpstan-ignore-next-line */
             $this->assertTableColumnExists($name);
 
@@ -413,7 +479,7 @@ class TestsColumns
 
     public function assertTableColumnDoesNotHaveExtraAttributes(): Closure
     {
-        return function (string $name, array $attributes, $record) {
+        return function (string $name, array $attributes, $record): static {
             /** @phpstan-ignore-next-line */
             $this->assertTableColumnExists($name);
 
@@ -450,7 +516,7 @@ class TestsColumns
 
     public function assertTableColumnHasDescription(): Closure
     {
-        return function (string $name, $description, $record, string $position = 'below') {
+        return function (string $name, $description, $record, string $position = 'below'): static {
             /** @phpstan-ignore-next-line */
             $this->assertTableColumnExists($name);
 
@@ -488,7 +554,7 @@ class TestsColumns
 
     public function assertTableColumnDoesNotHaveDescription(): Closure
     {
-        return function (string $name, $description, $record, string $position = 'below') {
+        return function (string $name, $description, $record, string $position = 'below'): static {
             /** @phpstan-ignore-next-line */
             $this->assertTableColumnExists($name);
 
@@ -526,7 +592,7 @@ class TestsColumns
 
     public function assertTableSelectColumnHasOptions(): Closure
     {
-        return function (string $name, array $options, $record) {
+        return function (string $name, array $options, $record): static {
             /** @phpstan-ignore-next-line */
             $this->assertTableColumnExists($name);
 
@@ -564,7 +630,7 @@ class TestsColumns
 
     public function assertTableSelectColumnDoesNotHaveOptions(): Closure
     {
-        return function (string $name, array $options, $record) {
+        return function (string $name, array $options, $record): static {
             /** @phpstan-ignore-next-line */
             $this->assertTableColumnExists($name);
 
@@ -649,12 +715,18 @@ class TestsColumns
             /** @phpstan-ignore-next-line */
             $tableColumns = $this->instance()->tableColumns;
 
-            foreach ($tableColumns as &$column) {
-                if (! $column['isToggleable']) {
-                    continue;
+            foreach ($tableColumns as $index => $column) {
+                if ($column['isToggleable']) {
+                    $tableColumns[$index]['isToggled'] = $condition;
                 }
 
-                $column['isToggled'] = $condition;
+                foreach ($column['columns'] ?? [] as $groupedIndex => $groupedColumn) {
+                    if (! $groupedColumn['isToggleable']) {
+                        continue;
+                    }
+
+                    $tableColumns[$index]['columns'][$groupedIndex]['isToggled'] = $condition;
+                }
             }
 
             $this->set('tableColumns', $tableColumns);

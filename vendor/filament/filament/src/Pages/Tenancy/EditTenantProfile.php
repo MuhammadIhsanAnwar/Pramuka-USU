@@ -14,11 +14,14 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Facades\FilamentView;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Throwable;
 
@@ -41,17 +44,20 @@ abstract class EditTenantProfile extends Page
      * @var ?Model
      */
     #[Locked]
-    public $tenant = null;
+    public $tenant;
 
     protected static bool $isDiscovered = false;
 
+    #[Unexposed]
     abstract public static function getLabel(): string;
 
+    #[Unexposed]
     public static function getRelativeRouteName(Panel $panel): string
     {
         return 'profile';
     }
 
+    #[Unexposed]
     public static function getRouteName(?Panel $panel = null): string
     {
         $panel ??= Filament::getCurrentOrDefaultPanel();
@@ -59,11 +65,13 @@ abstract class EditTenantProfile extends Page
         return $panel->generateRouteName('tenant.' . static::getRelativeRouteName($panel));
     }
 
+    #[Unexposed]
     public static function isTenantSubscriptionRequired(Panel $panel): bool
     {
         return false;
     }
 
+    #[Unexposed]
     public function mount(): void
     {
         $this->tenant = Filament::getTenant();
@@ -73,9 +81,16 @@ abstract class EditTenantProfile extends Page
         $this->fillForm();
     }
 
+    #[Unexposed]
     public function hydrate(): void
     {
         abort_unless(static::canView($this->tenant), 404);
+    }
+
+    #[Unexposed]
+    public function resolveScopedModelProperties(): void
+    {
+        $this->tenant = Filament::getTenant();
     }
 
     protected function fillForm(): void
@@ -109,6 +124,7 @@ abstract class EditTenantProfile extends Page
         return $data;
     }
 
+    #[Exposed]
     public function save(): void
     {
         try {
@@ -116,13 +132,16 @@ abstract class EditTenantProfile extends Page
 
             $this->callHook('beforeValidate');
 
-            $data = $this->form->getState();
+            $data = [];
 
-            $this->callHook('afterValidate');
+            // Relationships are saved after this callback returns, so they are not saved when it halts.
+            $this->form->getState(afterValidate: function (array $state) use (&$data): void {
+                $this->callHook('afterValidate');
 
-            $data = $this->mutateFormDataBeforeSave($data);
+                $data = $this->mutateFormDataBeforeSave($state);
 
-            $this->callHook('beforeSave');
+                $this->callHook('beforeSave');
+            });
 
             $this->handleRecordUpdate($this->tenant, $data);
 
@@ -132,14 +151,23 @@ abstract class EditTenantProfile extends Page
                 $this->rollBackDatabaseTransaction() :
                 $this->commitDatabaseTransaction();
 
+            $this->discardUnsavedRecordChanges($this->tenant);
+
             return;
         } catch (Throwable $exception) {
             $this->rollBackDatabaseTransaction();
+
+            // Livewire runs the rest of the request's calls after a validation error, but not after other exceptions.
+            if ($exception instanceof ValidationException) {
+                $this->discardUnsavedRecordChanges($this->tenant);
+            }
 
             throw $exception;
         }
 
         $this->commitDatabaseTransaction();
+
+        $this->discardUnsavedRecordChanges($this->tenant, hasSucceeded: true);
 
         $this->getSavedNotification()?->send();
 
@@ -181,6 +209,7 @@ abstract class EditTenantProfile extends Page
         return null;
     }
 
+    #[Unexposed]
     public function defaultForm(Schema $schema): Schema
     {
         return $schema
@@ -189,6 +218,7 @@ abstract class EditTenantProfile extends Page
             ->statePath('data');
     }
 
+    #[Unexposed]
     public function form(Schema $schema): Schema
     {
         return $schema;
@@ -212,16 +242,19 @@ abstract class EditTenantProfile extends Page
             ->keyBindings(['mod+s']);
     }
 
+    #[Unexposed]
     public function getTitle(): string | Htmlable
     {
         return static::getLabel();
     }
 
+    #[Unexposed]
     public static function getSlug(?Panel $panel = null): string
     {
         return static::$slug ?? 'profile';
     }
 
+    #[Unexposed]
     public static function canView(Model $tenant): bool
     {
         try {
@@ -231,6 +264,7 @@ abstract class EditTenantProfile extends Page
         }
     }
 
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -239,6 +273,7 @@ abstract class EditTenantProfile extends Page
             ]);
     }
 
+    #[Unexposed]
     public function getFormContentComponent(): Component
     {
         return Form::make([EmbeddedSchema::make('form')])

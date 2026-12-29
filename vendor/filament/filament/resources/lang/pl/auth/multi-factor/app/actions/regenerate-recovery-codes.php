@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Odśwież kody odzyskiwania',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Lub wprowadź swoje aktualne hasło',
+                'label' => 'Wprowadź swoje aktualne hasło',
 
                 'validation_attribute' => 'hasło',
 

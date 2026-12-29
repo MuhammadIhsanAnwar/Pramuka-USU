@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'management_schema' => [
@@ -39,6 +41,10 @@ return [
 
                         'resent' => [
                             'title' => 'Enviamos um novo código por e-mail',
+                        ],
+
+                        'throttled' => [
+                            'title' => 'Muitas tentativas de reenvio. Aguarde antes de solicitar outro código.',
                         ],
 
                     ],

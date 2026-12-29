@@ -11,6 +11,8 @@ use Illuminate\Support\Collection;
 use IteratorAggregate;
 use JsonSerializable;
 
+use function is_null;
+
 /**
  * @template TKey of array-key
  *
@@ -70,8 +72,10 @@ class CursorPaginator extends AbstractCursorPaginator implements Arrayable, Arra
         $this->items = $this->items->slice(0, $this->perPage);
 
         if (! is_null($this->cursor) && $this->cursor->pointsToPreviousItems()) {
-            $this->items = $this->items->reverse()->values();
+            $this->items = $this->items->reverse();
         }
+
+        $this->items = $this->items->values();
     }
 
     /**
@@ -162,8 +166,6 @@ class CursorPaginator extends AbstractCursorPaginator implements Arrayable, Arra
 
     /**
      * Convert the object into something JSON serializable.
-     *
-     * @return array
      */
     public function jsonSerialize(): array
     {
@@ -184,7 +186,6 @@ class CursorPaginator extends AbstractCursorPaginator implements Arrayable, Arra
     /**
      * Convert the object to pretty print formatted JSON.
      *
-     * @param  int  $options
      * @return string
      */
     public function toPrettyJson(int $options = 0)

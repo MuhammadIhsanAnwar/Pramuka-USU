@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'Pranešimai',
+
+        'unread_label' => 'Neperskaitytas pranešimas',
 
         'actions' => [
 

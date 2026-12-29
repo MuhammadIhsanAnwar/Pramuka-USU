@@ -45,6 +45,7 @@ use PHPUnit\Event\Test\WarningTriggered;
 use PHPUnit\TestRunner\TestResult\Issues\Issue;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Output\Printer;
+use PHPUnit\Util\Sanitizer;
 
 /**
  * @no-named-arguments Parameter names are not covered by the backward compatibility promise for PHPUnit
@@ -552,31 +553,45 @@ final class ResultPrinter
 
     private function printListElement(int $number, string $title, string $body): void
     {
-        $body = trim($body);
+        $title = Sanitizer::sanitizeControlCharacters($title);
+        $body  = Sanitizer::sanitizeControlCharacters(trim($body));
+
+        $separator = '';
+
+        if ($number > 1) {
+            $separator = "\n";
+        }
+
+        if ($body !== '') {
+            $body .= "\n";
+        }
 
         $this->printer->print(
             sprintf(
-                "%s%d) %s\n%s%s",
-                $number > 1 ? "\n" : '',
+                "%s%d) %s\n%s",
+                $separator,
                 $number,
                 $title,
                 $body,
-                $body !== '' ? "\n" : '',
             ),
         );
     }
 
     private function printIssueListElement(int $number, string $title, string $body): void
     {
-        $body = trim($body);
+        $title = Sanitizer::sanitizeControlCharacters($title);
+        $body  = Sanitizer::sanitizeControlCharacters(trim($body));
+
+        if ($body !== '') {
+            $body .= "\n";
+        }
 
         $this->printer->print(
             sprintf(
-                "%d) %s\n%s%s",
+                "%d) %s\n%s",
                 $number,
                 $title,
                 $body,
-                $body !== '' ? "\n" : '',
             ),
         );
     }
@@ -693,9 +708,15 @@ final class ResultPrinter
             return '';
         }
 
+        $indentation = '';
+
+        if (!$single) {
+            $indentation = '  ';
+        }
+
         return sprintf(
             '%s%s:%d%s',
-            $single ? '' : '  ',
+            $indentation,
             $reason->file(),
             $reason->line(),
             PHP_EOL,

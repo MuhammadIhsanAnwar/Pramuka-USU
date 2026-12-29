@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Kyselyn rakentaja',
@@ -20,6 +22,7 @@ return [
 
             'block' => [
                 'label' => 'Disjunktio (OR)',
+                'picker_group' => 'Logiikka',
                 'or' => 'OR',
             ],
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => '验证邮箱地址',
@@ -9,7 +11,7 @@ return [
     'actions' => [
 
         'resend_notification' => [
-            'label' => '已重新发送',
+            'label' => '重新发送',
         ],
 
     ],

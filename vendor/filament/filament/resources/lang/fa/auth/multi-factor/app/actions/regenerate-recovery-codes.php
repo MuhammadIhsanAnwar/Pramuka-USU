@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'تولید مجدد کدهای بازیابی',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'یا رمز عبور فعلی خود را وارد کنید',
+                'label' => 'رمز عبور فعلی خود را وارد کنید',
 
                 'validation_attribute' => 'رمز عبور',
 

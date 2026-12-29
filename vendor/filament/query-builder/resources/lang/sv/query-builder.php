@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Frågebyggare',
@@ -13,6 +15,10 @@ return [
         'or_groups' => [
 
             'label' => 'Grupper',
+
+            'group' => [
+                'label' => 'Grupp',
+            ],
 
             'block' => [
                 'label' => 'Disjunktion (ELLER)',
@@ -34,6 +40,8 @@ return [
     ],
 
     'no_rules' => '(Inga regler)',
+
+    'max_rules_reached_tooltip' => 'Du har nått maxgränsen på :count regler.',
 
     'item_separators' => [
         'and' => 'OCH',

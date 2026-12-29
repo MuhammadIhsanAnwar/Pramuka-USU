@@ -2,9 +2,11 @@
 
 namespace Illuminate\Redis\Connectors;
 
+use Exception;
 use Illuminate\Contracts\Redis\Connector;
 use Illuminate\Redis\Connections\PhpRedisClusterConnection;
 use Illuminate\Redis\Connections\PhpRedisConnection;
+use Illuminate\Redis\DetectsLostConnections;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Redis as RedisFacade;
 use Illuminate\Support\Str;
@@ -13,13 +15,21 @@ use LogicException;
 use Redis;
 use RedisCluster;
 
+use function array_key_exists;
+use function defined;
+use function extension_loaded;
+use function is_array;
+use function is_int;
+use function is_null;
+use function is_string;
+
 class PhpRedisConnector implements Connector
 {
+    use DetectsLostConnections;
+
     /**
      * Create a new connection.
      *
-     * @param  array  $config
-     * @param  array  $options
      * @return \Illuminate\Redis\Connections\PhpRedisConnection
      */
     public function connect(array $config, array $options)
@@ -36,30 +46,40 @@ class PhpRedisConnector implements Connector
             ));
         };
 
-        return new PhpRedisConnection($connector(), $connector, $config);
+        try {
+            $client = $connector();
+        } catch (Exception $e) {
+            if (! $this->causedByLostConnection($e)) {
+                throw $e;
+            }
+
+            $client = $connector();
+        }
+
+        return new PhpRedisConnection($client, $connector, $config);
     }
 
     /**
      * Create a new clustered PhpRedis connection.
      *
-     * @param  array  $config
-     * @param  array  $clusterOptions
-     * @param  array  $options
      * @return \Illuminate\Redis\Connections\PhpRedisClusterConnection
      */
     public function connectToCluster(array $config, array $clusterOptions, array $options)
     {
         $options = array_merge($options, $clusterOptions, Arr::pull($config, 'options', []));
 
-        return new PhpRedisClusterConnection($this->createRedisClusterInstance(
+        $connector = fn () => $this->createRedisClusterInstance(
             array_map($this->buildClusterConnectionString(...), $config), $options
-        ));
+        );
+
+        return new PhpRedisClusterConnection($connector(), $connector, array_merge($config, [
+            'command_retries' => (int) Arr::get($options, 'command_retries', 0),
+        ]));
     }
 
     /**
      * Build a single cluster seed string from an array.
      *
-     * @param  array  $server
      * @return string
      */
     protected function buildClusterConnectionString(array $server)
@@ -70,14 +90,13 @@ class PhpRedisConnector implements Connector
     /**
      * Create the Redis client instance.
      *
-     * @param  array  $config
      * @return \Redis
      *
      * @throws \LogicException
      */
     protected function createClient(array $config)
     {
-        return tap(new Redis, function ($client) use ($config) {
+        return tap(new Redis, function ($client) use ($config): void {
             if ($client instanceof RedisFacade) {
                 throw new LogicException(
                     extension_loaded('redis')
@@ -159,7 +178,6 @@ class PhpRedisConnector implements Connector
      * Establish a connection with the Redis host.
      *
      * @param  \Redis  $client
-     * @param  array  $config
      * @return void
      */
     protected function establishConnection($client, array $config)
@@ -188,8 +206,6 @@ class PhpRedisConnector implements Connector
     /**
      * Create a new redis cluster instance.
      *
-     * @param  array  $servers
-     * @param  array  $options
      * @return \RedisCluster
      */
     protected function createRedisClusterInstance(array $servers, array $options)
@@ -212,7 +228,7 @@ class PhpRedisConnector implements Connector
             $parameters[] = $options['password'] ?? null;
         }
 
-        return tap(new RedisCluster(...$parameters), function ($client) use ($options) {
+        return tap(new RedisCluster(...$parameters), function ($client) use ($options): void {
             if (! empty($options['prefix'])) {
                 $client->setOption(Redis::OPT_PREFIX, $options['prefix']);
             }
@@ -262,7 +278,6 @@ class PhpRedisConnector implements Connector
     /**
      * Format the host using the scheme if available.
      *
-     * @param  array  $options
      * @return string
      */
     protected function formatHost(array $options)
@@ -295,7 +310,6 @@ class PhpRedisConnector implements Connector
      *
      * Redis::connect() expects the context as ['stream' => ['verify_peer' => false, ...]].
      *
-     * @param  array  $context
      * @return array
      */
     protected function normalizeContext(array $context)
@@ -316,7 +330,6 @@ class PhpRedisConnector implements Connector
      *
      * RedisCluster::__construct() expects a flat context ['verify_peer' => false, ...].
      *
-     * @param  array  $context
      * @return array
      */
     protected function normalizeClusterContext(array $context)
@@ -335,7 +348,6 @@ class PhpRedisConnector implements Connector
     /**
      * Format the password for a Redis cluster connection.
      *
-     * @param  array  $options
      * @return string|array|null
      */
     protected function formatClusterPassword(array $options)
@@ -352,7 +364,6 @@ class PhpRedisConnector implements Connector
     /**
      * Parse a "friendly" backoff algorithm name into an integer.
      *
-     * @param  mixed  $algorithm
      * @return int
      *
      * @throws \InvalidArgumentException

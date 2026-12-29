@@ -6,6 +6,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
+use function array_key_exists;
+use function is_null;
+use function is_string;
+
 class JsonApiRequest extends Request
 {
     /**
@@ -23,11 +27,9 @@ class JsonApiRequest extends Request
      */
     public function sparseFields(string $key): array
     {
-        if (is_null($this->cachedSparseFields)) {
-            $this->cachedSparseFields = (new Collection($this->array('fields')))
-                ->transform(fn ($fieldsets) => empty($fieldsets) ? [] : explode(',', $fieldsets))
-                ->all();
-        }
+        $this->cachedSparseFields ??= (new Collection($this->array('fields')))
+            ->transform(fn ($fieldsets) => ! is_string($fieldsets) || empty($fieldsets) ? [] : explode(',', $fieldsets))
+            ->all();
 
         return $this->cachedSparseFields[$key] ?? [];
     }
@@ -50,10 +52,10 @@ class JsonApiRequest extends Request
     public function sparseIncluded(?string $key = null): ?array
     {
         if (is_null($this->cachedSparseIncluded)) {
-            $included = (string) $this->string('include', '');
+            $included = is_string($included = $this->input('include')) ? $included : '';
 
             $this->cachedSparseIncluded = (new Collection(empty($included) ? [] : explode(',', $included)))
-                ->transform(function ($item) {
+                ->transform(function ($item): array {
                     $with = null;
 
                     if (str_contains($item, '.')) {
@@ -63,7 +65,7 @@ class JsonApiRequest extends Request
                     }
 
                     return ['relation' => $relation, 'with' => $with];
-                })->mapToGroups(fn ($item) => [$item['relation'] => $item['with']])
+                })->mapToGroups(fn ($item): array => [$item['relation'] => $item['with']])
                 ->toArray();
         }
 
@@ -78,7 +80,7 @@ class JsonApiRequest extends Request
                         return null;
                     }
 
-                    $item = implode('.', Arr::take(explode('.', $item), JsonApiResource::$maxRelationshipDepth - 1));
+                    $item = implode('.', Arr::take(explode('.', $item), max(0, JsonApiResource::$maxRelationshipDepth - 1)));
 
                     return ! empty($item) ? $item : null;
                 })->filter()->all();

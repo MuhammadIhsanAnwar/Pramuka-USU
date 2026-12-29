@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Tạo lại mã khôi phục',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Hoặc, nhập mật khẩu hiện tại của bạn',
+                'label' => 'Nhập mật khẩu hiện tại của bạn',
 
                 'validation_attribute' => 'mật khẩu',
 

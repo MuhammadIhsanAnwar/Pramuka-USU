@@ -24,12 +24,14 @@ use Filament\Support\Enums\GridDirection;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentColor;
 use Filament\Support\Icons\IconManager;
+use Filament\Support\Livewire\MethodAccess;
 use Filament\Support\Livewire\Partials\DataStoreOverride;
 use Filament\Support\Livewire\Partials\PartialsComponentHook;
 use Filament\Support\View\Components\Contracts\HasColor;
 use Filament\Support\View\DefaultLoadingIndicator;
 use Filament\Support\View\ViewManager;
 use Illuminate\Foundation\Console\AboutCommand;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
@@ -37,14 +39,16 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use Illuminate\View\ComponentAttributeBag;
 use Laravel\Octane\Events\RequestReceived;
-use Livewire\Livewire;
 use Livewire\Mechanisms\DataStore;
+use Livewire\Mechanisms\HandleRequests\HandleRequests;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
+
+use function Livewire\before;
 
 class SupportServiceProvider extends PackageServiceProvider
 {
@@ -71,17 +75,17 @@ class SupportServiceProvider extends PackageServiceProvider
     {
         $this->app->scoped(
             AssetManager::class,
-            fn () => new AssetManager,
+            fn (): AssetManager => new AssetManager,
         );
 
         $this->app->singleton(
             CliManager::class,
-            fn () => new CliManager,
+            fn (): CliManager => new CliManager,
         );
 
         $this->app->singleton(
             TimezoneManager::class,
-            fn () => new TimezoneManager,
+            fn (): TimezoneManager => new TimezoneManager,
         );
 
         $this->app->scoped(
@@ -89,21 +93,24 @@ class SupportServiceProvider extends PackageServiceProvider
             fn () => $this->app->make(ComponentManager::class)->clone(),
         );
         $this->app->booted(fn () => ComponentManager::resolveScoped());
-        class_exists(RequestReceived::class) && Event::listen(RequestReceived::class, fn () => ComponentManager::resolveScoped());
+
+        if (class_exists(RequestReceived::class)) {
+            Event::listen(RequestReceived::class, fn () => ComponentManager::resolveScoped());
+        }
 
         $this->app->scoped(
             ColorManager::class,
-            fn () => new ColorManager,
+            fn (): ColorManager => new ColorManager,
         );
 
         $this->app->scoped(
             IconManager::class,
-            fn () => new IconManager,
+            fn (): IconManager => new IconManager,
         );
 
         $this->app->scoped(
             ViewManager::class,
-            fn () => new ViewManager,
+            fn (): ViewManager => new ViewManager,
         );
 
         $this->app->scoped(
@@ -112,6 +119,7 @@ class SupportServiceProvider extends PackageServiceProvider
                 ->allowSafeElements()
                 ->allowRelativeLinks()
                 ->allowRelativeMedias()
+                ->dropAttribute('id', '*')
                 ->allowAttribute('class', allowedElements: '*')
                 ->allowAttribute('data-color', allowedElements: '*')
                 ->allowAttribute('data-cols', allowedElements: '*')
@@ -132,10 +140,11 @@ class SupportServiceProvider extends PackageServiceProvider
             ),
         );
 
-        $this->app->scoped(
+        $this->app->bind(
             'originalRequest',
             function () {
-                if (! Livewire::isLivewireRequest()) {
+                // Use the matched route, not the `X-Livewire` header, so update requests always restore the page's route parameters from the snapshot.
+                if (! app(HandleRequests::class)->isLivewireRoute()) {
                     return request();
                 }
 
@@ -151,7 +160,7 @@ class SupportServiceProvider extends PackageServiceProvider
             },
         );
 
-        $this->app->bind(DataStore::class, DataStoreOverride::class);
+        $this->app->singleton(DataStore::class, DataStoreOverride::class);
         $this->app->bind(LoadingIndicator::class, DefaultLoadingIndicator::class);
 
         $this->callAfterResolving(BladeIconsFactory::class, function (BladeIconsFactory $factory): void {
@@ -166,13 +175,15 @@ class SupportServiceProvider extends PackageServiceProvider
     {
         app('livewire')->componentHook(new PartialsComponentHook);
 
+        before('call', app(MethodAccess::class));
+
         FilamentAsset::register([
             Js::make('support', __DIR__ . '/../dist/index.js'),
         ], 'filament/support');
 
         Blade::directive('capture', function (string $expression): string {
             [$name, $arguments] = str_contains($expression, ',') ?
-                array_map('trim', explode(',', $expression, 2)) :
+                array_map(trim(...), explode(',', $expression, 2)) :
                 [$expression, ''];
 
             return "
@@ -202,9 +213,7 @@ class SupportServiceProvider extends PackageServiceProvider
             return "<?php echo \Filament\Support\Facades\FilamentAsset::renderStyles({$expression}) ?>";
         });
 
-        Blade::extend(function ($view) {
-            return preg_replace('/\s*@trim\s*/m', '', $view);
-        });
+        Blade::extend(static fn ($view) => preg_replace('/\s*@trim\s*/m', '', $view));
 
         // When updating this macro, also update the corresponding method in `Filament\Support\View\ComponentAttributeBag`.
         ComponentAttributeBag::macro('color', function (string | HasColor $component, string | array | null $color): ComponentAttributeBag {
@@ -267,7 +276,7 @@ class SupportServiceProvider extends PackageServiceProvider
 
             $start = array_filter($start);
 
-            $order = array_filter($order);
+            $order = Arr::whereNotNull($order);
 
             return $this
                 ->class([
@@ -418,7 +427,7 @@ class SupportServiceProvider extends PackageServiceProvider
 
         Str::macro('ucwords', function (string $value): string {
             return implode(' ', array_map(
-                [Str::class, 'ucfirst'],
+                Str::ucfirst(...),
                 explode(' ', $value),
             ));
         });
@@ -441,7 +450,7 @@ class SupportServiceProvider extends PackageServiceProvider
                 'widgets',
             ];
 
-            AboutCommand::add('Filament', static fn () => [
+            AboutCommand::add('Filament', static fn (): array => [
                 'Version' => InstalledVersions::getPrettyVersion('filament/support'),
                 'Packages' => collect($packages)
                     ->filter(fn (string $package): bool => InstalledVersions::isInstalled("filament/{$package}"))
@@ -466,7 +475,7 @@ class SupportServiceProvider extends PackageServiceProvider
                         return '<options=bold>NOT AVAILABLE</>';
                     }
 
-                    $path = app()->bootstrapPath('cache/filament/panels');
+                    $path = (config('filament.cache_path') ?? base_path('bootstrap/cache/filament')) . DIRECTORY_SEPARATOR . 'panels';
 
                     return File::isDirectory($path) && ! File::isEmptyDirectory($path)
                         ? '<fg=green;options=bold>CACHED</>'

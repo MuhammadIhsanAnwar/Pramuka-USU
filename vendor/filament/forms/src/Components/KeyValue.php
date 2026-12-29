@@ -13,9 +13,11 @@ use Filament\Support\Enums\Size;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Js;
 
 class KeyValue extends Field implements HasEmbeddedView
 {
+    use Concerns\HasLoadingPlaceholder;
     use HasExtraAlpineAttributes;
     use HasReorderAnimationDuration;
 
@@ -57,23 +59,36 @@ class KeyValue extends Field implements HasEmbeddedView
 
         $this->default([]);
 
+        $this->rule(static fn (KeyValue $component): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($component): void {
+            foreach (app(KeyValueStateCast::class)->set($value) as $row) {
+                if ((! is_array($row['key'] ?? null)) && (! is_array($row['value'] ?? null))) {
+                    continue;
+                }
+
+                $fail($component->getValidationMessages()['string'] ?? 'validation.string')->translate();
+
+                return;
+            }
+        });
+
         $this->registerActions([
-            fn (KeyValue $component): Action => $component->getAddAction(),
-            fn (KeyValue $component): Action => $component->getDeleteAction(),
-            fn (KeyValue $component): Action => $component->getReorderAction(),
+            static fn (KeyValue $component): Action => $component->getAddAction(),
+            static fn (KeyValue $component): Action => $component->getDeleteAction(),
+            static fn (KeyValue $component): Action => $component->getReorderAction(),
         ]);
     }
 
     public function getAddAction(): Action
     {
         $action = Action::make($this->getAddActionName())
-            ->label(fn (KeyValue $component) => $component->getAddActionLabel())
+            ->schemaComponent($this)
+            ->label(static fn (KeyValue $component): string => $component->getAddActionLabel())
             ->color('gray')
             ->livewireClickHandlerEnabled(false)
             ->link()
-            ->visible(fn (): bool => $this->isAddable());
+            ->visible(static fn (KeyValue $component): bool => $component->isAddable());
 
-        if ($this->modifyAddActionUsing) {
+        if ($this->modifyAddActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyAddActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -97,15 +112,16 @@ class KeyValue extends Field implements HasEmbeddedView
     public function getDeleteAction(): Action
     {
         $action = Action::make($this->getDeleteActionName())
-            ->label(__('filament-forms::components.key_value.actions.delete.label'))
+            ->schemaComponent($this)
+            ->label(static fn (KeyValue $component): string => $component->getDeleteActionLabel())
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_KEY_VALUE_ACTIONS_DELETE) ?? Heroicon::Trash)
             ->color('danger')
             ->livewireClickHandlerEnabled(false)
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (): bool => $this->isDeletable());
+            ->visible(static fn (KeyValue $component): bool => $component->isDeletable());
 
-        if ($this->modifyDeleteActionUsing) {
+        if ($this->modifyDeleteActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyDeleteActionUsing, [
                 'action' => $action,
             ]) ?? $action;
@@ -129,21 +145,29 @@ class KeyValue extends Field implements HasEmbeddedView
     public function getReorderAction(): Action
     {
         $action = Action::make($this->getReorderActionName())
-            ->label(__('filament-forms::components.key_value.actions.reorder.label'))
+            ->schemaComponent($this)
+            ->label(static fn (KeyValue $component): string => $component->getReorderActionLabel())
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_KEY_VALUE_ACTIONS_REORDER) ?? Heroicon::ArrowsUpDown)
             ->color('gray')
             ->livewireClickHandlerEnabled(false)
             ->iconButton()
             ->size(Size::Small)
-            ->visible(fn (): bool => $this->isReorderable());
+            ->visible(static fn (KeyValue $component): bool => $component->isReorderable());
 
-        if ($this->modifyReorderActionUsing) {
+        if ($this->modifyReorderActionUsing instanceof Closure) {
             $action = $this->evaluate($this->modifyReorderActionUsing, [
                 'action' => $action,
             ]) ?? $action;
         }
 
-        return $action;
+        if (! $this->modifyReorderActionUsing instanceof Closure) {
+            $action->extraAttributes([
+                'x-bind:tabindex' => 'rows.length > 1 ? -1 : 0',
+                'x-bind:aria-hidden' => "rows.length > 1 ? 'true' : null",
+            ], merge: true);
+        }
+
+        return $action->extraAttributes(['x-sortable-handle' => true], merge: true);
     }
 
     public function reorderAction(?Closure $callback): static
@@ -242,7 +266,7 @@ class KeyValue extends Field implements HasEmbeddedView
      */
     public function disableAddingRows(bool | Closure $condition = true): static
     {
-        $this->addable(fn (KeyValue $component): bool => ! $component->evaluate($condition));
+        $this->addable(static fn (KeyValue $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -252,7 +276,7 @@ class KeyValue extends Field implements HasEmbeddedView
      */
     public function disableDeletingRows(bool | Closure $condition = true): static
     {
-        $this->deletable(fn (KeyValue $component): bool => ! $component->evaluate($condition));
+        $this->deletable(static fn (KeyValue $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -262,7 +286,7 @@ class KeyValue extends Field implements HasEmbeddedView
      */
     public function disableEditingKeys(bool | Closure $condition = true): static
     {
-        $this->editableKeys(fn (KeyValue $component): bool => ! $component->evaluate($condition));
+        $this->editableKeys(static fn (KeyValue $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -272,7 +296,7 @@ class KeyValue extends Field implements HasEmbeddedView
      */
     public function disableEditingValues(bool | Closure $condition = true): static
     {
-        $this->editableValues(fn (KeyValue $component): bool => ! $component->evaluate($condition));
+        $this->editableValues(static fn (KeyValue $component): bool => ! $component->evaluate($condition));
 
         return $this;
     }
@@ -381,13 +405,19 @@ class KeyValue extends Field implements HasEmbeddedView
         $isAddable = $this->isAddable();
         $isDeletable = $this->isDeletable();
         $isDisabled = $this->isDisabled();
-        $isReorderable = $this->isReorderable();
+        $reorderAction = $this->getAction('reorder');
+        $isReorderable = (! $isDisabled) && $this->isReorderable() && $reorderAction->isVisible() && (! $reorderAction->isDisabled());
         $keyPlaceholder = $this->getKeyPlaceholder();
         $livewireKey = $this->getLivewireKey();
         $statePath = $this->getStatePath();
         $valuePlaceholder = $this->getValuePlaceholder();
 
         $wrapperAttributes = $this->getExtraAttributeBag()
+            ->merge([
+                'aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby'] ?? null,
+                'aria-labelledby' => e("{$id}-label"),
+                'role' => 'group',
+            ], escape: false)
             ->class(['fi-fo-key-value']);
 
         $alpineDivAttributes = $this->getExtraAlpineAttributeBag()
@@ -396,19 +426,29 @@ class KeyValue extends Field implements HasEmbeddedView
         ob_start(); ?>
 
         <div
+            x-bind:inert="isLoading"
+            x-bind:aria-hidden="isLoading"
+            inert
+            aria-hidden="true"
             x-load
             x-load-src="<?= e(FilamentAsset::getAlpineComponentSrc('key-value', 'filament/forms')) ?>"
+            x-id="['key-value-row']"
             x-data="keyValueFormComponent({
                         state: $wire.<?= $this->applyStateBindingModifiers("\$entangle('{$statePath}')") ?>,
+                        reordering: <?= e(Js::from($isReorderable ? [
+                            'row' => __('filament-forms::components.key_value.reordering.row'),
+                            'position' => __('filament-forms::components.key_value.reordering.position'),
+                            'moved' => __('filament-forms::components.key_value.reordering.moved'),
+                        ] : [])) ?>,
                     })"
             wire:ignore
-            wire:key="<?= e($livewireKey) ?>.<?= e(substr(md5(serialize([$isDisabled])), 0, 64)) ?>"
-            <?= $alpineDivAttributes->toHtml() ?>
+            wire:key="<?= e($livewireKey) ?>.<?= e(substr(md5(serialize([$isDisabled, $isReorderable])), 0, 64)) ?>"
+            <?= $alpineDivAttributes->class(['fi-async-component-content'])->toHtml() ?>
         >
                 <table aria-labelledby="<?= e($id) ?>-label" id="<?= e($id) ?>" class="fi-fo-key-value-table">
                     <thead>
                         <tr>
-                            <?php if ($isReorderable && (! $isDisabled)) { ?>
+                            <?php if ($isReorderable) { ?>
                                 <th
                                     scope="col"
                                     x-show="rows.length"
@@ -446,21 +486,46 @@ class KeyValue extends Field implements HasEmbeddedView
                         <?php } ?>
                     >
                         <template
-                            x-bind:key="index"
+                            x-bind:key="row.id"
                             x-for="(row, index) in rows"
                         >
                             <tr
                                 <?php if ($isReorderable) { ?>
-                                    x-bind:x-sortable-item="row.key"
+                                    x-bind:x-sortable-item="row.id"
                                 <?php } ?>
                             >
-                                <?php if ($isReorderable && (! $isDisabled)) { ?>
+                                <?php if ($isReorderable) { ?>
                                     <td class="fi-has-action">
+                                        <span
+                                            class="fi-sr-only"
+                                            data-reorder-description
+                                            x-bind:id="$id('key-value-row') + '-' + row.id"
+                                            x-text="rowDescription(row, index)"
+                                        ></span>
                                         <div
-                                            x-sortable-handle
                                             class="fi-fo-key-value-table-row-sortable-handle"
                                         >
-                                            <?= $this->getAction('reorder')->toHtml() ?>
+                                            <?= $reorderAction->toHtml() ?>
+                                        </div>
+                                        <div class="fi-sr-only">
+                                            <button
+                                                type="button"
+                                                tabindex="-1"
+                                                data-reorder-hidden
+                                                data-reorder-direction="up"
+                                                x-on:click.stop="moveRow(row.id, index - 1)"
+                                                x-bind:disabled="index === 0"
+                                                x-bind:aria-describedby="$id('key-value-row') + '-' + row.id"
+                                            ><?= e(__('filament-forms::components.key_value.actions.move_up.label')) ?></button>
+                                            <button
+                                                type="button"
+                                                tabindex="-1"
+                                                data-reorder-hidden
+                                                data-reorder-direction="down"
+                                                x-on:click.stop="moveRow(row.id, index + 1)"
+                                                x-bind:disabled="index === rows.length - 1"
+                                                x-bind:aria-describedby="$id('key-value-row') + '-' + row.id"
+                                            ><?= e(__('filament-forms::components.key_value.actions.move_down.label')) ?></button>
                                         </div>
                                     </td>
                                 <?php } ?>
@@ -501,6 +566,10 @@ class KeyValue extends Field implements HasEmbeddedView
                     </tbody>
                 </table>
 
+            <?php if ($isReorderable) { ?>
+                <span x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+            <?php } ?>
+
             <?php if ($isAddable && (! $isDisabled)) { ?>
                 <div
                     x-on:click="addRow"
@@ -511,7 +580,10 @@ class KeyValue extends Field implements HasEmbeddedView
             <?php } ?>
         </div>
 
-        <?php $slotHtml = ob_get_clean();
+        <?php $slotHtml = $this->wrapAsyncComponentHtml(
+            ob_get_clean(),
+            key: $livewireKey . '.' . md5(serialize([$isDisabled, $isReorderable])),
+        );
 
         return $this->wrapEmbeddedHtml(
             $this->wrapInputHtml(

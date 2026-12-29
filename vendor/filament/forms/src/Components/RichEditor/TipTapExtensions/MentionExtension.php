@@ -2,6 +2,8 @@
 
 namespace Filament\Forms\Components\RichEditor\TipTapExtensions;
 
+use DOMElement;
+use DOMNode;
 use Tiptap\Core\Node;
 use Tiptap\Utils\HTML;
 
@@ -27,12 +29,23 @@ class MentionExtension extends Node
      */
     public function parseHTML(): array
     {
+        $removeContent = static function (DOMElement $element): array {
+            // `mention` nodes are leaves; their display text comes from attributes.
+            while ($element->firstChild instanceof DOMNode) {
+                $element->removeChild($element->firstChild);
+            }
+
+            return [];
+        };
+
         return [
             [
                 'tag' => 'span[data-type="' . self::$name . '"]',
+                'getAttrs' => $removeContent,
             ],
             [
                 'tag' => 'a[data-type="' . self::$name . '"]',
+                'getAttrs' => $removeContent,
             ],
         ];
     }
@@ -44,25 +57,25 @@ class MentionExtension extends Node
     {
         return [
             'id' => [
-                'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('data-id') ?: null,
-                'renderHTML' => fn ($attributes) => ['data-id' => $attributes->id ?? null],
+                'parseHTML' => static fn ($DOMNode) => (($id = $DOMNode->getAttribute('data-id')) === '') ? null : $id,
+                'renderHTML' => fn ($attributes): array => ['data-id' => $attributes->id ?? null],
             ],
             'label' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('data-label') ?: null,
-                'renderHTML' => fn ($attributes) => ['data-label' => $attributes->label ?? null],
+                'renderHTML' => fn ($attributes): array => ['data-label' => $attributes->label ?? null],
             ],
             'char' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('data-char') ?: '@',
-                'renderHTML' => fn ($attributes) => ['data-char' => $attributes->char ?? '@'],
+                'renderHTML' => fn ($attributes): array => ['data-char' => $attributes->char ?? '@'],
             ],
             'href' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('href') ?: null,
-                'renderHTML' => fn ($attributes) => ['href' => $attributes->href ?? null],
+                'renderHTML' => fn ($attributes): array => ['href' => $attributes->href ?? null],
             ],
             'extra' => [
                 'default' => null,
                 'parseHTML' => fn ($DOMNode) => null,
-                'renderHTML' => fn ($attributes) => [],
+                'renderHTML' => fn ($attributes): array => [],
                 'rendered' => false,
             ],
         ];
@@ -73,10 +86,10 @@ class MentionExtension extends Node
      */
     public function renderText($node): string
     {
-        $char = $node->attrs->char ?? '@';
+        $triggerCharacter = $node->attrs->char ?? '@';
         $label = $node->attrs->label ?? '';
 
-        return "{$char}{$label}";
+        return "{$triggerCharacter}{$label}";
     }
 
     /**
@@ -86,7 +99,7 @@ class MentionExtension extends Node
      */
     public function renderHTML($node, $HTMLAttributes = []): array
     {
-        $char = $node->attrs->char ?? '@';
+        $triggerCharacter = $node->attrs->char ?? '@';
         $label = $node->attrs->label ?? null;
         $href = $node->attrs->href ?? null;
 
@@ -94,7 +107,7 @@ class MentionExtension extends Node
             $node->content = [
                 (object) [
                     'type' => 'text',
-                    'text' => "{$char}{$label}",
+                    'text' => "{$triggerCharacter}{$label}",
                 ],
             ];
         } else {

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Включить',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Текущий пароль',
+                'validation_attribute' => 'текущий пароль',
+            ],
 
             'code' => [
 

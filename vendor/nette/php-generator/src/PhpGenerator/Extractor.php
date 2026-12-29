@@ -9,11 +9,8 @@ namespace Nette\PhpGenerator;
 
 use Nette;
 use PhpParser;
-use PhpParser\Modifiers;
-use PhpParser\Node;
-use PhpParser\NodeFinder;
-use PhpParser\ParserFactory;
-use function addcslashes, array_map, assert, class_exists, end, in_array, is_array, is_string, rtrim, str_contains, str_repeat, str_replace, str_starts_with, strlen, substr, substr_replace, usort;
+use PhpParser\{Modifiers, Node, NodeFinder, ParserFactory};
+use function is_array, is_string, strlen;
 
 
 /**
@@ -31,8 +28,8 @@ final class Extractor
 
 	public function __construct(string $code)
 	{
-		if (!class_exists(ParserFactory::class)) {
-			throw new Nette\NotSupportedException("PHP-Parser is required to load method bodies, install package 'nikic/php-parser' 4.7 or newer.");
+		if (!class_exists(PhpParser\PhpVersion::class)) { // exists since php-parser 5.0
+			throw new Nette\NotSupportedException("PHP-Parser is required to load method bodies, install package 'nikic/php-parser' 5.0 or newer.");
 		}
 
 		$this->printer = new PhpParser\PrettyPrinter\Standard;
@@ -46,7 +43,7 @@ final class Extractor
 			throw new Nette\InvalidStateException('The input string is not a PHP code.');
 		}
 
-		$this->code = Nette\Utils\Strings::unixNewLines($code);
+		$this->code = str_replace(["\r\n", "\r"], "\n", $code); // Strings::unixNewLines() would break lines at U+2028, unlike PHP
 		$parser = (new ParserFactory)->createForNewestSupportedVersion();
 		$stmts = $parser->parse($this->code);
 		assert($stmts !== null);
@@ -58,22 +55,40 @@ final class Extractor
 	}
 
 
+	private function findClassNode(string $className): ?Node\Stmt\ClassLike
+	{
+		$node = (new NodeFinder)->findFirst(
+			$this->statements,
+			fn(Node $node) => $node instanceof Node\Stmt\ClassLike && $node->namespacedName?->toString() === $className,
+		);
+		assert($node === null || $node instanceof Node\Stmt\ClassLike);
+		return $node;
+	}
+
+
+	private function findFunctionNode(string $name): ?Node\Stmt\Function_
+	{
+		$node = (new NodeFinder)->findFirst(
+			$this->statements,
+			fn(Node $node) => $node instanceof Node\Stmt\Function_ && $node->namespacedName?->toString() === $name,
+		);
+		assert($node === null || $node instanceof Node\Stmt\Function_);
+		return $node;
+	}
+
+
 	/** @return array<string, string> */
 	public function extractMethodBodies(string $className): array
 	{
-		$nodeFinder = new NodeFinder;
-		$classNode = $nodeFinder->findFirst(
-			$this->statements,
-			fn(Node $node) => $node instanceof Node\Stmt\ClassLike && $node->namespacedName !== null && $node->namespacedName->toString() === $className,
-		);
+		$classNode = $this->findClassNode($className);
 		if (!$classNode) {
 			return [];
 		}
 
 		$res = [];
-		foreach ($nodeFinder->findInstanceOf($classNode, Node\Stmt\ClassMethod::class) as $methodNode) {
+		foreach ($classNode->getMethods() as $methodNode) { // avoids methods of nested anonymous classes
 			if ($methodNode->stmts) {
-				$res[$methodNode->name->toString()] = $this->getReformattedContents($methodNode->stmts, 2);
+				$res[$methodNode->name->toString()] = $this->getReformattedBody($methodNode, 2);
 			}
 		}
 
@@ -88,23 +103,21 @@ final class Extractor
 			return [];
 		}
 
-		$nodeFinder = new NodeFinder;
-		$classNode = $nodeFinder->findFirst(
-			$this->statements,
-			fn(Node $node) => $node instanceof Node\Stmt\ClassLike && $node->namespacedName !== null && $node->namespacedName->toString() === $className,
-		);
+		$classNode = $this->findClassNode($className);
 		if (!$classNode) {
 			return [];
 		}
 
 		$res = [];
-		foreach ($nodeFinder->findInstanceOf($classNode, Node\Stmt\Property::class) as $propertyNode) {
+		foreach ($classNode->getProperties() as $propertyNode) { // avoids properties of nested anonymous classes
 			foreach ($propertyNode->props as $propNode) {
 				$propName = $propNode->name->toString();
 				foreach ($propertyNode->hooks as $hookNode) {
 					$body = $hookNode->body;
 					if ($body !== null) {
-						$contents = $this->getReformattedContents(is_array($body) ? $body : [$body], 3);
+						$contents = is_array($body)
+							? $this->getReformattedBody($hookNode, 3)
+							: $this->getReformattedContents($body, 3);
 						$res[$propName][$hookNode->name->toString()] = [$contents, !is_array($body)];
 					}
 				}
@@ -116,25 +129,39 @@ final class Extractor
 
 	public function extractFunctionBody(string $name): string
 	{
-		$functionNode = (new NodeFinder)->findFirst(
-			$this->statements,
-			fn(Node $node) => $node instanceof Node\Stmt\Function_ && $node->namespacedName !== null && $node->namespacedName->toString() === $name,
-		);
-		assert($functionNode instanceof Node\Stmt\Function_);
+		$functionNode = $this->findFunctionNode($name);
+		assert($functionNode !== null);
 
-		return $this->getReformattedContents($functionNode->stmts, 1);
+		return $this->getReformattedBody($functionNode, 1);
+	}
+
+
+	private function getReformattedBody(Node\FunctionLike $node, int $level): string
+	{
+		$stmts = $node->getStmts();
+		if (!$stmts) {
+			return '';
+		}
+
+		// everything between the braces, because statements do not cover the PHP tags around HTML
+		$start = strrpos($this->code, '{', $this->getNodeStartPos($stmts[0]) - 1 - strlen($this->code)) + 1;
+		$start += strspn($this->code, " \t\n", $start);
+		return rtrim($this->getReformattedCode($stmts, $start, $node->getEndFilePos() - 1, $level));
+	}
+
+
+	private function getReformattedContents(Node $node, int $level): string
+	{
+		return $this->getReformattedCode([$node], $this->getNodeStartPos($node), $node->getEndFilePos(), $level);
 	}
 
 
 	/** @param  Node[]  $nodes */
-	private function getReformattedContents(array $nodes, int $level): string
+	private function getReformattedCode(array $nodes, int $start, int $end, int $level): string
 	{
-		if (!$nodes) {
-			return '';
-		}
-		$body = $this->getNodeContents(...$nodes);
-		$body = $this->performReplacements($body, $this->prepareReplacements($nodes, $level));
-		return Helpers::unindent($body, $level);
+		$code = substr($this->code, $start, $end - $start + 1);
+		$code = $this->performReplacements($code, $this->prepareReplacements($nodes, $start));
+		return Helpers::unindent($code, $level);
 	}
 
 
@@ -142,84 +169,21 @@ final class Extractor
 	 * @param  Node[]  $nodes
 	 * @return array<array{int, int, string}>
 	 */
-	private function prepareReplacements(array $nodes, int $level): array
+	private function prepareReplacements(array $nodes, int $start): array
 	{
-		$start = $this->getNodeStartPos($nodes[0]);
 		$replacements = [];
-		$indent = "\n" . str_repeat("\t", $level);
-		(new NodeFinder)->find($nodes, function (Node $node) use (&$replacements, $start, $level, $indent) {
-			if ($node instanceof Node\Name\FullyQualified) {
-				if ($node->getAttribute('originalName') instanceof Node\Name) {
-					$of = match (true) {
-						$node->getAttribute('parent') instanceof Node\Expr\ConstFetch => PhpNamespace::NameConstant,
-						$node->getAttribute('parent') instanceof Node\Expr\FuncCall => PhpNamespace::NameFunction,
-						default => PhpNamespace::NameNormal,
-					};
-					$replacements[] = [
-						$node->getStartFilePos() - $start,
-						$node->getEndFilePos() - $start,
-						Helpers::tagName($node->toCodeString(), $of),
-					];
-				}
-
-			} elseif (
-				$node instanceof Node\Scalar\String_
-				&& in_array($node->getAttribute('kind'), [Node\Scalar\String_::KIND_SINGLE_QUOTED, Node\Scalar\String_::KIND_DOUBLE_QUOTED], strict: true)
-				&& str_contains($node->getAttribute('rawValue'), "\n")
-			) { // multi-line strings -> single line
+		(new NodeFinder)->find($nodes, function (Node $node) use (&$replacements, $start) {
+			if ($node instanceof Node\Name\FullyQualified && $node->getAttribute('originalName') instanceof Node\Name) {
+				$of = match (true) {
+					$node->getAttribute('parent') instanceof Node\Expr\ConstFetch => PhpNamespace::NameConstant,
+					$node->getAttribute('parent') instanceof Node\Expr\FuncCall => PhpNamespace::NameFunction,
+					default => PhpNamespace::NameNormal,
+				};
 				$replacements[] = [
 					$node->getStartFilePos() - $start,
 					$node->getEndFilePos() - $start,
-					'"' . addcslashes($node->value, "\x00..\x1F\"") . '"',
+					Helpers::tagName($node->toCodeString(), $of),
 				];
-
-			} elseif (
-				$node instanceof Node\Scalar\String_
-				&& in_array($node->getAttribute('kind'), [Node\Scalar\String_::KIND_NOWDOC, Node\Scalar\String_::KIND_HEREDOC], strict: true)
-				&& Helpers::unindent($node->getAttribute('docIndentation'), $level) === $node->getAttribute('docIndentation')
-			) { // fix indentation of NOWDOW/HEREDOC
-				$replacements[] = [
-					$node->getStartFilePos() - $start,
-					$node->getEndFilePos() - $start,
-					str_replace("\n", $indent, $this->getNodeContents($node)),
-				];
-
-			} elseif (
-				$node instanceof Node\Scalar\Encapsed
-				&& $node->getAttribute('kind') === Node\Scalar\String_::KIND_DOUBLE_QUOTED
-			) { // multi-line strings -> single line
-				foreach ($node->parts as $part) {
-					if ($part instanceof Node\Scalar\EncapsedStringPart) {
-						$replacements[] = [
-							$part->getStartFilePos() - $start,
-							$part->getEndFilePos() - $start,
-							addcslashes($part->value, "\x00..\x1F\""),
-						];
-					}
-				}
-			} elseif (
-				$node instanceof Node\Scalar\Encapsed && $node->getAttribute('kind') === Node\Scalar\String_::KIND_HEREDOC
-				&& Helpers::unindent($node->getAttribute('docIndentation'), $level) === $node->getAttribute('docIndentation')
-			) { // fix indentation of HEREDOC
-				$replacements[] = [
-					$tmp = $node->getStartFilePos() - $start + strlen($node->getAttribute('docLabel')) + 3, // <<<
-					$tmp,
-					$indent,
-				];
-				$replacements[] = [
-					$tmp = $node->getEndFilePos() - $start - strlen($node->getAttribute('docLabel')),
-					$tmp,
-					$indent,
-				];
-				foreach ($node->parts as $part) {
-					if ($part instanceof Node\Scalar\EncapsedStringPart) {
-						$replacements[] = [
-							$part->getStartFilePos() - $start,
-							$part->getEndFilePos() - $start,
-							str_replace("\n", $indent, $this->getNodeContents($part)),
-						];
-					}
-				}
 			}
 		});
 		return $replacements;
@@ -243,14 +207,18 @@ final class Extractor
 	{
 		$phpFile = new PhpFile;
 
+		$firstStmt = $this->statements[0] ?? null;
+		if ($firstStmt instanceof Node\Stmt\Declare_ && !$firstStmt->getDocComment()) {
+			$firstStmt = $this->statements[1] ?? null;
+		}
+
 		if (
-			($firstStmt = $this->statements[0] ?? null)
-			&& ($firstStmt = $firstStmt instanceof Node\Stmt\Declare_ ? $this->statements[1] ?? null : $firstStmt)
+			$firstStmt
 			&& !$firstStmt instanceof Node\Stmt\ClassLike
 			&& !$firstStmt instanceof Node\Stmt\Function_
 		) {
 			$comments = $firstStmt->getComments();
-			foreach ($comments as $i => $comment) {
+			foreach ($comments as $comment) {
 				if ($comment instanceof PhpParser\Comment\Doc) {
 					$phpFile->setComment(Helpers::unformatDocComment($comment->getReformattedText()));
 					break;
@@ -262,7 +230,7 @@ final class Extractor
 		foreach ($this->statements as $node) {
 			if ($node instanceof Node\Stmt\Declare_
 				&& $node->declares[0]->key->name === 'strict_types'
-				&& $node->declares[0]->value instanceof Node\Scalar\LNumber
+				&& $node->declares[0]->value instanceof Node\Scalar\Int_
 			) {
 				$phpFile->setStrictTypes((bool) $node->declares[0]->value->value);
 
@@ -294,7 +262,7 @@ final class Extractor
 			$node::TYPE_CONSTANT => PhpNamespace::NameConstant,
 		][$node->type];
 		foreach ($node->uses as $use) {
-			$namespace->addUse($use->name->toString(), $use->alias?->toString(), $of);
+			$namespace->addUse('\\' . $use->name->toString(), $use->alias?->toString(), $of);
 		}
 	}
 
@@ -308,15 +276,15 @@ final class Extractor
 			$class->setAbstract($node->isAbstract());
 			$class->setReadOnly($node->isReadonly());
 			if ($node->extends) {
-				$class->setExtends($node->extends->toString());
+				$class->setExtends($this->toClassName($node->extends));
 			}
 			foreach ($node->implements as $item) {
-				$class->addImplement($item->toString());
+				$class->addImplement($this->toClassName($item));
 			}
 		} elseif ($node instanceof Node\Stmt\Interface_) {
 			$class = $phpFile->addInterface($node->namespacedName->toString());
 			foreach ($node->extends as $item) {
-				$class->addExtend($item->toString());
+				$class->addExtend($this->toClassName($item));
 			}
 		} elseif ($node instanceof Node\Stmt\Trait_) {
 			$class = $phpFile->addTrait($node->namespacedName->toString());
@@ -325,7 +293,7 @@ final class Extractor
 			$class = $phpFile->addEnum($node->namespacedName->toString());
 			$class->setType($node->scalarType?->toString());
 			foreach ($node->implements as $item) {
-				$class->addImplement($item->toString());
+				$class->addImplement($this->toClassName($item));
 			}
 		} else {
 			throw new Nette\ShouldNotHappenException;
@@ -355,12 +323,12 @@ final class Extractor
 	private function addTraitToClass(ClassLike $class, Node\Stmt\TraitUse $node): void
 	{
 		foreach ($node->traits as $item) {
-			$trait = $class->addTrait($item->toString());
+			$trait = $class->addTrait($this->toClassName($item));
 		}
 		assert($trait instanceof TraitUse);
 
 		foreach ($node->adaptations as $item) {
-			$trait->addResolution(rtrim($this->getReformattedContents([$item], 0), ';'));
+			$trait->addResolution(rtrim($this->getReformattedContents($item, 0), ';'));
 		}
 
 		$this->addCommentAndAttributes($trait, $node);
@@ -403,7 +371,7 @@ final class Extractor
 			if ($hookNode->body === null) {
 				$hook->setAbstract();
 			} elseif (!is_array($hookNode->body)) {
-				$hook->setBody($this->getReformattedContents([$hookNode->body], 1), short: true);
+				$hook->setBody($this->getReformattedContents($hookNode->body, 1), short: true);
 			}
 		}
 	}
@@ -429,6 +397,7 @@ final class Extractor
 			$const = $class->addConstant($item->name->toString(), $this->toValue($item->value));
 			$const->setVisibility($this->toVisibility($node->flags));
 			$const->setFinal($node->isFinal());
+			$const->setType($node->type ? $this->toPhp($node->type) : null);
 			$this->addCommentAndAttributes($const, $node);
 		}
 	}
@@ -438,7 +407,7 @@ final class Extractor
 	{
 		$value = match (true) {
 			$node->expr === null => null,
-			$node->expr instanceof Node\Scalar\LNumber, $node->expr instanceof Node\Scalar\String_ => $node->expr->value,
+			$node->expr instanceof Node\Scalar\Int_, $node->expr instanceof Node\Scalar\String_ => $node->expr->value,
 			default => $this->toValue($node->expr),
 		};
 		$case = $class->addCase($node->name->toString(), $value);
@@ -518,9 +487,9 @@ final class Extractor
 		}
 
 		$this->addCommentAndAttributes($function, $node);
-		if ($node->getStmts()) {
+		if ($node->getStmts() && (!$node instanceof Node\PropertyHook || is_array($node->body))) {
 			$indent = $function instanceof GlobalFunction ? 1 : 2;
-			$function->setBody($this->getReformattedContents($node->getStmts(), $indent));
+			$function->setBody($this->getReformattedBody($node, $indent));
 		}
 	}
 
@@ -532,10 +501,10 @@ final class Extractor
 				'null' => null,
 				'true' => true,
 				'false' => false,
-				default => new Literal($this->getReformattedContents([$node], 0)),
+				default => new Literal($this->getReformattedContents($node, 0)),
 			};
-		} elseif ($node instanceof Node\Scalar\LNumber
-			|| $node instanceof Node\Scalar\DNumber
+		} elseif ($node instanceof Node\Scalar\Int_
+			|| $node instanceof Node\Scalar\Float_
 			|| $node instanceof Node\Scalar\String_
 		) {
 			return $node->value;
@@ -544,12 +513,12 @@ final class Extractor
 			$res = [];
 			foreach ($node->items as $item) {
 				if ($item->unpack) {
-					return new Literal($this->getReformattedContents([$node], 0));
+					return new Literal($this->getReformattedContents($node, 0));
 
 				} elseif ($item->key) {
 					$key = $this->toValue($item->key);
 					if ($key instanceof Literal) {
-						return new Literal($this->getReformattedContents([$node], 0));
+						return new Literal($this->getReformattedContents($node, 0));
 					}
 
 					$res[$key] = $this->toValue($item->value);
@@ -561,7 +530,7 @@ final class Extractor
 			return $res;
 
 		} else {
-			return new Literal($this->getReformattedContents([$node], 0));
+			return new Literal($this->getReformattedContents($node, 0));
 		}
 	}
 
@@ -589,20 +558,18 @@ final class Extractor
 	}
 
 
+	private function toClassName(Node\Name $node): string
+	{
+		$name = $node->toString();
+		return Helpers::isKeyword($name) ? $node->toCodeString() : $name;
+	}
+
+
 	private function toPhp(Node $value): string
 	{
 		$dolly = clone $value;
 		$dolly->setAttribute('comments', []);
 		return $this->printer->prettyPrint([$dolly]);
-	}
-
-
-	private function getNodeContents(Node ...$nodes): string
-	{
-		$start = $this->getNodeStartPos($nodes[0]);
-		$last = end($nodes);
-		assert($last !== false);
-		return substr($this->code, $start, $last->getEndFilePos() - $start + 1);
 	}
 
 

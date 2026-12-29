@@ -40,11 +40,16 @@ trait CanBeRepeated
         return $this->cachedParentRepeaterItem ?: null;
     }
 
+    protected function flushCachedParentRepeaterItem(): void
+    {
+        $this->cachedParentRepeaterItem = null;
+    }
+
     public function getParentRepeaterItemIndex(): int
     {
         $item = $this->getParentRepeaterItem();
 
-        if (! $item) {
+        if (! $item instanceof Schema) {
             return 0;
         }
 

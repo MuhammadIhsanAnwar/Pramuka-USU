@@ -8,12 +8,16 @@ use Illuminate\Support\Arr;
 
 class EnumArrayStateCast implements StateCast
 {
+    protected EnumStateCast $enumStateCast;
+
     /**
      * @param  class-string<BackedEnum>  $enum
      */
     public function __construct(
         protected string $enum,
-    ) {}
+    ) {
+        $this->enumStateCast = app(EnumStateCast::class, ['enum' => $enum]);
+    }
 
     /**
      * @return array<BackedEnum>
@@ -31,25 +35,19 @@ class EnumArrayStateCast implements StateCast
         /** @var array<mixed> $state */
         $state = Arr::wrap($state);
 
-        return array_reduce(
-            $state,
-            function (array $carry, $stateItem): array {
-                if (blank($stateItem)) {
-                    return $carry;
-                }
+        $items = [];
 
-                if ($stateItem instanceof BackedEnum) {
-                    $carry[] = $stateItem;
+        foreach ($state as $stateItem) {
+            $stateItem = $this->enumStateCast->get($stateItem);
 
-                    return $carry;
-                }
+            if (! $stateItem instanceof BackedEnum) {
+                continue;
+            }
 
-                $carry[] = $this->enum::tryFrom($stateItem);
+            $items[] = $stateItem;
+        }
 
-                return $carry;
-            },
-            initial: [],
-        );
+        return $items;
     }
 
     /**
@@ -68,24 +66,18 @@ class EnumArrayStateCast implements StateCast
         /** @var array<mixed> $state */
         $state = Arr::wrap($state);
 
-        return array_reduce(
-            $state,
-            function (array $carry, $stateItem): array {
-                if (blank($stateItem)) {
-                    return $carry;
-                }
+        $items = [];
 
-                if (! ($stateItem instanceof BackedEnum)) {
-                    $carry[] = $stateItem;
+        foreach ($state as $stateItem) {
+            $stateItem = $this->enumStateCast->set($stateItem);
 
-                    return $carry;
-                }
+            if ($stateItem === null) {
+                continue;
+            }
 
-                $carry[] = strval($stateItem->value);
+            $items[] = $stateItem;
+        }
 
-                return $carry;
-            },
-            initial: [],
-        );
+        return $items;
     }
 }

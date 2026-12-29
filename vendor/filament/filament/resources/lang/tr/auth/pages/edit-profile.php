@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Profil',
@@ -33,7 +35,7 @@ return [
         'actions' => [
 
             'save' => [
-                'label' => 'Değişiklikleri Kaydet',
+                'label' => 'Değişiklikleri kaydet',
             ],
 
         ],
@@ -41,7 +43,7 @@ return [
     ],
 
     'multi_factor_authentication' => [
-        'label' => 'İki Faktörlü Doğrulama (2FA)',
+        'label' => 'İki faktörlü doğrulama (2FA)',
     ],
 
     'notifications' => [
@@ -53,6 +55,11 @@ return [
 
         'saved' => [
             'title' => 'Kaydedildi',
+        ],
+
+        'throttled' => [
+            'title' => 'Çok fazla istek. Lütfen :seconds saniye sonra tekrar deneyin.',
+            'body' => 'Lütfen :seconds saniye sonra tekrar deneyin.',
         ],
 
     ],

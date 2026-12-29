@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Pois päältä',
@@ -11,6 +13,10 @@ return [
         'description' => 'Oletko varma että haluat lopettaa todennussovelluksen käytön? Sen ottaminen pois päältä heikentää tilisi turvallisuutta.',
 
         'form' => [
+            'password' => [
+                'label' => 'Nykyinen salasana',
+                'validation_attribute' => 'nykyinen salasana',
+            ],
 
             'code' => [
 

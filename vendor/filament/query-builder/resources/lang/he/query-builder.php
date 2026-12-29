@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'בונה שאילתות',
@@ -20,6 +22,7 @@ return [
 
             'block' => [
                 'label' => 'או (OR)',
+                'picker_group' => 'לוגיקה',
                 'or' => 'או',
             ],
 

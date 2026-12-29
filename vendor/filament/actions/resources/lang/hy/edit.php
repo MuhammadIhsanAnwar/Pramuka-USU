@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -8,12 +10,12 @@ return [
 
         'modal' => [
 
-            'heading' => 'Խմբագրել :labelը',
+            'heading' => 'Խմբագրել :label',
 
             'actions' => [
 
                 'save' => [
-                    'label' => 'Պահպանել',
+                    'label' => 'Պահպանել փոփոխությունները',
                 ],
 
             ],

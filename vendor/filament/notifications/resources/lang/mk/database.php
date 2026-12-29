@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'Известувања',
+
+        'unread_label' => 'Непрочитано известување',
 
         'actions' => [
 

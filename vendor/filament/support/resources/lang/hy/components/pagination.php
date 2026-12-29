@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Էջավորման նավիգացիա',
 
-    'overview' => 'Ցուցադրվում են :total արդյունքներից :first-ից :last-ը',
+    'overview' => '{1} Ցուցադրվում է 1 արդյունք|[2,*] Ցուցադրվում են :first-ից :last-ը՝ ընդհանուր :total արդյունքից',
 
     'fields' => [
 

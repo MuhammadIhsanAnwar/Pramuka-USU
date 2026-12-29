@@ -13,6 +13,15 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
+use function call_user_func;
+use function count;
+use function Illuminate\Support\enum_value;
+use function is_callable;
+use function is_null;
+use function is_object;
+use function sprintf;
+use function strlen;
+
 class SqsQueue extends Queue implements QueueContract, ClearableQueue
 {
     /**
@@ -74,12 +83,10 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Create a new Amazon SQS queue instance.
      *
-     * @param  \Aws\Sqs\SqsClient  $sqs
      * @param  string  $default
      * @param  string  $prefix
      * @param  string  $suffix
      * @param  bool  $dispatchAfterCommit
-     * @param  array  $overflowStorage
      */
     public function __construct(
         SqsClient $sqs,
@@ -100,7 +107,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the size of the queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function size($queue = null)
@@ -124,7 +131,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the number of pending jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function pendingSize($queue = null)
@@ -140,7 +147,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the number of delayed jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function delayedSize($queue = null)
@@ -156,7 +163,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the number of reserved jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function reservedSize($queue = null)
@@ -170,10 +177,49 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     }
 
     /**
+     * Get the number of jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalSize()
+    {
+        return 0;
+    }
+
+    /**
+     * Get the number of pending jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalPendingSize()
+    {
+        return 0;
+    }
+
+    /**
+     * Get the number of delayed jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalDelayedSize()
+    {
+        return 0;
+    }
+
+    /**
+     * Get the number of reserved jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalReservedSize()
+    {
+        return 0;
+    }
+
+    /**
      * Get the pending jobs for the given queue.
      *
-     * @param  string|null  $queue
-     * @return \Illuminate\Support\Collection
+     * @param  \UnitEnum|string|null  $queue
      */
     public function pendingJobs($queue = null): Collection
     {
@@ -183,8 +229,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the delayed jobs for the given queue.
      *
-     * @param  string|null  $queue
-     * @return \Illuminate\Support\Collection
+     * @param  \UnitEnum|string|null  $queue
      */
     public function delayedJobs($queue = null): Collection
     {
@@ -194,8 +239,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the reserved jobs for the given queue.
      *
-     * @param  string|null  $queue
-     * @return \Illuminate\Support\Collection
+     * @param  \UnitEnum|string|null  $queue
      */
     public function reservedJobs($queue = null): Collection
     {
@@ -204,8 +248,6 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
 
     /**
      * Get all pending jobs across every queue.
-     *
-     * @return \Illuminate\Support\Collection
      */
     public function allPendingJobs(): Collection
     {
@@ -214,8 +256,6 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
 
     /**
      * Get all delayed jobs across every queue.
-     *
-     * @return \Illuminate\Support\Collection
      */
     public function allDelayedJobs(): Collection
     {
@@ -224,8 +264,6 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
 
     /**
      * Get all reserved jobs across every queue.
-     *
-     * @return \Illuminate\Support\Collection
      */
     public function allReservedJobs(): Collection
     {
@@ -237,7 +275,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
      *
      * Not supported by SQS, returns null.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int|null
      */
     public function creationTimeOfOldestPendingJob($queue = null)
@@ -251,14 +289,14 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
      *
      * @param  string  $job
      * @param  mixed  $data
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return mixed
      */
     public function push($job, $data = '', $queue = null)
     {
         return $this->enqueueUsing(
             $job,
-            $this->createPayload($job, $queue ?: $this->default, $data),
+            $this->createPayload($job, enum_value($queue) ?: $this->default, $data),
             $queue,
             null,
             function ($payload, $queue) use ($job) {
@@ -271,8 +309,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
      * Push a raw payload onto the queue.
      *
      * @param  string  $payload
-     * @param  string|null  $queue
-     * @param  array  $options
+     * @param  \UnitEnum|string|null  $queue
      * @return mixed
      */
     public function pushRaw($payload, $queue = null, array $options = [])
@@ -292,14 +329,14 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
      * @param  \DateTimeInterface|\DateInterval|int  $delay
      * @param  string  $job
      * @param  mixed  $data
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return mixed
      */
     public function later($delay, $job, $data = '', $queue = null)
     {
         return $this->enqueueUsing(
             $job,
-            $this->createPayload($job, $queue ?: $this->default, $data, $delay),
+            $this->createPayload($job, enum_value($queue) ?: $this->default, $data, $delay),
             $queue,
             $delay,
             function ($payload, $queue, $delay) use ($job) {
@@ -313,14 +350,16 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
      *
      * @param  array  $jobs
      * @param  mixed  $data
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return void
      */
     public function bulk($jobs, $data = '', $queue = null)
     {
+        $queue = enum_value($queue);
+
         $jobs = array_values((array) $jobs);
 
-        if (empty($jobs)) {
+        if ($jobs === []) {
             return;
         }
 
@@ -344,29 +383,10 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     }
 
     /**
-     * Partition the given jobs by whether they should be deferred until the active database transaction commits.
-     *
-     * @param  array  $jobs
-     * @return array{0: array, 1: array}
-     */
-    protected function partitionJobsByAfterCommit(array $jobs)
-    {
-        if (! $this->container->bound('db.transactions')) {
-            return [[], $jobs];
-        }
-
-        return (new Collection($jobs))
-            ->partition(fn ($job) => $this->shouldDispatchAfterCommit($job))
-            ->map(fn ($jobs) => $jobs->values()->all())
-            ->all();
-    }
-
-    /**
      * Create the payload for each of the given jobs.
      *
      * Payloads are created at dispatch time, even for jobs deferred until after the transaction commits.
      *
-     * @param  array  $jobs
      * @param  mixed  $data
      * @param  string|null  $queue
      * @return array<int, array{job: mixed, delay: mixed, payload: string}>
@@ -374,13 +394,13 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     protected function prepareBatchMessages(array $jobs, $data, $queue)
     {
         return (new Collection($jobs))
-            ->map(function ($job) use ($data, $queue) {
+            ->map(function ($job) use ($data, $queue): array {
                 $delay = is_object($job) ? $this->getAttributeValue($job, Delay::class, 'delay') : null;
 
                 return [
                     'job' => $job,
                     'delay' => $delay,
-                    'payload' => $this->createPayload($job, $queue ?: $this->default, $data, $delay),
+                    'payload' => $this->createPayload($job, enum_value($queue) ?: $this->default, $data, $delay),
                 ];
             })
             ->all();
@@ -389,7 +409,6 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Build entries, raise queueing events, dispatch chunks, and raise queued events with SQS message IDs.
      *
-     * @param  array  $messages
      * @param  string|null  $queue
      * @return void
      *
@@ -474,7 +493,6 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Chunk batch entries respecting both the 10-message and cumulative payload-size limits enforced by SendMessageBatch.
      *
-     * @param  array  $entries
      * @return array
      */
     protected function chunkBatchEntries(array $entries)
@@ -555,7 +573,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     public function getQueueableOptions($job, $queue, $payload, $delay = null): array
     {
         // Make sure we have a queue name to properly determine if it's a FIFO queue...
-        $queue ??= $this->default;
+        $queue = $this->resolveQueue(enum_value($queue) ?? $this->default);
 
         $isObject = is_object($job);
         $isFifo = str_ends_with((string) $queue, '.fifo');
@@ -572,7 +590,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
             return $options;
         }
 
-        $transformToString = fn ($value) => (string) $value;
+        $transformToString = fn ($value): string => (string) $value;
 
         // The message group ID is required for FIFO queues and is optional for
         // standard queues. Job objects contain a group ID. With string jobs
@@ -581,7 +599,9 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
 
         if ($isObject) {
             $messageGroupId = transform($job->messageGroup ?? (method_exists($job, 'messageGroup') ? $job->messageGroup() : null), $transformToString);
-        } elseif ($isFifo) {
+        }
+
+        if ($isFifo && is_null($messageGroupId)) {
             $messageGroupId = transform($queue, $transformToString);
         }
 
@@ -612,7 +632,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Pop the next job off of the queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return \Illuminate\Contracts\Queue\Job|null
      */
     public function pop($queue = null)
@@ -638,7 +658,7 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
      */
     public function clear($queue = null)
     {
-        return tap($this->size($queue), function () use ($queue) {
+        return tap($this->size($queue), function () use ($queue): void {
             $this->sqs->purgeQueue([
                 'QueueUrl' => $this->getQueue($queue),
             ]);
@@ -655,12 +675,12 @@ class SqsQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the queue or return the default.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return string
      */
     public function getQueue($queue)
     {
-        $queue = $queue ?: $this->default;
+        $queue = $this->resolveQueue(enum_value($queue) ?: $this->default);
 
         return filter_var($queue, FILTER_VALIDATE_URL) === false
             ? $this->suffixQueue($queue, $this->suffix)

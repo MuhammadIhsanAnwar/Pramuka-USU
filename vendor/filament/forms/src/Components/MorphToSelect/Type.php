@@ -2,6 +2,7 @@
 
 namespace Filament\Forms\Components\MorphToSelect;
 
+use BackedEnum;
 use Closure;
 use Filament\Forms\Components\Select;
 use Illuminate\Database\Connection;
@@ -10,9 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use LogicException;
 
-use function Filament\Support\generate_search_column_expression;
-use function Filament\Support\generate_search_term_expression;
+use function Filament\Support\apply_search_constraint;
+use function Filament\Support\generate_search_pattern;
 use function Filament\Support\get_model_label;
+use function Filament\Support\get_query_orders;
 
 class Type
 {
@@ -69,7 +71,7 @@ class Type
         $this->getSearchResultsUsing(function (Select $component, ?string $search): array {
             $query = $this->getModel()::query();
 
-            if ($this->modifyOptionsQueryUsing) {
+            if ($this->modifyOptionsQueryUsing instanceof Closure) {
                 $query = $component->evaluate($this->modifyOptionsQueryUsing, [
                     'query' => $query,
                 ]) ?? $query;
@@ -82,16 +84,18 @@ class Type
 
             $isFirst = true;
 
-            $search = generate_search_term_expression($search, $isForcedCaseInsensitive, $databaseConnection);
+            $searchPattern = generate_search_pattern($search, hasLeadingWildcard: true, hasTrailingWildcard: true, databaseConnection: $databaseConnection);
 
-            $query->where(function (Builder $query) use ($isFirst, $isForcedCaseInsensitive, $databaseConnection, $search): Builder {
+            $query->where(function (Builder $query) use ($isFirst, $isForcedCaseInsensitive, $searchPattern): Builder {
                 foreach ($this->getSearchColumns() as $searchColumn) {
                     $whereClause = $isFirst ? 'where' : 'orWhere';
 
-                    $query->{$whereClause}(
-                        generate_search_column_expression($searchColumn, $isForcedCaseInsensitive, $databaseConnection),
-                        'like',
-                        "%{$search}%",
+                    apply_search_constraint(
+                        $query,
+                        $searchColumn,
+                        $searchPattern,
+                        ($whereClause === 'where') ? 'and' : 'or',
+                        isSearchForcedCaseInsensitive: $isForcedCaseInsensitive,
                     );
 
                     $isFirst = false;
@@ -114,7 +118,7 @@ class Type
             if ($this->hasOptionLabelFromRecordUsingCallback()) {
                 return $query
                     ->get()
-                    ->mapWithKeys(fn (Model $record) => [
+                    ->mapWithKeys(fn (Model $record): array => [
                         $record->{$keyName} => $this->getOptionLabelFromRecord($record),
                     ])
                     ->toArray();
@@ -128,7 +132,7 @@ class Type
                 ? $titleAttribute
                 : $query->qualifyColumn($titleAttribute);
 
-            if (empty($query->getQuery()->orders)) {
+            if (blank(get_query_orders($query))) {
                 $query->orderBy($qualifiedTitleAttribute);
             }
 
@@ -144,7 +148,7 @@ class Type
 
             $query = $this->getModel()::query();
 
-            if ($this->modifyOptionsQueryUsing) {
+            if ($this->modifyOptionsQueryUsing instanceof Closure) {
                 $query = $component->evaluate($this->modifyOptionsQueryUsing, [
                     'query' => $query,
                 ]) ?? $query;
@@ -164,7 +168,7 @@ class Type
             if ($this->hasOptionLabelFromRecordUsingCallback()) {
                 return $query
                     ->get()
-                    ->mapWithKeys(fn (Model $record) => [
+                    ->mapWithKeys(fn (Model $record): array => [
                         $record->{$keyName} => $this->getOptionLabelFromRecord($record),
                     ])
                     ->toArray();
@@ -178,7 +182,7 @@ class Type
                 ? $titleAttribute
                 : $query->qualifyColumn($titleAttribute);
 
-            if (empty($query->getQuery()->orders)) {
+            if (blank(get_query_orders($query))) {
                 $query->orderBy($qualifiedTitleAttribute);
             }
 
@@ -194,15 +198,16 @@ class Type
             // include a join (for example, through `modifyOptionsQueryUsing()`).
             $query->where($query->getModel()->getQualifiedKeyName(), $value);
 
-            if ($this->modifyOptionsQueryUsing) {
+            if ($this->modifyOptionsQueryUsing instanceof Closure) {
                 $query = $component->evaluate($this->modifyOptionsQueryUsing, [
                     'query' => $query,
                 ]) ?? $query;
             }
 
             $record = $query->first();
+            $relatedKey = $record?->getKey();
 
-            if (! $record) {
+            if ((! $record) || ((string) (($relatedKey instanceof BackedEnum) ? $relatedKey->value : $relatedKey) !== (string) $value)) {
                 return null;
             }
 
@@ -313,7 +318,7 @@ class Type
 
     public function hasOptionLabelFromRecordUsingCallback(): bool
     {
-        return $this->getOptionLabelFromRecordUsing !== null;
+        return $this->getOptionLabelFromRecordUsing instanceof Closure;
     }
 
     public function getModifyKeySelectUsingCallback(): ?Closure

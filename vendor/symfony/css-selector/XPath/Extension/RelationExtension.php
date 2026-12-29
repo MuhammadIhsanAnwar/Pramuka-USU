@@ -37,32 +37,51 @@ class RelationExtension extends AbstractExtension
 
     public function translateRelationDescendant(XPathExpr $xpath, XPathExpr $combinedXpath): XPathExpr
     {
-        return $xpath->join('[descendant-or-self::', $combinedXpath, ']', true);
+        return $xpath->join('descendant-or-self::*/', $combinedXpath);
     }
 
     public function translateRelationChild(XPathExpr $xpath, XPathExpr $combinedXpath): XPathExpr
     {
-        return $xpath->join('[./', $combinedXpath, ']', true);
+        return $xpath->join('./', $combinedXpath);
     }
 
     public function translateRelationDirectAdjacent(XPathExpr $xpath, XPathExpr $combinedXpath): XPathExpr
     {
-        // position() = 1 must apply to the sibling, not the outer element, so it goes on $combinedXpath before the join
-        $combinedXpath
-            ->addNameTest()
-            ->addCondition('position() = 1');
+        $combinedXpath = $this->positionsToSiblings($combinedXpath);
 
-        return $xpath
-            ->join('[following-sibling::', $combinedXpath, ']', true);
+        // position() and last() are evaluated on the following-sibling step, keep it
+        if (preg_match('/\b(?:position|last)\(\)/', $combinedXpath->getCondition())) {
+            return $xpath
+                ->join('following-sibling::', $combinedXpath)
+                ->addNameTest()
+                ->addCondition('position() = 1');
+        }
+
+        // libxml stops at the first sibling only when [1] is the last predicate of the step
+        return $xpath->join('following-sibling::*[1]/self::', $combinedXpath);
     }
 
     public function translateRelationIndirectAdjacent(XPathExpr $xpath, XPathExpr $combinedXpath): XPathExpr
     {
-        return $xpath->join('[following-sibling::', $combinedXpath, ']', true);
+        return $xpath->join('following-sibling::', $this->positionsToSiblings($combinedXpath));
     }
 
     public function getName(): string
     {
         return 'relation';
+    }
+
+    /**
+     * Replaces position() and last() by tests on the siblings.
+     *
+     * On the following-sibling axis, position() and last() don't count the preceding siblings.
+     */
+    private function positionsToSiblings(XPathExpr $xpath): XPathExpr
+    {
+        if (!str_starts_with($xpath, '*/')) {
+            return $xpath;
+        }
+
+        return new XPathExpr('', $xpath->getElement(), XPathExpr::positionsToSiblings($xpath->getCondition(), $xpath->getElement()));
     }
 }

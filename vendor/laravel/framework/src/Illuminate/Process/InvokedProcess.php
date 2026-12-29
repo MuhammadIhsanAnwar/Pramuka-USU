@@ -21,8 +21,6 @@ class InvokedProcess implements InvokedProcessContract
 
     /**
      * Create a new invoked process instance.
-     *
-     * @param  \Symfony\Component\Process\Process  $process
      */
     public function __construct(Process $process)
     {
@@ -52,7 +50,6 @@ class InvokedProcess implements InvokedProcessContract
     /**
      * Send a signal to the process.
      *
-     * @param  int  $signal
      * @return $this
      */
     public function signal(int $signal)
@@ -65,8 +62,6 @@ class InvokedProcess implements InvokedProcessContract
     /**
      * Stop the process if it is still running.
      *
-     * @param  float  $timeout
-     * @param  int|null  $signal
      * @return int|null
      */
     public function stop(float $timeout = 10, ?int $signal = null)
@@ -136,14 +131,13 @@ class InvokedProcess implements InvokedProcessContract
         try {
             $this->process->checkTimeout();
         } catch (SymfonyTimeoutException $e) {
-            throw new ProcessTimedOutException($e, new ProcessResult($this->process));
+            throw ProcessTimedOutException::make($e, new ProcessResult($this->process));
         }
     }
 
     /**
      * Wait for the process to finish.
      *
-     * @param  callable|null  $output
      * @return \Illuminate\Process\ProcessResult
      *
      * @throws \Illuminate\Process\Exceptions\ProcessTimedOutException
@@ -155,14 +149,13 @@ class InvokedProcess implements InvokedProcessContract
 
             return new ProcessResult($this->process);
         } catch (SymfonyTimeoutException $e) {
-            throw new ProcessTimedOutException($e, new ProcessResult($this->process));
+            throw ProcessTimedOutException::make($e, new ProcessResult($this->process));
         }
     }
 
     /**
      * Wait until the given callback returns true.
      *
-     * @param  callable|null  $output
      * @return \Illuminate\Process\ProcessResult
      *
      * @throws \Illuminate\Process\Exceptions\ProcessTimedOutException
@@ -174,7 +167,7 @@ class InvokedProcess implements InvokedProcessContract
 
             return new ProcessResult($this->process);
         } catch (SymfonyTimeoutException $e) {
-            throw new ProcessTimedOutException($e, new ProcessResult($this->process));
+            throw ProcessTimedOutException::make($e, new ProcessResult($this->process));
         }
     }
 }

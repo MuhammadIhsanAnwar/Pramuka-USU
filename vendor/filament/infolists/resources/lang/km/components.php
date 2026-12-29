@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'entries' => [
@@ -15,12 +17,17 @@ return [
 
         ],
 
+        'icon' => [
+            'true' => 'បាទ',
+            'false' => 'ទេ',
+        ],
+
         'key_value' => [
 
             'columns' => [
 
                 'key' => [
-                    'label' => 'សោ',
+                    'label' => 'គន្លឹះ',
                 ],
 
                 'value' => [
@@ -29,7 +36,7 @@ return [
 
             ],
 
-            'placeholder' => 'គ្មានទិន្ន័យទេ',
+            'placeholder' => 'គ្មានទិន្នន័យទេ',
 
         ],
 

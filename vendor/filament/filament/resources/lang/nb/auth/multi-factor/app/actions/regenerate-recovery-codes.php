@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Regenerer gjenopprettingskoder',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Eller, skriv inn ditt nåværende passord',
+                'label' => 'Skriv inn det nåværende passordet ditt',
 
                 'validation_attribute' => 'passord',
 

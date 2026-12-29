@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'Notiser',
+
+        'unread_label' => 'Oläst notis',
 
         'actions' => [
 

@@ -13,7 +13,7 @@ class ColorManager
 {
     use EvaluatesClosures;
 
-    const DEFAULT_COLORS = [
+    public const DEFAULT_COLORS = [
         'danger' => Color::Red,
         'gray' => Color::Zinc,
         'info' => Color::Blue,
@@ -23,12 +23,12 @@ class ColorManager
     ];
 
     /**
-     * @var array<array<string, array<int, string> | string> | Closure>
+     * @var array<array<string, array<int | string, string | int> | string> | Closure>
      */
     protected array $colors = [];
 
     /**
-     * @var array<string, array<int, string>>
+     * @var array<string, array<int | string, string | int>>
      */
     protected array $cachedColors;
 
@@ -58,7 +58,7 @@ class ColorManager
     protected array $removedShades = [];
 
     /**
-     * @param  array<string, array<int, string> | string> | Closure  $colors
+     * @param  array<string, array<int | string, string | int> | string> | Closure  $colors
      */
     public function register(array | Closure $colors): static
     {
@@ -68,7 +68,7 @@ class ColorManager
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int | string, string | int>>
      */
     public function getColors(): array
     {
@@ -99,7 +99,7 @@ class ColorManager
     }
 
     /**
-     * @return ?array<int, string>
+     * @return ?array<int | string, string | int>
      */
     public function getColor(string $color): ?array
     {
@@ -128,7 +128,7 @@ class ColorManager
             return $this->componentClasses[$componentKey][$color] = [];
         }
 
-        $classes = ['fi-color', 'fi-color-' . (string) preg_replace('/[^a-zA-Z0-9_-]/', '', $color)];
+        $classes = ['fi-color', 'fi-color-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $color)];
 
         $resolvedColor = $this->getColor($color);
 
@@ -177,8 +177,9 @@ class ColorManager
         $map = $component->getColorMap($color);
 
         return $this->componentCustomStyles[$componentKey][$colorKey] = [
+            // CSS-escape ampersands to prevent HTML entity decoding without HTML-encoding styles used by JavaScript.
             ...array_map(
-                fn (string $color, string $shade): string => '--color-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $shade) . ': ' . (Str::sanitizeCssColor($color) ?? ''),
+                fn (string $color, string $shade): string => '--color-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $shade) . ': ' . str_replace('&', '\\26 ', Str::sanitizeCssColor($color) ?? ''),
                 array_values($color),
                 array_keys($color),
             ),

@@ -5,9 +5,15 @@ namespace Filament\Resources\Pages;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Actions\AssociateAction;
+use Filament\Actions\AttachAction;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\DetachAction;
+use Filament\Actions\DetachBulkAction;
+use Filament\Actions\DissociateAction;
+use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
@@ -24,9 +30,11 @@ use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables;
+use Filament\Tables\Table;
 use Filament\View\PanelsIconAlias;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -34,6 +42,8 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 
 use function Filament\authorize;
@@ -49,9 +59,11 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     }
     use InteractsWithRelationshipTable;
 
+    #[Locked]
     public ?string $previousUrl = null;
 
     #[Url(as: 'reordering')]
+    #[Locked]
     public bool $isTableReordering = false;
 
     /**
@@ -75,6 +87,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     #[Url(as: 'tab')]
     public ?string $activeTab = null;
 
+    #[Unexposed]
     public static function getNavigationIcon(): string | BackedEnum | Htmlable | null
     {
         return static::$navigationIcon
@@ -83,6 +96,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
             ?? Heroicon::OutlinedRectangleStack;
     }
 
+    #[Unexposed]
     public function mount(int | string $record): void
     {
         $this->record = $this->resolveRecord($record);
@@ -99,6 +113,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         abort_unless(static::canAccess(['record' => $this->getRecord()]), 403);
     }
 
+    #[Unexposed]
     public function hydrate(): void
     {
         $this->authorizeAccess();
@@ -107,6 +122,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     /**
      * @param  array<string, mixed>  $parameters
      */
+    #[Unexposed]
     public static function canAccess(array $parameters = []): bool
     {
         if ($relatedResource = static::getRelatedResource()) {
@@ -132,12 +148,14 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         }
     }
 
+    #[Unexposed]
     public function getBreadcrumb(): string
     {
         return static::$breadcrumb ?? static::getRelationshipTitle();
     }
 
-    public static function getNavigationLabel(): string
+    #[Unexposed]
+    public static function getNavigationLabel(): string | Htmlable
     {
         return static::$navigationLabel ?? static::getRelationshipTitle();
     }
@@ -145,11 +163,13 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     /**
      * @return class-string<Page>
      */
+    #[Unexposed]
     public function getPageClass(): string
     {
         return static::class;
     }
 
+    #[Unexposed]
     public function getOwnerRecord(): Model
     {
         return $this->getRecord();
@@ -158,11 +178,13 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     /**
      * @return array<class-string<RelationManager> | RelationGroup | RelationManagerConfiguration>
      */
+    #[Unexposed]
     public function getRelationManagers(): array
     {
         return [];
     }
 
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -180,6 +202,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     /**
      * @return array<string>
      */
+    #[Unexposed]
     public function getPageClasses(): array
     {
         return [
@@ -189,19 +212,21 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         ];
     }
 
+    #[Unexposed]
     public function getDefaultActionRecord(Action $action): ?Model
     {
         if ($action instanceof CreateAction) {
             return null;
         }
 
-        if ($action->getTable()) {
+        if ($action->getTable() instanceof Table) {
             return null;
         }
 
         return $this->getRecord();
     }
 
+    #[Unexposed]
     public function getDefaultActionRelationship(Action $action): ?Relation
     {
         if ($action instanceof CreateAction) {
@@ -214,6 +239,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     /**
      * @return ?class-string<Model>
      */
+    #[Unexposed]
     public function getDefaultActionModel(Action $action): ?string
     {
         if ($action instanceof CreateAction) {
@@ -223,6 +249,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         return parent::getDefaultActionModel($action);
     }
 
+    #[Unexposed]
     public function getDefaultActionModelLabel(Action $action): ?string
     {
         if ($action instanceof CreateAction) {
@@ -232,36 +259,47 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         return parent::getDefaultActionModelLabel($action);
     }
 
+    #[Unexposed]
     public function getDefaultActionRecordTitle(Action $action): ?string
     {
         if ($action instanceof CreateAction) {
             return null;
         }
 
-        if ($action->getTable()) {
+        if ($action->getTable() instanceof Table) {
             return null;
         }
 
         return $this->getRecordTitle();
     }
 
+    #[Unexposed]
     public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
     {
-        if ($action->getTable()) {
+        if ($action->getTable() instanceof Table) {
             return null;
         }
 
         return parent::getDefaultActionSuccessRedirectUrl($action);
     }
 
+    #[Unexposed]
     public function getDefaultActionAuthorizationResponse(Action $action): ?Response
     {
         if ($action instanceof CreateAction) {
-            return $this->getCreateAuthorizationResponse();
+            return ($action->getModel() === $this->getTable()->getModel())
+                ? $this->getCreateAuthorizationResponse()
+                : Gate::inspect('create', $action->getModel());
         }
 
-        if ($action->getTable()) {
+        if ($action->getTable() instanceof Table) {
             return match (true) {
+                $action instanceof AssociateAction => $this->getOverriddenAuthorizationResponse('getAssociateAuthorizationResponse'),
+                $action instanceof AttachAction => $this->getOverriddenAuthorizationResponse('getAttachAuthorizationResponse'),
+                $action instanceof DetachAction => $this->getOverriddenAuthorizationResponse('getDetachAuthorizationResponse', $action->getRecord()),
+                $action instanceof DetachBulkAction => $this->getOverriddenAuthorizationResponse('getDetachAnyAuthorizationResponse'),
+                $action instanceof DissociateAction => $this->getOverriddenAuthorizationResponse('getDissociateAuthorizationResponse', $action->getRecord()),
+                $action instanceof DissociateBulkAction => $this->getOverriddenAuthorizationResponse('getDissociateAnyAuthorizationResponse'),
                 $action instanceof DeleteAction => $this->getDeleteAuthorizationResponse($action->getRecord()),
                 $action instanceof EditAction => $this->getEditAuthorizationResponse($action->getRecord()),
                 $action instanceof ForceDeleteAction => $this->getForceDeleteAuthorizationResponse($action->getRecord()),
@@ -278,16 +316,18 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         return parent::getDefaultActionAuthorizationResponse($action);
     }
 
+    #[Unexposed]
     public function getDefaultActionIndividualRecordAuthorizationResponseResolver(Action $action): ?Closure
     {
         return match (true) {
-            $action instanceof DeleteBulkAction => fn (Model $record): Response => $this->getDeleteAuthorizationResponse($record),
-            $action instanceof ForceDeleteBulkAction => fn (Model $record): Response => $this->getForceDeleteAuthorizationResponse($record),
-            $action instanceof RestoreBulkAction => fn (Model $record): Response => $this->getRestoreAuthorizationResponse($record),
+            $action instanceof DeleteBulkAction => $this->getDeleteAuthorizationResponse(...),
+            $action instanceof ForceDeleteBulkAction => $this->getForceDeleteAuthorizationResponse(...),
+            $action instanceof RestoreBulkAction => $this->getRestoreAuthorizationResponse(...),
             default => null,
         };
     }
 
+    #[Unexposed]
     public function getDefaultActionSchemaResolver(Action $action): ?Closure
     {
         return match (true) {
@@ -297,6 +337,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         };
     }
 
+    #[Unexposed]
     public function getDefaultActionUrl(Action $action): ?string
     {
         $relatedResource = static::getRelatedResource();
@@ -334,6 +375,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
         return null;
     }
 
+    #[Unexposed]
     public function getTitle(): string | Htmlable
     {
         if (filled(static::$title)) {
@@ -349,6 +391,7 @@ class ManageRelatedRecords extends Page implements Tables\Contracts\HasTable
     /**
      * @return TModel
      */
+    #[Unexposed]
     public function getRecord(): Model
     {
         return $this->getBaseRecord();

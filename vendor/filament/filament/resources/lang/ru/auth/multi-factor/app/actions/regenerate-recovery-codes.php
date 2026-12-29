@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Создать новые коды восстановления',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Или введите ваш текущий пароль',
+                'label' => 'Введите ваш текущий пароль',
 
                 'validation_attribute' => 'пароль',
 

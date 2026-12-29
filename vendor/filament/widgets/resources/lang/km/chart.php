@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'actions' => [
@@ -8,6 +10,10 @@ return [
             'label' => 'តម្រង',
         ],
 
+    ],
+
+    'filter' => [
+        'label' => 'ត្រងទិន្នន័យគំនូសតាង',
     ],
 
     'filters' => [
@@ -24,6 +30,10 @@ return [
 
         ],
 
+    ],
+
+    'empty' => [
+        'heading' => 'គ្មានទិន្នន័យត្រូវបង្ហាញទេ',
     ],
 
 ];

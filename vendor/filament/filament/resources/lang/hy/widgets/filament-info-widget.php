@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'actions' => [
 
         'open_documentation' => [
-            'label' => 'Փաստաթղթեր',
+            'label' => 'Փաստաթղթավորում',
         ],
 
         'open_github' => [

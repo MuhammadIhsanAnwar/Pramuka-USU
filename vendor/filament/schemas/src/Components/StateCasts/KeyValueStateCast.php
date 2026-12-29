@@ -20,7 +20,11 @@ class KeyValueStateCast implements StateCast
             $state = json_decode($state, associative: true);
         }
 
-        if (! is_array($state[array_key_first($state)])) {
+        if (empty($state) || (! is_array($state))) {
+            return [];
+        }
+
+        if (! $this->isListOfRows($state)) {
             return $state;
         }
 
@@ -46,7 +50,11 @@ class KeyValueStateCast implements StateCast
             $state = json_decode($state, associative: true);
         }
 
-        if (is_array($state[array_key_first($state)])) {
+        if (empty($state) || (! is_array($state))) {
+            return [];
+        }
+
+        if ($this->isListOfRows($state)) {
             return $state;
         }
 
@@ -59,5 +67,23 @@ class KeyValueStateCast implements StateCast
             $state,
             array_keys($state),
         );
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $state
+     */
+    protected function isListOfRows(array $state): bool
+    {
+        if (! array_is_list($state)) {
+            return false;
+        }
+
+        foreach ($state as $item) {
+            if (! is_array($item)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

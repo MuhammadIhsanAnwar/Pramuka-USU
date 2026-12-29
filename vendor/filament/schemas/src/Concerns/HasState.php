@@ -5,10 +5,12 @@ namespace Filament\Schemas\Concerns;
 use Closure;
 use Filament\Infolists\Components\Entry;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Schema;
 use Filament\Support\Livewire\Partials\PartialsComponentHook;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Arr;
 use LogicException;
+use WeakMap;
 
 trait HasState
 {
@@ -16,17 +18,31 @@ trait HasState
 
     protected string $cachedAbsoluteStatePath;
 
+    protected bool $shouldLoadStateFromRelationshipsWhenHydratingPartially = true;
+
     /**
      * @var array<string, mixed> | object | null
      */
     protected array | object | null $constantState = null;
 
+    protected bool $isConstantStateFromRawState = false;
+
     protected bool | Closure $shouldPartiallyRender = false;
 
     /**
-     * @var array<string, bool> | null
+     * @var array<string, bool>
      */
-    protected ?array $dehydratedComponentsCache = null;
+    protected array $dehydratedComponentsCache = [];
+
+    /**
+     * @var WeakMap<Component, bool> | null
+     */
+    protected ?WeakMap $cachedComponentDehydrationDecisions = null;
+
+    /**
+     * @var WeakMap<Component, array<Schema>> | null
+     */
+    protected ?WeakMap $cachedChildSchemasForStatePathSearch = null;
 
     /**
      * @param  array<string, mixed> | object | null  $state
@@ -86,6 +102,32 @@ trait HasState
         return $this;
     }
 
+    /**
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     */
+    public function constantStateFromRawState(bool $condition = true): static
+    {
+        $this->isConstantStateFromRawState = $condition;
+
+        return $this;
+    }
+
+    /**
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     */
+    public function isConstantStateFromRawState(): bool
+    {
+        if ($this->constantState !== null) {
+            return $this->isConstantStateFromRawState;
+        }
+
+        if ($this->getRecord(withParentComponentRecord: false) !== null) {
+            return false;
+        }
+
+        return $this->getParentComponent()?->getContainer()->isConstantStateFromRawState() ?? false;
+    }
+
     public function partiallyRender(bool | Closure $condition = true): static
     {
         $this->shouldPartiallyRender = $condition;
@@ -130,9 +172,17 @@ trait HasState
             return false;
         } finally {
             if ($this->shouldPartiallyRender($path)) {
-                app(PartialsComponentHook::class)->renderPartial($this->getLivewire(), fn (): array => [
-                    "schema.{$this->getKey()}" => $this->toHtml(...),
-                ]);
+                app(PartialsComponentHook::class)->renderPartial($this->getLivewire(), function (): array {
+                    for ($schema = $this; $schema !== null; $schema = $schema->getParentComponent()?->getContainer()) {
+                        if ($schema->isHidden()) {
+                            return [];
+                        }
+                    }
+
+                    return [
+                        "schema.{$this->getKey()}" => $this->toHtml(...),
+                    ];
+                });
             }
         }
     }
@@ -160,42 +210,121 @@ trait HasState
     }
 
     /**
-     * @return array<string, bool>
+     * Whether this child schema excludes all of its components from the dehydrated state, like a disabled
+     * top-level schema. Its components are still validated unless it is hidden.
+     *
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
      */
-    protected function buildDehydratedComponentsCache(): array
+    public function isExcludedFromDehydration(): bool
     {
-        $cache = [];
+        return $this->isHiddenAndNotDehydratedWhenHidden() || $this->isDirectlyDisabled();
+    }
 
-        foreach ($this->getComponents(withActions: false, withHidden: true) as $component) {
-            if (! $component->isDehydrated()) {
-                continue;
-            }
+    /**
+     * Only components on the branch of the `statePath` are visited: a
+     * component whose own `statePath` is not a prefix of it cannot contain it.
+     *
+     * @param  array<string>  $ancestorStatePaths
+     * @param  WeakMap<Component, bool>  $componentDehydrationDecisions
+     */
+    protected function searchDehydratedComponent(string $statePath, array $ancestorStatePaths, WeakMap $componentDehydrationDecisions): bool
+    {
+        $schemaStatePath = $this->getStatePath();
 
-            if ($component->hasStatePath()) {
-                $cache[$component->getStatePath()] = true;
-            }
+        if (filled($schemaStatePath) && ($schemaStatePath !== $statePath) && (! str_starts_with($statePath, "{$schemaStatePath}."))) {
+            return false;
+        }
 
-            $childCaches = [];
+        $index = $this->getComponentsIndexedByStatePath();
 
-            foreach ($component->getChildSchemas(withHidden: true) as $childSchema) {
-                $childCaches[] = $childSchema->buildDehydratedComponentsCache();
-            }
-
-            if ($childCaches !== []) {
-                $cache = array_merge($cache, ...$childCaches);
+        foreach ($index['withStatePath'][$statePath] ?? [] as $component) {
+            if ($componentDehydrationDecisions[$component] ??= $component->isDehydrated()) {
+                return true;
             }
         }
 
-        return $cache;
+        $branchComponents = $index['withoutStatePath'];
+
+        foreach ($ancestorStatePaths as $ancestorStatePath) {
+            array_push($branchComponents, ...($index['withStatePath'][$ancestorStatePath] ?? []));
+        }
+
+        foreach ($branchComponents as $component) {
+            if (! ($componentDehydrationDecisions[$component] ??= $component->isDehydrated())) {
+                continue;
+            }
+
+            foreach ($this->getChildSchemasForStatePathSearch($component) as $childSchema) {
+                if ($childSchema->isExcludedFromDehydration()) {
+                    continue;
+                }
+
+                if ($childSchema->searchDehydratedComponent($statePath, $ancestorStatePaths, $componentDehydrationDecisions)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array{withStatePath: array<string, array<Component>>, withoutStatePath: array<Component>}
+     */
+    protected function getComponentsIndexedByStatePath(): array
+    {
+        if ($this->cachedComponentsIndexedByStatePath !== null) {
+            return $this->cachedComponentsIndexedByStatePath;
+        }
+
+        $index = ['withStatePath' => [], 'withoutStatePath' => []];
+
+        foreach ($this->getComponents(withActions: false, withHidden: true) as $component) {
+            if ($component->hasStatePath()) {
+                $index['withStatePath'][$component->getStatePath()][] = $component;
+            } else {
+                $index['withoutStatePath'][] = $component;
+            }
+        }
+
+        return $this->cachedComponentsIndexedByStatePath = $index;
     }
 
     public function hasDehydratedComponent(string $statePath): bool
     {
-        if ($this->dehydratedComponentsCache === null) {
-            $this->dehydratedComponentsCache = $this->buildDehydratedComponentsCache();
+        if (array_key_exists($statePath, $this->dehydratedComponentsCache)) {
+            return $this->dehydratedComponentsCache[$statePath];
         }
 
-        return $this->dehydratedComponentsCache[$statePath] ?? false;
+        $ancestorStatePaths = [];
+        $ancestorStatePath = $statePath;
+
+        while (($separatorPosition = strrpos($ancestorStatePath, '.')) !== false) {
+            $ancestorStatePath = substr($ancestorStatePath, 0, $separatorPosition);
+            $ancestorStatePaths[] = $ancestorStatePath;
+        }
+
+        return $this->dehydratedComponentsCache[$statePath] = $this->searchDehydratedComponent(
+            $statePath,
+            $ancestorStatePaths,
+            $this->cachedComponentDehydrationDecisions ??= new WeakMap,
+        );
+    }
+
+    /**
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     *
+     * @return array<Schema>
+     */
+    public function getChildSchemasForStatePathSearch(Component $component): array
+    {
+        $rootContainer = $this->getParentComponent()?->getRootContainer() ?? $this;
+
+        if ($rootContainer->cachedChildSchemasForStatePathSearch === null) {
+            return $component->getChildSchemas(withHidden: true);
+        }
+
+        return $rootContainer->cachedChildSchemasForStatePathSearch[$component] ??= $component->getChildSchemas(withHidden: true);
     }
 
     /**
@@ -204,11 +333,28 @@ trait HasState
      */
     public function dehydrateState(array &$state = [], bool $isDehydrated = true): array
     {
-        foreach ($this->getComponents(withActions: false, withHidden: true) as $component) {
-            $component->dehydrateState($state, $isDehydrated);
+        $rootContainer = $this->getParentComponent()?->getRootContainer() ?? $this;
+        $isStartingDehydration = $rootContainer->cachedChildSchemasForStatePathSearch === null;
+
+        if ($isStartingDehydration) {
+            $rootContainer->cachedChildSchemasForStatePathSearch = new WeakMap;
+            $rootContainer->dehydratedComponentsCache = [];
+            $rootContainer->cachedComponentDehydrationDecisions = null;
         }
 
-        return $state;
+        try {
+            foreach ($this->getComponents(withActions: false, withHidden: true) as $component) {
+                $component->dehydrateState($state, $isDehydrated);
+            }
+
+            return $state;
+        } finally {
+            if ($isStartingDehydration) {
+                $rootContainer->cachedChildSchemasForStatePathSearch = null;
+                $rootContainer->dehydratedComponentsCache = [];
+                $rootContainer->cachedComponentDehydrationDecisions = null;
+            }
+        }
     }
 
     /**
@@ -223,7 +369,7 @@ trait HasState
             }
 
             foreach ($component->getChildSchemas(withHidden: true) as $childSchema) {
-                if ($childSchema->isHiddenAndNotDehydratedWhenHidden()) {
+                if ($childSchema->isExcludedFromDehydration()) {
                     continue;
                 }
 
@@ -346,7 +492,21 @@ trait HasState
      */
     public function fillPartially(array $state, array $statePaths, bool $shouldCallHydrationHooks = true, bool $shouldFillStateWithNull = true): static
     {
-        $this->partialRawState(collect($state)->dot()->only($statePaths)->all());
+        $partialState = [];
+
+        foreach ($statePaths as $statePath) {
+            if (array_key_exists($statePath, $state)) {
+                $partialState[$statePath] = $state[$statePath];
+
+                continue;
+            }
+
+            if (Arr::has($state, $statePath)) {
+                $partialState[$statePath] = data_get($state, $statePath);
+            }
+        }
+
+        $this->partialRawState($partialState);
 
         if ($schemaStatePath = $this->getStatePath()) {
             $statePaths = array_map(
@@ -365,6 +525,25 @@ trait HasState
         }
 
         return $this;
+    }
+
+    /**
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  array<string>  $statePaths
+     */
+    public function fillPartiallyWithoutLoadingStateFromRelationships(array $state, array $statePaths, bool $shouldCallHydrationHooks = true, bool $shouldFillStateWithNull = true): static
+    {
+        $shouldLoadStateFromRelationships = $this->shouldLoadStateFromRelationshipsWhenHydratingPartially;
+
+        $this->shouldLoadStateFromRelationshipsWhenHydratingPartially = false;
+
+        try {
+            return $this->fillPartially($state, $statePaths, $shouldCallHydrationHooks, $shouldFillStateWithNull);
+        } finally {
+            $this->shouldLoadStateFromRelationshipsWhenHydratingPartially = $shouldLoadStateFromRelationships;
+        }
     }
 
     /**
@@ -394,6 +573,15 @@ trait HasState
 
             $component->hydrateStatePartially($statePaths, $shouldCallHydrationHooks);
         }
+    }
+
+    /**
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     */
+    public function shouldLoadStateFromRelationshipsWhenHydratingPartially(): bool
+    {
+        return $this->shouldLoadStateFromRelationshipsWhenHydratingPartially &&
+            ($this->getParentComponent()?->getContainer()->shouldLoadStateFromRelationshipsWhenHydratingPartially() ?? true);
     }
 
     public function fillStateWithNull(): void
@@ -450,7 +638,19 @@ trait HasState
     public function getState(bool $shouldCallHooksBefore = true, ?Closure $afterValidate = null): array
     {
         return Component::withVisibilityCache(function () use ($shouldCallHooksBefore, $afterValidate): array {
+            if ($this->isRoot()) {
+                // Relationship callbacks run again after a newly created record is bound.
+                // Binding it must not admit components excluded from this submission.
+                $this->cacheRelationshipSaveEligibility();
+            }
+
             $state = $this->validate();
+
+            if ($this->isRoot() && $this->isDisabled()) {
+                value($afterValidate, []);
+
+                return [];
+            }
 
             // `validate()` returns data that went through `prepareForValidation()`,
             // which applies `mutateStateForValidation()` mutations. Those mutations
@@ -483,8 +683,10 @@ trait HasState
             if ($shouldCallHooksBefore) {
                 $this->callBeforeStateDehydrated($state);
 
-                $afterValidate || $this->saveRelationships();
-                $afterValidate || $this->loadStateFromRelationships(shouldHydrate: true);
+                if ((! $afterValidate) && (! $this->isDisabled())) {
+                    $this->saveRelationships();
+                    $this->loadStateFromRelationships(shouldHydrate: true);
+                }
             }
 
             $this->dehydrateState($state);
@@ -494,11 +696,13 @@ trait HasState
                 $state = data_get($state, $statePath) ?? [];
             }
 
-            if ($afterValidate) {
+            if ($afterValidate instanceof Closure) {
                 value($afterValidate, $state);
 
-                $shouldCallHooksBefore && $this->saveRelationships();
-                $shouldCallHooksBefore && $this->loadStateFromRelationships(shouldHydrate: true);
+                if ($shouldCallHooksBefore && (! $this->isDisabled())) {
+                    $this->saveRelationships();
+                    $this->loadStateFromRelationships(shouldHydrate: true);
+                }
             }
 
             return $state;
@@ -587,6 +791,7 @@ trait HasState
     {
         /** @phpstan-ignore unset.possiblyHookedProperty */
         unset($this->cachedAbsoluteStatePath);
+        $this->cachedComponentsIndexedByStatePath = null;
     }
 
     public function flushCachedAbsoluteStatePaths(): void

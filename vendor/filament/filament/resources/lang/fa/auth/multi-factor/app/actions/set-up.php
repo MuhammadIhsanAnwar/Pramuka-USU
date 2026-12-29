@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'راه‌اندازی',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'رمز عبور فعلی',
+                'validation_attribute' => 'رمز عبور فعلی',
+            ],
 
             'code' => [
 

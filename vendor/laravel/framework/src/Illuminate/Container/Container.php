@@ -23,6 +23,20 @@ use ReflectionFunction;
 use ReflectionParameter;
 use TypeError;
 
+use function array_key_exists;
+use function array_slice;
+use function call_user_func;
+use function count;
+use function func_get_args;
+use function get_debug_type;
+use function in_array;
+use function is_array;
+use function is_callable;
+use function is_int;
+use function is_null;
+use function is_object;
+use function is_string;
+
 class Container implements ArrayAccess, ContainerContract
 {
     use ReflectsClosures;
@@ -30,7 +44,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * The current globally available container (if any).
      *
-     * @var static
+     * @var static|null
      */
     protected static $instance;
 
@@ -100,9 +114,16 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * The stack of concretions currently being built.
      *
-     * @var array[]
+     * @var array<int, string|int>
      */
     protected $buildStack = [];
+
+    /**
+     * The reflection data needed to build each class, which never changes once a class is declared.
+     *
+     * @var array<class-string, array{\ReflectionClass, \ReflectionParameter[]|null, \ReflectionAttribute[]}>
+     */
+    protected static $buildReflectionCache = [];
 
     /**
      * The parameter override stack.
@@ -175,6 +196,13 @@ class Container implements ArrayAccess, ContainerContract
     protected $beforeResolvingCallbacks = [];
 
     /**
+     * The before resolving callback types that apply to each abstract.
+     *
+     * @var array<string, list<string>>
+     */
+    protected $beforeResolvingTypes = [];
+
+    /**
      * All of the resolving callbacks by class type.
      *
      * @var array[]
@@ -189,6 +217,13 @@ class Container implements ArrayAccess, ContainerContract
     protected $afterResolvingCallbacks = [];
 
     /**
+     * The resolving callbacks that apply to each abstract and class, by when they fire.
+     *
+     * @var array<string, array<string, array<string, array<int, \Closure>>>>
+     */
+    protected $callbacksForTypeCache = [];
+
+    /**
      * All of the after resolving attribute callbacks by class type.
      *
      * @var array[]
@@ -198,9 +233,9 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * The callback used to determine the container's environment.
      *
-     * @var (callable(array<int, string>|string): bool|string)|null
+     * @var (callable(array<int, string>|string): (bool|string))|null
      */
-    protected $environmentResolver = null;
+    protected $environmentResolver;
 
     /**
      * Define a contextual binding.
@@ -369,9 +404,7 @@ class Container implements ArrayAccess, ContainerContract
         // If no concrete type was given, we will simply set the concrete type to the
         // abstract type. After that, the concrete type to be registered as shared
         // without being forced to state their classes in both of the parameters.
-        if (is_null($concrete)) {
-            $concrete = $abstract;
-        }
+        $concrete ??= $abstract;
 
         // If the factory is not a Closure, it means it is just a class name which is
         // bound into this container to the abstract type and we will just wrap it
@@ -527,7 +560,9 @@ class Container implements ArrayAccess, ContainerContract
      */
     public function scoped($abstract, $concrete = null)
     {
-        $this->scopedInstances[] = $abstract;
+        if (! in_array($abstract, $this->scopedInstances, true)) {
+            $this->scopedInstances[] = $abstract;
+        }
 
         $this->singleton($abstract, $concrete);
     }
@@ -652,9 +687,7 @@ class Container implements ArrayAccess, ContainerContract
         $tags = is_array($tags) ? $tags : array_slice(func_get_args(), 1);
 
         foreach ($tags as $tag) {
-            if (! isset($this->tags[$tag])) {
-                $this->tags[$tag] = [];
-            }
+            $this->tags[$tag] ??= [];
 
             foreach ((array) $abstracts as $abstract) {
                 $this->tags[$tag][] = $abstract;
@@ -728,7 +761,7 @@ class Container implements ArrayAccess, ContainerContract
      */
     public function refresh($abstract, $target, $method)
     {
-        return $this->rebinding($abstract, function ($app, $instance) use ($target, $method) {
+        return $this->rebinding($abstract, function ($app, $instance) use ($target, $method): void {
             $target->{$method}($instance);
         });
     }
@@ -797,13 +830,13 @@ class Container implements ArrayAccess, ContainerContract
             $pushedToBuildStack = true;
         }
 
-        $result = BoundMethod::call($this, $callback, $parameters, $defaultMethod);
-
-        if ($pushedToBuildStack) {
-            array_pop($this->buildStack);
+        try {
+            return BoundMethod::call($this, $callback, $parameters, $defaultMethod);
+        } finally {
+            if ($pushedToBuildStack) {
+                array_pop($this->buildStack);
+            }
         }
-
-        return $result;
     }
 
     /**
@@ -926,9 +959,7 @@ class Container implements ArrayAccess, ContainerContract
 
         $this->with[] = $parameters;
 
-        if (is_null($concrete)) {
-            $concrete = $this->getConcrete($abstract);
-        }
+        $concrete ??= $this->getConcrete($abstract);
 
         // We're ready to instantiate an instance of the concrete type registered for
         // the binding. This will instantiate the types, as well as resolve any of
@@ -1008,7 +1039,8 @@ class Container implements ArrayAccess, ContainerContract
         $concrete = $this->resolveConcreteFromAttributes($reflected);
 
         if ($concrete === null) {
-            if ($this->environmentResolver === null && $reflected->getAttributes(Bind::class) !== []) {
+            if ($reflected->getAttributes(BindWhen::class) !== [] ||
+                ($this->environmentResolver === null && $reflected->getAttributes(Bind::class) !== [])) {
                 unset($this->checkedForAttributeBindings[$abstract]);
             }
 
@@ -1073,6 +1105,10 @@ class Container implements ArrayAccess, ContainerContract
      */
     protected function getContextualConcrete($abstract)
     {
+        if ($this->contextual === []) {
+            return null;
+        }
+
         if (! is_null($binding = $this->findInContextualBindings($abstract))) {
             return $binding;
         }
@@ -1131,7 +1167,7 @@ class Container implements ArrayAccess, ContainerContract
         // hand back the results of the functions, which allows functions to be
         // used as resolvers for more fine-tuned resolution of these objects.
         if ($concrete instanceof Closure) {
-            $this->buildStack[] = spl_object_hash($concrete);
+            $this->buildStack[] = spl_object_id($concrete);
 
             try {
                 return $concrete($this, $this->getLastParameterOverride());
@@ -1140,11 +1176,7 @@ class Container implements ArrayAccess, ContainerContract
             }
         }
 
-        try {
-            $reflector = new ReflectionClass($concrete);
-        } catch (ReflectionException $e) {
-            throw new BindingResolutionException("Target class [$concrete] does not exist.", 0, $e);
-        }
+        [$reflector, $dependencies, $attributes] = static::$buildReflectionCache[$concrete] ?? $this->reflectBuildable($concrete);
 
         // If the type is not instantiable, the developer is attempting to resolve
         // an abstract type such as an Interface or Abstract Class and there is
@@ -1160,22 +1192,18 @@ class Container implements ArrayAccess, ContainerContract
 
         $this->buildStack[] = $concrete;
 
-        $constructor = $reflector->getConstructor();
-
         // If there are no constructors, that means there are no dependencies then
         // we can just resolve the instances of the objects right away, without
         // resolving any other types or dependencies out of these containers.
-        if (is_null($constructor)) {
+        if (is_null($dependencies)) {
             array_pop($this->buildStack);
 
             $this->fireAfterResolvingAttributeCallbacks(
-                $reflector->getAttributes(), $instance = new $concrete
+                $attributes, $instance = new $concrete
             );
 
             return $instance;
         }
-
-        $dependencies = $constructor->getParameters();
 
         // Once we have all the constructor's parameters we can create each of the
         // dependency instances and then use the reflection instances to make a
@@ -1187,10 +1215,31 @@ class Container implements ArrayAccess, ContainerContract
         }
 
         $this->fireAfterResolvingAttributeCallbacks(
-            $reflector->getAttributes(), $instance = new $concrete(...$instances)
+            $attributes, $instance = new $concrete(...$instances)
         );
 
         return $instance;
+    }
+
+    /**
+     * Reflect the given class and cache what building it needs.
+     *
+     * @param  class-string  $concrete
+     * @return array{\ReflectionClass, \ReflectionParameter[]|null, \ReflectionAttribute[]}
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     */
+    protected function reflectBuildable($concrete)
+    {
+        try {
+            $reflector = new ReflectionClass($concrete);
+        } catch (ReflectionException $e) {
+            throw new BindingResolutionException("Target class [$concrete] does not exist.", 0, $e);
+        }
+
+        return static::$buildReflectionCache[$concrete] = [
+            $reflector, $reflector->getConstructor()?->getParameters(), $reflector->getAttributes(),
+        ];
     }
 
     /**
@@ -1212,9 +1261,11 @@ class Container implements ArrayAccess, ContainerContract
 
         $this->buildStack[] = $concrete;
 
-        $instance = $this->call([$concrete, 'newInstance']);
-
-        array_pop($this->buildStack);
+        try {
+            $instance = $this->call([$concrete, 'newInstance']);
+        } finally {
+            array_pop($this->buildStack);
+        }
 
         $this->fireAfterResolvingAttributeCallbacks(
             $reflector->getAttributes(), $instance
@@ -1465,6 +1516,8 @@ class Container implements ArrayAccess, ContainerContract
             $this->globalBeforeResolvingCallbacks[] = $abstract;
         } else {
             $this->beforeResolvingCallbacks[$abstract][] = $callback;
+
+            $this->beforeResolvingTypes = [];
         }
     }
 
@@ -1484,6 +1537,8 @@ class Container implements ArrayAccess, ContainerContract
             $this->globalResolvingCallbacks[] = $abstract;
         } else {
             $this->resolvingCallbacks[$abstract][] = $callback;
+
+            $this->callbacksForTypeCache = [];
         }
     }
 
@@ -1503,6 +1558,8 @@ class Container implements ArrayAccess, ContainerContract
             $this->globalAfterResolvingCallbacks[] = $abstract;
         } else {
             $this->afterResolvingCallbacks[$abstract][] = $callback;
+
+            $this->callbacksForTypeCache = [];
         }
     }
 
@@ -1527,11 +1584,55 @@ class Container implements ArrayAccess, ContainerContract
     {
         $this->fireBeforeCallbackArray($abstract, $parameters, $this->globalBeforeResolvingCallbacks);
 
+        if ($this->beforeResolvingCallbacks === []) {
+            return;
+        }
+
+        $callbacksPerType = $this->beforeResolvingCallbacks;
+
+        foreach ($this->beforeResolvingTypes[$abstract] ??= $this->getBeforeResolvingTypes($abstract) as $type) {
+            $this->fireBeforeCallbackArray($abstract, $parameters, $callbacksPerType[$type]);
+        }
+    }
+
+    /**
+     * Get the before resolving callback types that apply to the given abstract.
+     *
+     * @param  string  $abstract
+     * @return list<string>
+     */
+    protected function getBeforeResolvingTypes($abstract)
+    {
+        $types = [];
+
         foreach ($this->beforeResolvingCallbacks as $type => $callbacks) {
             if ($type === $abstract || is_subclass_of($abstract, $type)) {
-                $this->fireBeforeCallbackArray($abstract, $parameters, $callbacks);
+                $types[] = $type;
             }
         }
+
+        return $types;
+    }
+
+    /**
+     * Get all callbacks for a given type, remembering them for the abstract and the object's class.
+     *
+     * Every build would otherwise check the object against each type that has a callback.
+     *
+     * @param  string  $kind
+     * @param  string  $abstract
+     * @param  mixed  $object
+     * @param  array<string, array<int, \Closure>>  $callbacksPerType
+     * @return array<int, \Closure>
+     */
+    protected function getCachedCallbacksForType($kind, $abstract, $object, array $callbacksPerType)
+    {
+        if ($callbacksPerType === []) {
+            return [];
+        }
+
+        return $this->callbacksForTypeCache[$kind][$abstract][is_object($object) ? $object::class : get_debug_type($object)]
+            ??= $this->getCallbacksForType($abstract, $object, $callbacksPerType);
     }
 
     /**
@@ -1560,7 +1661,7 @@ class Container implements ArrayAccess, ContainerContract
         $this->fireCallbackArray($object, $this->globalResolvingCallbacks);
 
         $this->fireCallbackArray(
-            $object, $this->getCallbacksForType($abstract, $object, $this->resolvingCallbacks)
+            $object, $this->getCachedCallbacksForType('resolving', $abstract, $object, $this->resolvingCallbacks)
         );
 
         $this->fireAfterResolvingCallbacks($abstract, $object);
@@ -1578,7 +1679,7 @@ class Container implements ArrayAccess, ContainerContract
         $this->fireCallbackArray($object, $this->globalAfterResolvingCallbacks);
 
         $this->fireCallbackArray(
-            $object, $this->getCallbacksForType($abstract, $object, $this->afterResolvingCallbacks)
+            $object, $this->getCachedCallbacksForType('afterResolving', $abstract, $object, $this->afterResolvingCallbacks)
         );
     }
 
@@ -1646,7 +1747,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * Get the name of the binding the container is currently resolving.
      *
-     * @return class-string|string|null
+     * @return class-string|string|int|null
      */
     public function currentlyResolving()
     {
@@ -1668,12 +1769,24 @@ class Container implements ArrayAccess, ContainerContract
      *
      * @param  string  $abstract
      * @return string
+     *
+     * @throws \LogicException
      */
     public function getAlias($abstract)
     {
-        return isset($this->aliases[$abstract])
-            ? $this->getAlias($this->aliases[$abstract])
-            : $abstract;
+        $seen = [];
+
+        while (isset($this->aliases[$abstract])) {
+            if (isset($seen[$abstract])) {
+                throw new LogicException("Circular alias reference for [{$abstract}].");
+            }
+
+            $seen[$abstract] = true;
+
+            $abstract = $this->aliases[$abstract];
+        }
+
+        return $abstract;
     }
 
     /**
@@ -1751,7 +1864,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * Set the callback which determines the current container environment.
      *
-     * @param  (callable(array<int, string>|string): bool|string)|null  $callback
+     * @param  (callable(array<int, string>|string): (bool|string))|null  $callback
      * @return void
      */
     public function resolveEnvironmentUsing(?callable $callback)
@@ -1787,6 +1900,7 @@ class Container implements ArrayAccess, ContainerContract
         $this->scopedInstances = [];
         $this->checkedForAttributeBindings = [];
         $this->checkedForSingletonOrScopedAttributes = [];
+        $this->beforeResolvingTypes = [];
     }
 
     /**
@@ -1802,7 +1916,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * Set the shared instance of the container.
      *
-     * @return \Illuminate\Contracts\Container\Container|static
+     * @return \Illuminate\Contracts\Container\Container|static|null
      */
     public static function setInstance(?ContainerContract $container = null)
     {

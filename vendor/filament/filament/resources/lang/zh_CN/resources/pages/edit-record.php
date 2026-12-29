@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => '编辑 :label',
 
     'breadcrumb' => '编辑',
+
+    'navigation_label' => '编辑',
 
     'form' => [
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Support\Facades;
 
 use BackedEnum;
@@ -8,7 +10,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Facade;
 
 /**
- * @method static string | null resolve(string $name)
+ * @method static string | BackedEnum | Htmlable | null resolve(string | array<string> $alias)
  *
  * @see IconManager
  */

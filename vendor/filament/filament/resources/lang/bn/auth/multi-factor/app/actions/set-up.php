@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'সেট আপ করুন',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'বর্তমান পাসওয়ার্ড',
+                'validation_attribute' => 'বর্তমান পাসওয়ার্ড',
+            ],
 
             'code' => [
 

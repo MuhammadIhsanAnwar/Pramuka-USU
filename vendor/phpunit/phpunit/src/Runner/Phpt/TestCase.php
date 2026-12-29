@@ -61,6 +61,7 @@ use SebastianBergmann\CodeCoverage\Test\TestSize\TestSize;
 use SebastianBergmann\CodeCoverage\Test\TestStatus\TestStatus;
 use SebastianBergmann\CodeCoverage\TestIdMissingException;
 use SebastianBergmann\CodeCoverage\UnintentionallyCoveredCodeException;
+use SebastianBergmann\Environment\Runtime;
 use staabm\SideEffectsDetector\SideEffect;
 use staabm\SideEffectsDetector\SideEffectsDetector;
 use Throwable;
@@ -72,12 +73,17 @@ use Throwable;
  *
  * @see https://qa.php.net/phpt_details.php
  */
-final readonly class TestCase implements Reorderable, SelfDescribing, Test
+final class TestCase implements Reorderable, SelfDescribing, Test
 {
     /**
      * @var non-empty-string
      */
-    private string $filename;
+    private readonly string $filename;
+
+    /**
+     * @var list<string>
+     */
+    private array $groups = [];
 
     /**
      * @param non-empty-string $filename
@@ -217,6 +223,12 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
                     $diff = $e->getMessage();
                 }
 
+                $comparisonDiff = '';
+
+                if ($comparisonFailure !== null) {
+                    $comparisonDiff = $diff;
+                }
+
                 $hint    = $this->locationHintFromDiff($diff, $sections);
                 $trace   = array_merge($hint, debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
                 $failure = new PhptAssertionFailedError(
@@ -225,7 +237,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
                     (string) $trace[0]['file'],
                     (int) $trace[0]['line'],
                     $trace,
-                    $comparisonFailure !== null ? $diff : '',
+                    $comparisonDiff,
                 );
             }
 
@@ -273,6 +285,26 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
     }
 
     /**
+     * @return list<string>
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public function groups(): array
+    {
+        return $this->groups;
+    }
+
+    /**
+     * @param list<string> $groups
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public function setGroups(array $groups): void
+    {
+        $this->groups = $groups;
+    }
+
+    /**
      * @return list<ExecutionOrderDependency>
      */
     public function provides(): array
@@ -315,7 +347,11 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         foreach ($assertions as $sectionName => $sectionAssertion) {
             if (isset($sections[$sectionName])) {
                 $sectionContent = preg_replace('/\r\n/', "\n", trim($sections[$sectionName]));
-                $expected       = $sectionName === 'EXPECTREGEX' ? "/{$sectionContent}/" : $sectionContent;
+                $expected       = $sectionContent;
+
+                if ($sectionName === 'EXPECTREGEX') {
+                    $expected = "/{$sectionContent}/";
+                }
 
                 /** @phpstan-ignore staticMethod.dynamicName */
                 Assert::$sectionAssertion($expected, $actual);
@@ -481,7 +517,17 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
                 ],
             );
 
-            if ($coverage === false) {
+            /**
+             * @phpstan-ignore instanceof.internalClass
+             */
+            if (!$coverage instanceof RawCodeCoverageData) {
+                EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
+                    sprintf(
+                        'Code coverage could not be collected for %s',
+                        $this->filename,
+                    ),
+                );
+
                 /**
                  * @phpstan-ignore staticMethod.internalClass
                  */
@@ -680,7 +726,10 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         ];
 
         if (extension_loaded('pcov')) {
-            if ($collectCoverage) {
+            // PCOV must only be enabled in the child process when it is the
+            // driver that is used in this process: it would otherwise be
+            // used there instead of Xdebug when it is loaded but disabled
+            if ($collectCoverage && (new Runtime)->hasPCOV()) {
                 $settings[] = 'pcov.enabled=1';
             } else {
                 $settings[] = 'pcov.enabled=0';

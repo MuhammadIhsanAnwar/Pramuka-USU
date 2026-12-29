@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Set up',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Password hman mek',
+                'validation_attribute' => 'password hman mek',
+            ],
 
             'code' => [
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SpomkyLabs\Pki\X501\ASN1\AttributeValue;
 
+use function array_key_exists;
 use SpomkyLabs\Pki\ASN1\Element;
 use SpomkyLabs\Pki\ASN1\Type\UnspecifiedType;
 use SpomkyLabs\Pki\X501\ASN1\Attribute;
@@ -11,7 +12,6 @@ use SpomkyLabs\Pki\X501\ASN1\AttributeType;
 use SpomkyLabs\Pki\X501\ASN1\AttributeTypeAndValue;
 use SpomkyLabs\Pki\X501\MatchingRule\MatchingRule;
 use Stringable;
-use function array_key_exists;
 
 /**
  * Base class for attribute values.
@@ -65,7 +65,10 @@ abstract class AttributeValue implements Stringable
     abstract public function toASN1(): Element;
 
     /**
-     * Get attribute value as a string.
+     * Get the attribute value as a string. For a value held in a string type, these are its content octets in the
+     * encoding of that type: UCS-2 for a BMPString, UCS-4 for a UniversalString, the octets as written for a
+     * TeletexString or a GeneralString. They are not UTF-8 text in general: rfc2253String() gives the string
+     * representation of RFC 4514.
      */
     abstract public function stringValue(): string;
 

@@ -4,8 +4,10 @@ namespace Filament\Forms\Components\TableSelect\Livewire;
 
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
+use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Services\RelationshipJoiner;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -13,23 +15,24 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Query\Builder;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Modelable;
+use Livewire\Attributes\Reactive;
 use Livewire\Component;
 use Livewire\WithoutUrlPagination;
 use LogicException;
 
-class TableSelectLivewireComponent extends Component implements HasActions, HasForms, HasTable
+class TableSelectLivewireComponent extends Component implements HasActions, HasSchemas, HasTable
 {
     use InteractsWithActions;
-    use InteractsWithForms;
+    use InteractsWithSchemas;
     use InteractsWithTable;
+    use RestrictsFileUploadsToSchemaComponents;
     use WithoutUrlPagination;
 
     #[Locked]
+    #[Reactive]
     public bool $isDisabled = false;
 
     #[Locked]
@@ -62,6 +65,7 @@ class TableSelectLivewireComponent extends Component implements HasActions, HasF
     #[Modelable]
     public string | array | null $state = null;
 
+    #[Unexposed]
     public function table(Table $table): Table
     {
         $tableConfiguration = base64_decode($this->tableConfiguration);
@@ -77,62 +81,37 @@ class TableSelectLivewireComponent extends Component implements HasActions, HasF
         $tableConfiguration::configure($table);
 
         $table
-            ->headerActions([])
-            ->recordActions([])
-            ->toolbarActions([])
-            ->emptyStateActions([])
+            ->readOnly()
             ->selectable()
             ->trackDeselectedRecords(false)
             ->currentSelectionLivewireProperty('state')
             ->maxSelectableRecords(is_array($this->state) ? $this->maxSelectableRecords : 1)
             ->deselectAllRecordsWhenFiltered(false)
             ->disabledSelection($this->isDisabled)
+            ->persistInSession(false)
             ->arguments($this->getTableArguments());
 
         if (filled($this->relationshipName)) {
             $table->query(function (): EloquentBuilder {
-                $relationship = Relation::noConstraints(fn (): Relation => ($this->record ??= app($this->model))->{$this->relationshipName}());
+                $getRelationship = fn (): Relation => ($this->record ??= app($this->model))->{$this->relationshipName}();
+                $relationship = $getRelationship();
 
+                if (
+                    ($relationship instanceof BelongsToMany) &&
+                    $this->shouldIgnoreRelatedRecords
+                ) {
+                    // Native relationships may track their parent constraint to invert it themselves.
+                    return app(RelationshipJoiner::class)->getUnattachedQuery($relationship);
+                }
+
+                $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints($getRelationship);
                 $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
                 if (! ($relationship instanceof BelongsToMany)) {
                     return $relationshipQuery;
                 }
 
-                if ($this->shouldIgnoreRelatedRecords) {
-                    $relationshipQuery->whereNotExists(function (Builder $query) use ($relationship): void {
-                        $query
-                            ->select($relationship->getConnection()->raw(1))
-                            ->from($relationship->getTable())
-                            ->whereColumn(
-                                $relationship->getQualifiedRelatedPivotKeyName(),
-                                $relationship->getQualifiedRelatedKeyName(),
-                            )
-                            ->where(
-                                $relationship->getQualifiedForeignPivotKeyName(),
-                                $this->record->getAttribute($relationship->getParentKeyName()),
-                            );
-
-                        if ($relationship instanceof MorphToMany) {
-                            $query->where(
-                                $relationship->qualifyPivotColumn($relationship->getMorphType()),
-                                $relationship->getMorphClass(),
-                            );
-                        }
-                    });
-
-                    return $relationshipQuery;
-                }
-
-                $relationshipBaseQuery = $relationshipQuery->getQuery();
-
-                if (blank($relationshipBaseQuery->joins ?? [])) {
-                    return $relationshipQuery;
-                }
-
-                array_shift($relationshipBaseQuery->joins);
-
-                return $relationshipQuery;
+                return app(RelationshipJoiner::class)->removeJoinForRelationship($relationshipQuery, $relationship);
             });
         }
 
@@ -142,11 +121,13 @@ class TableSelectLivewireComponent extends Component implements HasActions, HasF
     /**
      * @return array<mixed>
      */
+    #[Unexposed]
     public function getTableArguments(): array
     {
         return $this->tableArguments;
     }
 
+    #[Unexposed]
     public function render(): string
     {
         return '{{ $this->table }}';

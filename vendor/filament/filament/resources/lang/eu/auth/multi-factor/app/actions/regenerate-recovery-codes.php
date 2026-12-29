@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Berreskuratze-kodeak birsortu',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Edo, sartu zure uneko pasahitza',
+                'label' => 'Sartu zure uneko pasahitza',
 
                 'validation_attribute' => 'pasahitza',
 

@@ -5,9 +5,11 @@ namespace Filament\Actions\Exports;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\Exports\Downloaders\Contracts\Downloader;
 use Filament\Actions\Exports\Enums\Contracts\ExportFormat as ExportFormatInterface;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Actions\Exports\Models\Export;
+use Filament\Actions\Testing\TestableExport;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,16 +25,14 @@ abstract class Exporter
     // Security: Exports do not perform per-record authorization checks.
     // All records matching the query are included without consulting
     // Laravel policies. Use `modifyQueryUsing()` on the export action
-    // to scope the query. Data is written to CSV/XLSX as-is — values
-    // starting with `=`, `+`, `-`, or `@` may be interpreted as
-    // formulas by spreadsheet software (CSV formula injection).
-    // Sanitize via `formatStateUsing()` if exporting
-    // untrusted user content.
+    // to scope the query. Formatted values may be interpreted as formulas
+    // by spreadsheet software. Use `preventFormulaInjection()` on export
+    // columns to sanitize final values and labels containing untrusted content.
 
     /** @var array<ExportColumn> */
     protected array $cachedColumns;
 
-    protected ?Model $record;
+    protected ?Model $record = null;
 
     /**
      * @var class-string<Model>|null
@@ -48,6 +48,15 @@ abstract class Exporter
         protected array $columnMap,
         protected array $options,
     ) {}
+
+    /**
+     * @param  array<string, string> | null  $columnMap
+     * @param  array<string, mixed>  $options
+     */
+    public static function test(?array $columnMap = null, array $options = [], ?Export $export = null): TestableExport
+    {
+        return TestableExport::make(static::class, $columnMap, $options, $export);
+    }
 
     /**
      * @return array<mixed>
@@ -119,7 +128,8 @@ abstract class Exporter
     public function getJobMiddleware(): array
     {
         return [
-            (new WithoutOverlapping("export{$this->export->getKey()}"))->expireAfter(600),
+            (new WithoutOverlapping("export{$this->export->getKey()}"))->expireAfter(600), // Legacy
+            (new WithoutOverlapping("filament:exports:{$this->export->getKey()}"))->expireAfter(600),
         ];
     }
 
@@ -184,6 +194,14 @@ abstract class Exporter
         return $this->options;
     }
 
+    public function getFileDiskName(): string
+    {
+        return $this->getFileDisk();
+    }
+
+    /**
+     * @deprecated Use `getFileDiskName()` instead.
+     */
     public function getFileDisk(): string
     {
         $disk = config('filament.default_filesystem_disk');
@@ -220,6 +238,11 @@ abstract class Exporter
     public function getFormats(): array
     {
         return [ExportFormat::Csv, ExportFormat::Xlsx];
+    }
+
+    public static function getDownloader(ExportFormatInterface $format): Downloader
+    {
+        return $format->getDownloader();
     }
 
     public function getXlsxCellStyle(): ?Style

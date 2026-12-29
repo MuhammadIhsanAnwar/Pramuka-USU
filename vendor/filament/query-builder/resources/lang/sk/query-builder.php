@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Query builder',
@@ -13,6 +15,10 @@ return [
         'or_groups' => [
 
             'label' => 'Skupiny',
+
+            'group' => [
+                'label' => 'Skupina',
+            ],
 
             'block' => [
                 'label' => 'Disjunkcia (ALEBO)',
@@ -34,6 +40,8 @@ return [
     ],
 
     'no_rules' => '(Žiadne pravidlá)',
+
+    'max_rules_reached_tooltip' => 'Dosiahli ste maximum :count pravidiel.',
 
     'item_separators' => [
         'and' => 'A',

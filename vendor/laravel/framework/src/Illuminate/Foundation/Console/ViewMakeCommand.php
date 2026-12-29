@@ -9,7 +9,10 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Console\Input\InputOption;
+
+use function dirname;
+use function function_exists;
+use function sprintf;
 
 #[AsCommand(name: 'make:view')]
 class ViewMakeCommand extends GeneratorCommand
@@ -28,7 +31,10 @@ class ViewMakeCommand extends GeneratorCommand
      *
      * @var string
      */
-    protected $name = 'make:view';
+    protected $signature = 'make:view
+                    {name : The name of the view}
+                    {--extension=blade.php : The extension of the generated view}
+                    {--f|force : Create the view even if the view already exists}';
 
     /**
      * The type of file being generated.
@@ -78,9 +84,7 @@ class ViewMakeCommand extends GeneratorCommand
     {
         $name = trim($this->argument('name'));
 
-        $name = str_replace(['\\', '.'], '/', $name);
-
-        return $name;
+        return str_replace(['\\', '.'], '/', $name);
     }
 
     /**
@@ -240,18 +244,5 @@ class ViewMakeCommand extends GeneratorCommand
         return $this->option('pest') ||
             (function_exists('\Pest\\version') &&
              file_exists(base_path('tests').'/Pest.php'));
-    }
-
-    /**
-     * Get the console command arguments.
-     *
-     * @return array
-     */
-    protected function getOptions()
-    {
-        return [
-            ['extension', null, InputOption::VALUE_OPTIONAL, 'The extension of the generated view', 'blade.php'],
-            ['force', 'f', InputOption::VALUE_NONE, 'Create the view even if the view already exists'],
-        ];
     }
 }

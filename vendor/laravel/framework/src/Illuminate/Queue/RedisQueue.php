@@ -14,6 +14,12 @@ use Illuminate\Redis\Connections\PredisClusterConnection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
+use function defined;
+use function Illuminate\Support\enum_value;
+use function is_array;
+use function is_null;
+use function is_object;
+
 class RedisQueue extends Queue implements QueueContract, ClearableQueue
 {
     /**
@@ -26,7 +32,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * The connection name.
      *
-     * @var string
+     * @var string|null
      */
     protected $connection;
 
@@ -49,7 +55,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
      *
      * @var int|null
      */
-    protected $blockFor = null;
+    protected $blockFor;
 
     /**
      * The batch size to use when migrating delayed / expired jobs onto the primary queue.
@@ -74,12 +80,11 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
      *
      * @var bool|null
      */
-    protected $isCluster = null;
+    protected $isCluster;
 
     /**
      * Create a new Redis queue instance.
      *
-     * @param  \Illuminate\Contracts\Redis\Factory  $redis
      * @param  string  $default
      * @param  string|null  $connection
      * @param  int  $retryAfter
@@ -108,7 +113,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the size of the queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function size($queue = null)
@@ -123,7 +128,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the number of pending jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function pendingSize($queue = null)
@@ -134,7 +139,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the number of delayed jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function delayedSize($queue = null)
@@ -145,7 +150,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the number of reserved jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function reservedSize($queue = null)
@@ -154,14 +159,54 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     }
 
     /**
+     * Get the number of jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalSize()
+    {
+        return $this->allQueueNames()->sum(fn ($name) => $this->size($name));
+    }
+
+    /**
+     * Get the number of pending jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalPendingSize()
+    {
+        return $this->allQueueNames()->sum(fn ($name) => $this->pendingSize($name));
+    }
+
+    /**
+     * Get the number of delayed jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalDelayedSize()
+    {
+        return $this->allQueueNames()->sum(fn ($name) => $this->delayedSize($name));
+    }
+
+    /**
+     * Get the number of reserved jobs across every queue.
+     *
+     * @return int
+     */
+    public function totalReservedSize()
+    {
+        return $this->allQueueNames()->sum(fn ($name) => $this->reservedSize($name));
+    }
+
+    /**
      * Get the pending jobs for the given queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
      */
     public function pendingJobs($queue = null): Collection
     {
-        $name = $queue ?: $this->default;
+        $name = enum_value($queue) ?: $this->default;
 
         return (new Collection($this->getConnection()->lrange($this->getQueueRedisKey($queue), 0, -1)))
             ->map(fn ($payload) => InspectedJob::fromPayload($payload, queue: $name));
@@ -170,12 +215,12 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the delayed jobs for the given queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
      */
     public function delayedJobs($queue = null): Collection
     {
-        $name = $queue ?: $this->default;
+        $name = enum_value($queue) ?: $this->default;
 
         return (new Collection($this->getConnection()->zrange($this->getQueueRedisKey($queue).':delayed', 0, -1)))
             ->map(fn ($payload) => InspectedJob::fromPayload($payload, queue: $name));
@@ -184,12 +229,12 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the reserved jobs for the given queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
      */
     public function reservedJobs($queue = null): Collection
     {
-        $name = $queue ?: $this->default;
+        $name = enum_value($queue) ?: $this->default;
 
         return (new Collection($this->getConnection()->zrange($this->getQueueRedisKey($queue).':reserved', 0, -1)))
             ->map(fn ($payload) => InspectedJob::fromPayload($payload, queue: $name));
@@ -232,7 +277,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
      */
     protected function allQueueNames(): Collection
     {
-        return (new Collection($this->getConnection()->keys('queues:*')))
+        return (new Collection($this->scanQueueKeys()))
             // Trim to ensure clusters get their braces removed...
             ->map(fn ($key) => trim(Str::between($key, 'queues:', ':'), '{}'))
             ->unique()
@@ -240,9 +285,48 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     }
 
     /**
+     * Get all of the queue keys from the underlying connection.
+     *
+     * @return array<int, string>
+     */
+    protected function scanQueueKeys(): array
+    {
+        $connection = $this->getConnection();
+
+        if (! $connection instanceof PhpRedisClusterConnection) {
+            return $connection->keys('queues:*');
+        }
+
+        $match = defined('Redis::SCAN_PREFIX') &&
+            $connection->client()->getOption(\Redis::OPT_SCAN) === \Redis::SCAN_PREFIX
+                ? 'queues:*'
+                : $connection->_prefix('queues:*');
+
+        $keys = [];
+        $cursor = version_compare(phpversion('redis'), '6.1.0', '>=') ? null : '0';
+        $defaultCursorValue = $cursor;
+
+        do {
+            $result = $connection->scan($cursor, ['match' => $match, 'count' => 1000]);
+
+            if (! is_array($result)) {
+                break;
+            }
+
+            [$cursor, $batch] = $result;
+
+            if (is_array($batch)) {
+                $keys = array_merge($keys, $batch);
+            }
+        } while (((string) $cursor) !== ((string) $defaultCursorValue));
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
      * Get the creation timestamp of the oldest pending job, excluding delayed jobs.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int|null
      */
     public function creationTimeOfOldestPendingJob($queue = null)
@@ -263,14 +347,14 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
      *
      * @param  array  $jobs
      * @param  mixed  $data
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return void
      */
     public function bulk($jobs, $data = '', $queue = null)
     {
         $connection = $this->getConnection();
 
-        $bulk = function () use ($jobs, $data, $queue) {
+        $bulk = function () use ($jobs, $data, $queue): void {
             foreach ((array) $jobs as $job) {
                 $delay = is_object($job) ? $this->getAttributeValue($job, Delay::class, 'delay') : null;
 
@@ -283,7 +367,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
         };
 
         if ($connection instanceof PhpRedisClusterConnection) {
-            $connection->transaction($bulk);
+            $this->bulkOnClusterConnection($jobs, $data, $queue);
         } elseif ($connection instanceof PredisClusterConnection) {
             $connection->pipeline($bulk);
         } else {
@@ -292,11 +376,61 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     }
 
     /**
+     * Push an array of jobs onto the queue on a cluster connection.
+     *
+     * Every job in the bulk targets the same queue - and therefore the same key
+     * slot - so the payloads are collected and pushed with a single slot Lua
+     * script. Delayed jobs and "after commit" jobs are pushed like normal.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return void
+     */
+    protected function bulkOnClusterConnection($jobs, $data = '', $queue = null)
+    {
+        $payloads = [];
+
+        foreach ((array) $jobs as $job) {
+            $delay = is_object($job) ? $this->getAttributeValue($job, Delay::class, 'delay') : null;
+
+            if (isset($delay)) {
+                $this->later($delay, $job, $data, $queue);
+            } elseif ($this->shouldDispatchAfterCommit($job)) {
+                $this->push($job, $data, $queue);
+            } else {
+                $this->enqueueUsing(
+                    $job,
+                    $this->createPayload($job, $this->getQueue($queue), $data),
+                    $queue,
+                    null,
+                    function ($payload) use (&$payloads) {
+                        $payloads[] = $payload;
+
+                        return json_decode($payload, true)['id'] ?? null;
+                    }
+                );
+            }
+        }
+
+        if (! empty($payloads)) {
+            $queueKey = $this->getQueueRedisKey($queue);
+
+            // Push the payloads in chunks so one very large bulk cannot occupy the node...
+            foreach (array_chunk($payloads, 1000) as $chunk) {
+                $this->getConnection()->eval(
+                    LuaScripts::bulkPush(), 2, $queueKey, $queueKey.':notify', ...$chunk
+                );
+            }
+        }
+    }
+
+    /**
      * Push a new job onto the queue.
      *
      * @param  object|string  $job
      * @param  mixed  $data
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return mixed
      */
     public function push($job, $data = '', $queue = null)
@@ -316,8 +450,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
      * Push a raw payload onto the queue.
      *
      * @param  string  $payload
-     * @param  string|null  $queue
-     * @param  array  $options
+     * @param  \UnitEnum|string|null  $queue
      * @return mixed
      */
     public function pushRaw($payload, $queue = null, array $options = [])
@@ -338,7 +471,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
      * @param  \DateTimeInterface|\DateInterval|int  $delay
      * @param  object|string  $job
      * @param  mixed  $data
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return mixed
      */
     public function later($delay, $job, $data = '', $queue = null)
@@ -391,7 +524,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Pop the next job off of the queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @param  int  $index
      * @return \Illuminate\Contracts\Queue\Job|null
      */
@@ -399,11 +532,11 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     {
         $this->migrate($prefixed = $this->getQueueRedisKey($queue));
 
-        $block = ! $this->secondaryQueueHadJob && $index == 0;
+        $block = ! $this->secondaryQueueHadJob && $index === 0;
 
         [$job, $reserved] = $this->retrieveNextJob($prefixed, $block);
 
-        if ($index == 0) {
+        if ($index === 0) {
             $this->secondaryQueueHadJob = false;
         }
 
@@ -414,7 +547,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
 
             return new RedisJob(
                 $this->container, $this, $job,
-                $reserved, $this->connectionName, $queue ?: $this->default
+                $reserved, $this->connectionName, enum_value($queue) ?: $this->default
             );
         }
     }
@@ -509,7 +642,7 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Delete all of the jobs from the queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return int
      */
     public function clear($queue = null)
@@ -535,27 +668,27 @@ class RedisQueue extends Queue implements QueueContract, ClearableQueue
     /**
      * Get the queue or return the default.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return string
      */
     public function getQueue($queue)
     {
-        return 'queues:'.($queue ?: $this->default);
+        return 'queues:'.$this->resolveQueue(enum_value($queue) ?: $this->default);
     }
 
     /**
      * Get the cluster-safe Redis key for the given queue.
      *
-     * @param  string|null  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return string
      */
     protected function getQueueRedisKey($queue = null)
     {
-        $queue = $queue ?: $this->default;
+        $queue = $this->resolveQueue(enum_value($queue) ?: $this->default);
 
         return $this->isClusterConnection() && ! Connection::hasHashTag($queue)
-            ? $this->getQueue('{'.$queue.'}')
-            : $this->getQueue($queue);
+            ? 'queues:{'.$queue.'}'
+            : 'queues:'.$queue;
     }
 
     /**

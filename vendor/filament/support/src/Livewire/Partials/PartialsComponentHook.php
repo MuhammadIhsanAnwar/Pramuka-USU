@@ -17,6 +17,8 @@ class PartialsComponentHook extends ComponentHook
 {
     public function shouldSkipRender(): bool
     {
+        $this->unmountUnavailableActionsBeforeRender();
+
         if ($this->shouldForceRender()) {
             return false;
         }
@@ -29,11 +31,7 @@ class PartialsComponentHook extends ComponentHook
             return true;
         }
 
-        if ($this->shouldRenderMountedActionsOnly()) {
-            return true;
-        }
-
-        return false;
+        return $this->shouldRenderMountedActionsOnly();
     }
 
     public function update(): Closure
@@ -75,6 +73,21 @@ class PartialsComponentHook extends ComponentHook
         return store($this->component)->get('forceRender', false);
     }
 
+    protected function unmountUnavailableActionsBeforeRender(): void
+    {
+        if ($this->storeGet('hasUnmountedUnavailableActionsBeforeRender')) {
+            return;
+        }
+
+        $this->storeSet('hasUnmountedUnavailableActionsBeforeRender', true);
+
+        if (! method_exists($this->component, 'unmountUnavailableActions')) {
+            return;
+        }
+
+        $this->component->unmountUnavailableActions();
+    }
+
     public function shouldRenderMountedActionOnly(): bool
     {
         if (! property_exists($this->component, 'mountedActions')) {
@@ -113,6 +126,10 @@ class PartialsComponentHook extends ComponentHook
 
     public function dehydrate(ComponentContext $context): void
     {
+        // Livewire does not consult `shouldSkipRender()` when rendering is skipped, such as after a
+        // redirect or a `#[Renderless]` call, but partials are still rendered below.
+        $this->unmountUnavailableActionsBeforeRender();
+
         if ($this->shouldForceRender()) {
             return;
         }
@@ -128,6 +145,7 @@ class PartialsComponentHook extends ComponentHook
                 $finish = trigger('render', $this->component, $view, []);
 
                 $revertSharingComponentWithViews = Utils::shareWithViews('__livewire', $this->component);
+                $revertSharingLegacyComponentWithViews = Utils::shareWithViews('_instance', $this->component);
 
                 $viewContext = app(ViewContext::class);
 
@@ -136,6 +154,7 @@ class PartialsComponentHook extends ComponentHook
                 });
 
                 $revertSharingComponentWithViews();
+                $revertSharingLegacyComponentWithViews();
 
                 if (! str_contains($html, "wire:partial=\"{$partialName}\"")) {
                     $html = Utils::insertAttributesIntoHtmlRoot($html, [

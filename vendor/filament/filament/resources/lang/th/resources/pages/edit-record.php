@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'แก้ไข :label',
 
     'breadcrumb' => 'แก้ไข',
+
+    'navigation_label' => 'แก้ไข',
 
     'form' => [
 

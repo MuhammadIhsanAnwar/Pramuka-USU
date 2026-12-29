@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'การแจ้งเตือน',
+
+        'unread_label' => 'การแจ้งเตือนที่ยังไม่ได้อ่าน',
 
         'actions' => [
 

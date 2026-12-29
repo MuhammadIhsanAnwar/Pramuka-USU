@@ -17,11 +17,11 @@ use Deprecated;
 use League\Csv\MapIterator;
 use LimitIterator;
 
-final class Limit
+final readonly class Limit
 {
     public function __construct(
-        public readonly int $offset,
-        public readonly int $length,
+        public int $offset,
+        public int $length,
     ) {
         0 <= $this->offset || throw new QueryException(self::class.' expects the offset to be greater or equal to 0, '.$this->offset.' given.');
         -2 < $this->length || throw new QueryException(self::class.' expects the length to be greater or equal to -1, '.$this->length.' given.');
@@ -34,7 +34,7 @@ final class Limit
      * @deprecated Since version 9.25.0
      * @codeCoverageIgnore
      */
-    #[Deprecated(message:'use League\Csv\JsonConverter::__construct() instead', since:'league/csv:9.25.0')]
+    #[Deprecated(message:'use League\Csv\Query\Limit::__construct() instead', since:'league/csv:9.25.0')]
     public static function new(int $offset, int $length): self
     {
         return new self($offset, $length);

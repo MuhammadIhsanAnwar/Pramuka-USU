@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Regenerar códigos de recuperación',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'O bien, introduzca su contraseña actual',
+                'label' => 'Introduzca su contraseña actual',
 
                 'validation_attribute' => 'contraseña',
 

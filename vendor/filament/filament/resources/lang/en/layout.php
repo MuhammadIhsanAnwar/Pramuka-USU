@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'direction' => 'ltr',
@@ -58,7 +60,6 @@ return [
         ],
 
     ],
-
     'navigation' => [
         'label' => 'Sidebar navigation',
     ],

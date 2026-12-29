@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'Վերականգնել ձեր գաղտնաբառը',
@@ -9,7 +11,7 @@ return [
     'actions' => [
 
         'login' => [
-            'label' => 'վերադառնալ մուտք',
+            'label' => 'վերադառնալ մուտքի էջ',
         ],
 
     ],

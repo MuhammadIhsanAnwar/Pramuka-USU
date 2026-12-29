@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Nustatyti',
@@ -16,7 +18,7 @@ return [
 
                 'label' => 'Įveskite 6 skaitmenų kodą, kurį jums atsiuntėme el. paštu',
 
-                'validation_attribute' => 'code',
+                'validation_attribute' => 'kodas',
 
                 'actions' => [
 

@@ -23,7 +23,7 @@ class RelationGroup extends Component
      */
     protected string | array | Closure | null $badgeColor = null;
 
-    protected bool | Closure $isBadgeDeferred = false;
+    protected bool | Closure $isBadgeLazyLoaded = false;
 
     protected ?Model $ownerRecord = null;
 
@@ -81,11 +81,19 @@ class RelationGroup extends Component
         return $this;
     }
 
-    public function deferBadge(bool | Closure $condition = true): static
+    public function lazyLoadedBadge(bool | Closure $condition = true): static
     {
-        $this->isBadgeDeferred = $condition;
+        $this->isBadgeLazyLoaded = $condition;
 
         return $this;
+    }
+
+    /**
+     * @deprecated Use `lazyLoadedBadge()` instead.
+     */
+    public function deferBadge(bool | Closure $condition = true): static
+    {
+        return $this->lazyLoadedBadge($condition);
     }
 
     public function getLabel(): string
@@ -108,7 +116,7 @@ class RelationGroup extends Component
         $ownerRecord = $this->getOwnerRecord();
         $pageClass = $this->getPageClass();
 
-        if (! ($ownerRecord && $pageClass)) {
+        if (! $ownerRecord instanceof Model || ! $pageClass) {
             return $this->managers;
         }
 
@@ -146,9 +154,17 @@ class RelationGroup extends Component
         ]);
     }
 
+    public function isBadgeLazyLoaded(): bool
+    {
+        return (bool) $this->evaluate($this->isBadgeLazyLoaded);
+    }
+
+    /**
+     * @deprecated Use `isBadgeLazyLoaded()` instead.
+     */
     public function isBadgeDeferred(): bool
     {
-        return (bool) $this->evaluate($this->isBadgeDeferred);
+        return $this->isBadgeLazyLoaded();
     }
 
     public function getOwnerRecord(): ?Model
@@ -180,7 +196,7 @@ class RelationGroup extends Component
     {
         $ownerRecord = is_a($parameterType, Model::class, allow_string: true) ? $this->getOwnerRecord() : null;
 
-        if (! $ownerRecord) {
+        if (! $ownerRecord instanceof Model) {
             return parent::resolveDefaultClosureDependencyForEvaluationByType($parameterType);
         }
 
@@ -192,13 +208,13 @@ class RelationGroup extends Component
 
     public function getTabComponent(): Tab
     {
-        $isTabBadgeDeferred = $this->isBadgeDeferred();
+        $isTabBadgeLazyLoaded = $this->isBadgeLazyLoaded();
 
         $tab = Tab::make($this->getLabel())
-            ->badge($isTabBadgeDeferred
-                ? fn (): ?string => $this->getBadge()
+            ->badge($isTabBadgeLazyLoaded
+                ? $this->getBadge(...)
                 : ($badge = $this->getBadge()))
-            ->deferBadge($isTabBadgeDeferred)
+            ->lazyLoadedBadge($isTabBadgeLazyLoaded)
             ->badgeColor($this->getBadgeColor($badge ?? null))
             ->badgeTooltip($this->getBadgeTooltip($badge ?? null))
             ->icon($this->getIcon())

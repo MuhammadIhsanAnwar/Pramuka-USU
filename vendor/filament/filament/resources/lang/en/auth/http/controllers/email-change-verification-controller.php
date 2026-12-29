@@ -1,8 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'notifications' => [
+
+        'rejected' => [
+            'title' => 'Email address could not be changed',
+            'body' => 'The email change could not be completed. Please try changing your email address again.',
+        ],
 
         'unavailable' => [
             'title' => 'That email address is no longer available.',

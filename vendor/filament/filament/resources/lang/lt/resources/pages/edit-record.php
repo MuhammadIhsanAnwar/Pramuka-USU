@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
-    'title' => 'Redaguoti :label',
+    'title' => 'Įrašo redagavimas',
 
     'breadcrumb' => 'Redaguoti',
 

@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => '通知',
+
+        'unread_label' => '未读通知',
 
         'actions' => [
 

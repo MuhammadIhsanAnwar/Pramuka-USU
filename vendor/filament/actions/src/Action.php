@@ -7,7 +7,7 @@ use Closure;
 use Filament\Actions\Concerns\HasTooltip;
 use Filament\Actions\Enums\ActionStatus;
 use Filament\Schemas\Components\Contracts\HasExtraItemActions;
-use Filament\Support\Components\Contracts\HasEmbeddedView;
+use Filament\Schemas\Schema;
 use Filament\Support\Components\ViewComponent;
 use Filament\Support\Concerns\HasBadge;
 use Filament\Support\Concerns\HasBadgeTooltip;
@@ -30,6 +30,7 @@ use Filament\Support\View\Concerns\CanGenerateButtonHtml;
 use Filament\Support\View\Concerns\CanGenerateDropdownItemHtml;
 use Filament\Support\View\Concerns\CanGenerateIconButtonHtml;
 use Filament\Support\View\Concerns\CanGenerateLinkHtml;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
@@ -63,7 +64,7 @@ class Action extends ViewComponent implements Arrayable
     use Concerns\CanBeBooted;
     use Concerns\CanBeDisabled;
     use Concerns\CanBeHidden;
-    use Concerns\CanBeLabeledFrom;
+    use Concerns\CanBeLabeledFromBreakpoint;
     use Concerns\CanBeMounted;
     use Concerns\CanBeOutlined;
     use Concerns\CanBeRateLimited;
@@ -138,9 +139,51 @@ class Action extends ViewComponent implements Arrayable
 
     protected ?Action $parentAction = null;
 
+    protected ?Action $mountedParentAction = null;
+
+    /**
+     * The render pass during which table actions may cache their visibility and authorization, or `null` outside of one.
+     */
+    protected static ?int $visibilityCacheRenderPass = null;
+
+    protected static int $lastVisibilityCacheRenderPass = 0;
+
     final public function __construct(?string $name)
     {
         $this->name($name);
+    }
+
+    /**
+     * Table actions are asked for their visibility and authorization many times while each row renders, so they cache
+     * the answers until the render ends. Outside of a render, the answers are always evaluated again.
+     *
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function withVisibilityCache(callable $callback): mixed
+    {
+        // Each render, including one nested in another, such as a Livewire component in a table cell, has its own pass.
+        $previousRenderPass = self::$visibilityCacheRenderPass;
+
+        self::$visibilityCacheRenderPass = ++self::$lastVisibilityCacheRenderPass;
+
+        try {
+            return $callback();
+        } finally {
+            self::$visibilityCacheRenderPass = $previousRenderPass;
+        }
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
+    public static function getVisibilityCacheRenderPass(): ?int
+    {
+        return self::$visibilityCacheRenderPass;
     }
 
     public static function make(?string $name = null): static
@@ -248,7 +291,7 @@ class Action extends ViewComponent implements Arrayable
         match ($data['dispatchDirection'] ?? null) {
             'self' => $static->dispatchSelf($data['event'] ?? null, $data['eventData'] ?? []),
             'to' => $static->dispatchTo($data['dispatchToComponent'] ?? null, $data['event'] ?? null, $data['eventData'] ?? []),
-            default => $static->dispatch($data['event'] ?? null, $data['eventData'] ?? [])
+            default => $static->dispatch($data['event'] ?? null, $data['eventData'] ?? []),
         };
 
         $static->extraAttributes($data['extraAttributes'] ?? []);
@@ -375,7 +418,7 @@ class Action extends ViewComponent implements Arrayable
 
     protected function getLivewireKey(): ?string
     {
-        if (! ($this->getRecord(withDefault: false) && $this->getTable())) {
+        if (! $this->getRecord(withDefault: false) || ! $this->getTable() instanceof Table) {
             return null;
         }
 
@@ -413,9 +456,9 @@ class Action extends ViewComponent implements Arrayable
         }
 
         return match ($this->getDispatchDirection()) {
-            'self' => "\$dispatchSelf($arguments)",
-            'to' => "\$dispatchTo($arguments)",
-            default => "\$dispatch($arguments)"
+            'self' => "\$dispatchSelf({$arguments})",
+            'to' => "\$dispatchTo({$arguments})",
+            default => "\$dispatch({$arguments})",
         };
     }
 
@@ -528,26 +571,36 @@ class Action extends ViewComponent implements Arrayable
 
         $table = $this->getTable();
 
-        $record = $this->getRecord();
+        if ($table instanceof Table && (! $this->getParentAction())) {
+            // Only table record actions send a record key, which is their row's. Other table actions resolve
+            // their own record, or the component's default record, such as the page's, when they are mounted.
+            $record = ((! $this->isBulk()) && array_key_exists($this->getName(), $table->getFlatRecordActions()))
+                ? $this->getRecord(withDefault: false)
+                : null;
+        } else {
+            $record = $this->getRecord();
+        }
 
         if ($record && (
-            (! $table)
+            (! $table instanceof Table)
             || (! $record instanceof Model)
             || blank($table->getModel())
             || is_a($record::class, $table->getModel(), true)
         ) && filled($recordKey = $this->resolveRecordKey($record))) {
-            $context['recordKey'] = $recordKey;
+            $context['recordKey'] = ($table instanceof Table && (! $this->getParentAction()))
+                ? $table->getRecordKey($record)
+                : $recordKey;
         }
 
-        if ($this->getParentAction()) {
+        if ($this->getParentAction() instanceof Action) {
             return $context;
         }
 
-        if ($table) {
+        if ($table instanceof Table) {
             $context['table'] = true;
         }
 
-        if ($table && $this->isBulk()) {
+        if ($table instanceof Table && $this->isBulk()) {
             $context['bulk'] = true;
         }
 
@@ -569,14 +622,15 @@ class Action extends ViewComponent implements Arrayable
             'livewire' => [$this->getLivewire()],
             'model' => [$this->getModel()],
             'mountedActions' => [$this->getLivewire()->getMountedActions()],
+            'parentAction' => [$this->mountedParentAction ?? $this->getParentAction()],
             'record' => [$this->getRecord()],
             'selectedRecords', 'records' => [$this->getIndividuallyAuthorizedSelectedRecords()],
             'selectedRecordsQuery', 'recordsQuery' => [$this->getSelectedRecordsQuery()],
             'schema' => [$this->getSchemaContainer()],
             'schemaComponent', 'component' => [$this->getSchemaComponent()],
             'schemaOperation', 'context', 'operation' => [$this->getSchemaContainer()?->getOperation() ?? $this->getSchemaComponent()?->getContainer()->getOperation()],
-            'schemaGet', 'get' => [$this->getSchemaComponent()->makeGetUtility()->skipComponentsChildContainersWhileSearching(false)],
-            'schemaSet', 'set' => [$this->getSchemaComponent()->makeSetUtility()->skipComponentsChildContainersWhileSearching(false)],
+            'schemaGet', 'get' => [$this->getSchemaComponent()->makeGetUtility()->skipComponentsChildSchemasWhileSearching(false)],
+            'schemaSet', 'set' => [$this->getSchemaComponent()->makeSetUtility()->skipComponentsChildSchemasWhileSearching(false)],
             'schemaComponentState', 'state' => [$this->getSchemaComponentState()],
             'schemaState' => [$this->getSchemaState()],
             'table' => [$this->getTable()],
@@ -603,10 +657,10 @@ class Action extends ViewComponent implements Arrayable
     {
         $schemaContainer = $this->getSchemaContainer();
 
-        while ($schemaContainer) {
+        while ($schemaContainer instanceof Schema) {
             $parentComponent = $schemaContainer->getParentComponent();
 
-            if (! $parentComponent) {
+            if (! $parentComponent instanceof \Filament\Schemas\Components\Component) {
                 break;
             }
 
@@ -634,14 +688,14 @@ class Action extends ViewComponent implements Arrayable
 
         $schemaContainer = $this->getSchemaContainer();
 
-        while ($schemaContainer) {
+        while ($schemaContainer instanceof Schema) {
             if (filled($schemaContainer->getStatePath(isAbsolute: false))) {
                 return $schemaContainer->getStateSnapshot();
             }
 
             $parentComponent = $schemaContainer->getParentComponent();
 
-            if (! $parentComponent) {
+            if (! $parentComponent instanceof \Filament\Schemas\Components\Component) {
                 return $schemaContainer->getStateSnapshot();
             }
 
@@ -680,8 +734,6 @@ class Action extends ViewComponent implements Arrayable
             if ($this->shouldDeselectRecordsAfterCompletion()) {
                 $this->getLivewire()->deselectAllTableRecords();
             }
-
-            $this->clearVisibilityCache();
         }
     }
 
@@ -715,7 +767,7 @@ class Action extends ViewComponent implements Arrayable
 
     public function getStatus(): ActionStatus
     {
-        if ($this->status) {
+        if ($this->status instanceof ActionStatus) {
             return $this->status;
         }
 
@@ -772,6 +824,9 @@ class Action extends ViewComponent implements Arrayable
         return $this->nestingIndex;
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function renderModal(): View
     {
         return view('filament-actions::action-modal', [
@@ -779,6 +834,9 @@ class Action extends ViewComponent implements Arrayable
         ]);
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     public function toModalHtmlable(): Htmlable
     {
         return new HtmlString(Utils::insertAttributesIntoHtmlRoot($this->renderModal()->render(), [
@@ -788,7 +846,7 @@ class Action extends ViewComponent implements Arrayable
 
     public function toHtml(): string
     {
-        if (($this instanceof HasEmbeddedView) && (! $this->hasView())) {
+        if (! $this->hasView()) {
             return $this->toEmbeddedHtml();
         }
 
@@ -833,7 +891,7 @@ class Action extends ViewComponent implements Arrayable
             && ! $this->hasMarkAsRead()
             && ! $this->hasMarkAsUnread()
             && ! $this->hasAlpineClickHandler()
-            && ! $this->hasCustomLivewireClickHandler()
+            && ! $this->hasLivewireClickHandlerEnabledConfiguration()
             && ! $this->hasLivewireTarget()
             && ! $this->hasCanSubmitForm()
             && ! $this->hasFormId()
@@ -856,7 +914,15 @@ class Action extends ViewComponent implements Arrayable
         return $this->alpineClickHandler !== null;
     }
 
+    /**
+     * @deprecated Use `hasLivewireClickHandlerEnabledConfiguration()` instead.
+     */
     public function hasCustomLivewireClickHandler(): bool
+    {
+        return $this->hasLivewireClickHandlerEnabledConfiguration();
+    }
+
+    public function hasLivewireClickHandlerEnabledConfiguration(): bool
     {
         return $this->isLivewireClickHandlerEnabled !== null;
     }
@@ -866,6 +932,9 @@ class Action extends ViewComponent implements Arrayable
         return $this->livewireTarget !== null;
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toOptimizedLinkHtml(): string
     {
         $color = $this->getColor() ?? 'primary';
@@ -901,27 +970,18 @@ class Action extends ViewComponent implements Arrayable
 
         $loadingDelay = config('filament.livewire_loading_delay', 'default');
 
-        $iconHtml = $icon ? generate_icon_html(
-            $icon,
-            attributes: (new FilamentComponentAttributeBag([
-                'wire:loading.remove.delay.' . $loadingDelay => true,
-                'wire:target' => $handler,
-            ])),
-            size: IconSize::Small,
-        )?->toHtml() : '';
+        $iconHtml = $icon ? generate_icon_html($icon, size: IconSize::Small)?->toHtml() : '';
 
-        $loadingHtml = generate_loading_indicator_html(
-            (new FilamentComponentAttributeBag([
-                'wire:loading.delay.' . $loadingDelay => '',
-                'wire:target' => $handler,
-            ])),
-            size: IconSize::Small,
-        )->toHtml();
+        // Keep the spinner targeted to this action while the button disables for all `mountAction()` requests.
+        $loadingHtml = generate_loading_indicator_html(new FilamentComponentAttributeBag([
+            'wire:loading.class.delay.' . $loadingDelay => 'fi-loading',
+            'wire:target' => $handler,
+        ]), size: IconSize::Small)->toHtml();
 
         // Match `ComponentAttributeBag::__toString()` attribute escaping (only `"` → `\"`).
         $handler = str_replace('"', '\\"', $handler);
 
-        return "<button type=\"button\" wire:loading.attr=\"disabled\" wire:click=\"{$handler}\"{$wireKeyAttribute} class=\"{$classString}\"{$styleString}>{$iconHtml}{$loadingHtml}<span class=\"fi-link-label\">{$label}</span></button>";
+        return "<button type=\"button\" wire:loading.attr=\"aria-disabled\" wire:loading.class=\"fi-disabled\" wire:click=\"{$handler}\"{$wireKeyAttribute} class=\"{$classString}\"{$styleString}>{$loadingHtml}{$iconHtml}<span class=\"fi-link-label\">{$label}</span></button>";
     }
 
     protected function canRenderOptimizedGrouped(): bool
@@ -942,11 +1002,14 @@ class Action extends ViewComponent implements Arrayable
             && ! $this->hasMarkAsRead()
             && ! $this->hasMarkAsUnread()
             && ! $this->hasAlpineClickHandler()
-            && ! $this->hasCustomLivewireClickHandler()
+            && ! $this->hasLivewireClickHandlerEnabledConfiguration()
             && ! $this->hasLivewireTarget()
             && ! $this->hasCanSubmitForm();
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toOptimizedGroupedHtml(): string
     {
         $color = $this->getColor() ?? 'gray';
@@ -974,38 +1037,37 @@ class Action extends ViewComponent implements Arrayable
             )?->toHtml() : '';
             $hrefHtml = generate_href_html($url)->toHtml();
 
-            return "<a {$hrefHtml}{$wireKeyAttribute} class=\"{$classString}\"{$styleString}>{$iconHtml}<span class=\"fi-dropdown-list-item-label\">{$label}</span></a>";
+            return "<a {$hrefHtml}{$wireKeyAttribute} class=\"{$classString}\"{$styleString} role=\"menuitem\" tabindex=\"-1\">{$iconHtml}<span class=\"fi-dropdown-list-item-label\">{$label}</span></a>";
         }
 
         $handler = $this->getLivewireClickHandler();
 
         if (blank($handler)) {
-            return "<button type=\"button\"{$wireKeyAttribute} class=\"{$classString}\"{$styleString}><span class=\"fi-dropdown-list-item-label\">{$label}</span></button>";
+            return "<button type=\"button\"{$wireKeyAttribute} class=\"{$classString}\"{$styleString} role=\"menuitem\" tabindex=\"-1\"><span class=\"fi-dropdown-list-item-label\">{$label}</span></button>";
         }
 
         $loadingDelay = config('filament.livewire_loading_delay', 'default');
 
         $iconHtml = $icon ? generate_icon_html(
             $icon,
-            attributes: (new FilamentComponentAttributeBag([
-                'wire:loading.remove.delay.' . $loadingDelay => true,
-                'wire:target' => $handler,
-            ]))->color(IconComponent::class, $color),
+            attributes: (new FilamentComponentAttributeBag)->color(IconComponent::class, $color),
         )?->toHtml() : '';
 
-        $loadingHtml = generate_loading_indicator_html(
-            (new FilamentComponentAttributeBag([
-                'wire:loading.delay.' . $loadingDelay => '',
-                'wire:target' => $handler,
-            ])),
-        )->toHtml();
+        // Keep the spinner targeted to this action while the button disables for all `mountAction()` requests.
+        $loadingHtml = generate_loading_indicator_html(new FilamentComponentAttributeBag([
+            'wire:loading.class.delay.' . $loadingDelay => 'fi-loading',
+            'wire:target' => $handler,
+        ]))->toHtml();
 
         // Match `ComponentAttributeBag::__toString()` attribute escaping (only `"` → `\"`).
         $handlerEscaped = str_replace('"', '\\"', $handler);
 
-        return "<button type=\"button\" wire:loading.attr=\"disabled\" wire:click=\"{$handlerEscaped}\"{$wireKeyAttribute} class=\"{$classString}\"{$styleString}>{$iconHtml}{$loadingHtml}<span class=\"fi-dropdown-list-item-label\">{$label}</span></button>";
+        return "<button type=\"button\" wire:loading.attr=\"aria-disabled\" wire:loading.class=\"fi-disabled\" wire:click=\"{$handlerEscaped}\"{$wireKeyAttribute} class=\"{$classString}\"{$styleString} role=\"menuitem\" tabindex=\"-1\">{$loadingHtml}{$iconHtml}<span class=\"fi-dropdown-list-item-label\">{$label}</span></button>";
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toBadgeHtml(): string
     {
         $isDisabled = $this->isDisabled();
@@ -1027,7 +1089,7 @@ class Action extends ViewComponent implements Arrayable
             form: $this->getFormToSubmit(),
             formId: $this->getFormId(),
             href: ($isDisabled || $shouldPostToUrl) ? null : $url,
-            icon: $this->getIcon(default: $this->getTable() ? $this->getTableIcon() : null),
+            icon: $this->getIcon(default: $this->getTable() instanceof Table ? $this->getTableIcon() : null),
             iconPosition: $this->getIconPosition(),
             iconSize: $this->getIconSize(),
             isDisabled: $isDisabled,
@@ -1041,6 +1103,9 @@ class Action extends ViewComponent implements Arrayable
         );
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toButtonHtml(): string
     {
         $isDisabled = $this->isDisabled();
@@ -1064,7 +1129,7 @@ class Action extends ViewComponent implements Arrayable
             form: $this->getFormToSubmit(),
             formId: $this->getFormId(),
             href: ($isDisabled || $shouldPostToUrl) ? null : $url,
-            icon: $this->getIcon(default: $this->getTable() ? $this->getTableIcon() : null),
+            icon: $this->getIcon(default: $this->getTable() instanceof Table ? $this->getTableIcon() : null),
             iconPosition: $this->getIconPosition(),
             iconSize: $this->getIconSize(),
             isDisabled: $isDisabled,
@@ -1081,6 +1146,9 @@ class Action extends ViewComponent implements Arrayable
         );
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toGroupedHtml(): string
     {
         $isDisabled = $this->isDisabled();
@@ -1115,6 +1183,9 @@ class Action extends ViewComponent implements Arrayable
         );
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toIconButtonHtml(): string
     {
         $isDisabled = $this->isDisabled();
@@ -1138,7 +1209,7 @@ class Action extends ViewComponent implements Arrayable
             form: $this->getFormToSubmit(),
             formId: $this->getFormId(),
             href: ($isDisabled || $shouldPostToUrl) ? null : $url,
-            icon: $this->getIcon(default: $this->getTable() ? $this->getTableIcon() : null),
+            icon: $this->getIcon(default: $this->getTable() instanceof Table ? $this->getTableIcon() : null),
             iconSize: $this->getIconSize(),
             isDisabled: $isDisabled,
             keyBindings: $this->getKeyBindings(),
@@ -1151,6 +1222,9 @@ class Action extends ViewComponent implements Arrayable
         );
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function toLinkHtml(): string
     {
         $isDisabled = $this->isDisabled();
@@ -1174,7 +1248,7 @@ class Action extends ViewComponent implements Arrayable
             form: $this->getFormToSubmit(),
             formId: $this->getFormId(),
             href: ($isDisabled || $shouldPostToUrl) ? null : $url,
-            icon: $this->getIcon(default: $this->getTable() ? $this->getTableIcon() : null),
+            icon: $this->getIcon(default: $this->getTable() instanceof Table ? $this->getTableIcon() : null),
             iconPosition: $this->getIconPosition(),
             iconSize: $this->getIconSize(),
             isDisabled: $isDisabled,
@@ -1191,7 +1265,11 @@ class Action extends ViewComponent implements Arrayable
 
     public function getClone(): static
     {
-        return clone $this;
+        $clone = clone $this;
+
+        unset($clone->cachedModalActions, $clone->cachedModalFooterActions, $clone->cachedExtraModalFooterActions);
+
+        return $clone;
     }
 
     public function parentAction(?Action $action): static
@@ -1204,5 +1282,12 @@ class Action extends ViewComponent implements Arrayable
     public function getParentAction(): ?Action
     {
         return $this->parentAction;
+    }
+
+    public function mountedParentAction(?Action $action): static
+    {
+        $this->mountedParentAction = $action;
+
+        return $this;
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Query builder',
@@ -13,6 +15,10 @@ return [
         'or_groups' => [
 
             'label' => 'Groups',
+
+            'group' => [
+                'label' => 'Group',
+            ],
 
             'block' => [
                 'label' => 'OR condition',
@@ -34,6 +40,8 @@ return [
     ],
 
     'no_rules' => '(Dân a awmlo)',
+
+    'max_rules_reached_tooltip' => 'You have reached the maximum of :count rules.',
 
     'item_separators' => [
         'and' => 'LEH',

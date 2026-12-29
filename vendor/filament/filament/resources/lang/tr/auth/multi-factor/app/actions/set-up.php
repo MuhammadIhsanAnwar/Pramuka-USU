@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Kur',
@@ -42,6 +44,11 @@ return [
 
         'form' => [
 
+            'password' => [
+                'label' => 'Mevcut şifre',
+                'validation_attribute' => 'mevcut şifre',
+            ],
+
             'code' => [
 
                 'label' => 'Doğrulama uygulamanızdaki 6 haneli kodu girin',
@@ -53,6 +60,8 @@ return [
                 'messages' => [
 
                     'invalid' => 'Girmiş olduğunuz kod geçersiz.',
+
+                    'rate_limited' => 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.',
 
                 ],
 

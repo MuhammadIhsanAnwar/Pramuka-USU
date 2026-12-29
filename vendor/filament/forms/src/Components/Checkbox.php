@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Forms\Components;
 
 use Filament\Schemas\Components\StateCasts\BooleanStateCast;
@@ -27,6 +29,12 @@ class Checkbox extends Field implements HasEmbeddedView
         $this->rule('boolean');
     }
 
+    public function shouldRenderRequiredMarkDescription(): bool
+    {
+        return parent::shouldRenderRequiredMarkDescription()
+            && (! $this->isRequired() || $this->isDisabled());
+    }
+
     public function toEmbeddedHtml(): string
     {
         $statePath = $this->getStatePath();
@@ -37,12 +45,14 @@ class Checkbox extends Field implements HasEmbeddedView
                 'autofocus' => $this->isAutofocused(),
                 'disabled' => $this->isDisabled(),
                 'id' => $this->getId(),
-                'required' => $this->isRequired() && (! $this->isConcealed()),
-                'wire:loading.attr' => 'disabled',
                 $this->applyStateBindingModifiers('wire:model') => $statePath,
             ], escape: false)
             ->merge($this->getExtraAttributes(), escape: false)
             ->merge($this->getExtraInputAttributes(), escape: false)
+            ->merge([
+                ...$this->getAccessibilityAttributes(),
+                'required' => $this->isRequired() && (! $this->isDisabled()),
+            ], escape: false)
             ->class([
                 'fi-checkbox-input',
                 'fi-valid' => ! $hasError,
@@ -54,8 +64,8 @@ class Checkbox extends Field implements HasEmbeddedView
         if ($this->isInline()) {
             return $this->wrapEmbeddedHtml(
                 '',
-                labelPrefix: new HtmlString($inputHtml),
                 inlineLabelVerticalAlignment: VerticalAlignment::Center,
+                labelPrefix: new HtmlString($inputHtml),
             );
         }
 

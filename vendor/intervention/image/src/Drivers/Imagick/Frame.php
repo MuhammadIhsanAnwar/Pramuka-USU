@@ -22,6 +22,12 @@ use Intervention\Image\Size;
 class Frame extends AbstractFrame implements FrameInterface
 {
     /**
+     * Position this frame was taken from, or null if it is not bound to a
+     * position in a sequence.
+     */
+    protected ?int $position = null;
+
+    /**
      * Create new frame.
      *
      * @throws DriverException
@@ -29,6 +35,11 @@ class Frame extends AbstractFrame implements FrameInterface
     public function __construct(protected Imagick $native)
     {
         try {
+            // Imagick::current() returns the wand itself, so a frame taken
+            // from an animation shares the whole sequence with its core. Keep
+            // the position it was taken from to be able to seek back to it.
+            $this->position = $this->native->getIteratorIndex();
+
             $background = new ImagickPixel('rgba(255, 255, 255, 0)');
             $this->native->setImageBackgroundColor($background);
             $this->native->setBackgroundColor($background);
@@ -40,17 +51,32 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::toImage()
+     * @see FrameInterface::toImage()
+     *
+     * @throws DriverException
      */
     public function toImage(DriverInterface $driver): ImageInterface
     {
-        return new Image($driver, new Core($this->native()));
+        try {
+            // The native of a frame taken from an animation still holds the
+            // whole sequence, and any other frame access in the meantime has
+            // moved its pointer. Seek back before copying the frame out,
+            // otherwise the resulting image would report every frame and hold
+            // whichever one the shared wand was left on.
+            if ($this->position !== null) {
+                $this->native->setIteratorIndex($this->position);
+            }
+
+            return new Image($driver, new Core($this->native->getImage()));
+        } catch (ImagickException $e) {
+            throw new DriverException('Failed to transform frame into image', previous: $e);
+        }
     }
 
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::setNative()
+     * @see FrameInterface::setNative()
      *
      * @throws InvalidArgumentException
      */
@@ -64,13 +90,17 @@ class Frame extends AbstractFrame implements FrameInterface
 
         $this->native = $native;
 
+        // the replacement carries its own sequence, so the position this
+        // frame was taken from does not apply to it anymore
+        $this->position = null;
+
         return $this;
     }
 
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::native()
+     * @see FrameInterface::native()
      */
     public function native(): Imagick
     {
@@ -80,7 +110,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::size()
+     * @see FrameInterface::size()
      *
      * @throws DriverException
      */
@@ -99,7 +129,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::delay()
+     * @see FrameInterface::delay()
      *
      * @throws DriverException
      */
@@ -115,7 +145,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::setDelay()
+     * @see FrameInterface::setDelay()
      *
      * @throws DriverException
      */
@@ -124,7 +154,7 @@ class Frame extends AbstractFrame implements FrameInterface
         try {
             $this->native->setImageDelay(intval(round($delay * 100)));
         } catch (ImagickException $e) {
-            throw new DriverException('Failed to set frame disposal method', previous: $e);
+            throw new DriverException('Failed to set frame delay', previous: $e);
         }
 
         return $this;
@@ -133,7 +163,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::disposalMethod()
+     * @see FrameInterface::disposalMethod()
      *
      * @throws DriverException
      */
@@ -149,7 +179,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::setDisposalMethod()
+     * @see FrameInterface::setDisposalMethod()
      *
      * @throws InvalidArgumentException
      * @throws DriverException
@@ -172,7 +202,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::setOffset()
+     * @see FrameInterface::setOffset()
      *
      * @throws DriverException
      */
@@ -195,7 +225,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::offsetLeft()
+     * @see FrameInterface::offsetLeft()
      *
      * @throws DriverException
      */
@@ -211,7 +241,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::setOffsetLeft()
+     * @see FrameInterface::setOffsetLeft()
      *
      * @throws RuntimeException
      */
@@ -223,7 +253,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::offsetTop()
+     * @see FrameInterface::offsetTop()
      *
      * @throws DriverException
      */
@@ -239,7 +269,7 @@ class Frame extends AbstractFrame implements FrameInterface
     /**
      * {@inheritdoc}
      *
-     * @see DriverInterface::setOffsetTop()
+     * @see FrameInterface::setOffsetTop()
      *
      * @throws RuntimeException
      */

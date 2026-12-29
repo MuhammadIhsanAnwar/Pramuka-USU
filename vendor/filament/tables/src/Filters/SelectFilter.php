@@ -7,7 +7,7 @@ use Filament\Forms\Components\Select;
 use Filament\Support\Services\RelationshipJoiner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Grammars\SqlServerGrammar;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Znck\Eloquent\Relations\BelongsToThrough;
@@ -46,18 +46,39 @@ class SelectFilter extends BaseFilter
         parent::setUp();
 
         $this->placeholder(
-            fn (SelectFilter $filter): string => $filter->isMultiple() ?
+            static fn (SelectFilter $filter): string => $filter->isMultiple() ?
                 __('filament-tables::table.filters.multi_select.placeholder') :
                 __('filament-tables::table.filters.select.placeholder'),
         );
 
         $this->indicateUsing(static function (SelectFilter $filter, array $state): array {
-            if ($filter->isMultiple()) {
-                if (blank($state['values'] ?? null)) {
-                    return [];
-                }
+            if (blank($filter->isMultiple() ? ($state['values'] ?? null) : ($state['value'] ?? null))) {
+                return [];
+            }
 
-                if ($filter->queriesRelationships()) {
+            $relationshipOptionLabels = null;
+
+            if ($filter->hasRelationship()) {
+                $relationshipOptionLabels = $filter->getTable()->withAppliedFiltersFormState(static function () use ($filter): ?array {
+                    $select = $filter->getTable()->getFiltersForm()->getComponentByStatePath(
+                        $filter->getName() . '.' . ($filter->isMultiple() ? 'values' : 'value'),
+                        withHidden: true,
+                    );
+
+                    if (! $select instanceof Select) {
+                        return null;
+                    }
+
+                    return $filter->isMultiple()
+                        ? $select->getOptionLabels(withDefaults: false)
+                        : [$select->getOptionLabel(withDefault: false)];
+                });
+            }
+
+            if ($filter->isMultiple()) {
+                if ($relationshipOptionLabels !== null) {
+                    $labels = $relationshipOptionLabels;
+                } elseif ($filter->hasRelationship()) {
                     $relationshipQuery = $filter->getRelationshipQuery();
 
                     $labels = [];
@@ -77,9 +98,9 @@ class SelectFilter extends BaseFilter
                                 fn (Builder $query) => $query->distinct(),
                             )
                             ->when(
-                                $filter->getRelationshipKey(),
+                                $filter->getQualifiedRelatedKeyNameForRelationship(),
                                 fn (Builder $query, string $relationshipKey) => $query->whereIn($relationshipKey, $filter->getRelationshipQueryValues($state['values'])),
-                                fn (Builder $query) => $query->whereKey($state['values'])
+                                fn (Builder $query) => $query->whereKey($state['values']),
                             )
                             ->pluck($relationshipQuery->qualifyColumn($filter->getRelationshipTitleAttribute()))
                             ->all(),
@@ -106,11 +127,9 @@ class SelectFilter extends BaseFilter
                 return [$indicator];
             }
 
-            if (blank($state['value'] ?? null)) {
-                return [];
-            }
-
-            if ($filter->queriesRelationships()) {
+            if ($relationshipOptionLabels !== null) {
+                $label = $relationshipOptionLabels[0] ?? null;
+            } elseif ($filter->hasRelationship()) {
                 if (
                     $filter->hasEmptyRelationshipOption() &&
                     ($state['value'] === static::EMPTY_RELATIONSHIP_OPTION_KEY)
@@ -119,9 +138,9 @@ class SelectFilter extends BaseFilter
                 } else {
                     $label = $filter->getRelationshipQuery()
                         ->when(
-                            $filter->getRelationshipKey(),
+                            $filter->getQualifiedRelatedKeyNameForRelationship(),
                             fn (Builder $query, string $relationshipKey) => $query->where($relationshipKey, $state['value']),
-                            fn (Builder $query) => $query->whereKey($state['value'])
+                            fn (Builder $query) => $query->whereKey($state['value']),
                         )
                         ->first()
                         ?->getAttributeValue($filter->getRelationshipTitleAttribute());
@@ -185,7 +204,7 @@ class SelectFilter extends BaseFilter
             return $query;
         }
 
-        if (! $this->queriesRelationships()) {
+        if (! $this->hasRelationship()) {
             return $query->{$isMultiple ? 'whereIn' : 'where'}(
                 $query->qualifyColumn($this->getAttribute()),
                 $values,
@@ -195,22 +214,31 @@ class SelectFilter extends BaseFilter
         $filteredValues = $this->getRelationshipQueryValues($values);
 
         $applyRelationshipScope = function (Builder $query) use ($isMultiple, $filteredValues): void {
-            if (empty($filteredValues)) {
+            if ($filteredValues === []) {
                 return;
             }
 
             $query->whereHas(
                 $this->getRelationshipName(),
                 function (Builder $query) use ($isMultiple, $filteredValues): void {
-                    if ($this->modifyRelationshipQueryUsing) {
+                    if ($this->modifyRelationshipQueryUsing instanceof Closure) {
                         $query = $this->evaluate($this->modifyRelationshipQueryUsing, [
                             'query' => $query,
                         ]) ?? $query;
                     }
 
+                    if (
+                        ($query->getQuery()->getGrammar() instanceof SqlServerGrammar) &&
+                        ($query->getQuery()->limit === null) &&
+                        (! $query->getQuery()->offset) &&
+                        ($query->getQuery()->groupLimit === null)
+                    ) {
+                        $query->reorder();
+                    }
+
                     $queryValues = $isMultiple ? $filteredValues : $filteredValues[0];
 
-                    if ($relationshipKey = $this->getRelationshipKey($query)) {
+                    if ($relationshipKey = $this->getQualifiedRelatedKeyNameForRelationship($query)) {
                         $query->{$isMultiple ? 'whereIn' : 'where'}(
                             $relationshipKey,
                             $queryValues,
@@ -229,9 +257,11 @@ class SelectFilter extends BaseFilter
             in_array(static::EMPTY_RELATIONSHIP_OPTION_KEY, Arr::wrap($values))
         ) {
             if (filled($filteredValues)) {
-                $query
-                    ->where(fn (Builder $query) => $applyRelationshipScope($query))
-                    ->orWhereDoesntHave($this->getRelationshipName());
+                $query->where(function (Builder $query) use ($applyRelationshipScope): void {
+                    $query
+                        ->where(fn (Builder $query) => $applyRelationshipScope($query))
+                        ->orWhereDoesntHave($this->getRelationshipName());
+                });
             } else {
                 $query->whereDoesntHave($this->getRelationshipName());
             }
@@ -327,7 +357,7 @@ class SelectFilter extends BaseFilter
             ->native($this->isNative())
             ->optionsLimit($this->getOptionsLimit());
 
-        if ($this->queriesRelationships()) {
+        if ($this->hasRelationship()) {
             $field
                 ->relationship(
                     $this->getRelationshipName(),
@@ -343,19 +373,19 @@ class SelectFilter extends BaseFilter
             $field->options(fn (): array => $this->getOptions());
         }
 
-        if ($this->getOptionLabelUsing) {
+        if ($this->getOptionLabelUsing instanceof Closure) {
             $field->getOptionLabelUsing($this->getOptionLabelUsing);
         }
 
-        if ($this->getOptionLabelsUsing) {
+        if ($this->getOptionLabelsUsing instanceof Closure) {
             $field->getOptionLabelsUsing($this->getOptionLabelsUsing);
         }
 
-        if ($this->getOptionLabelFromRecordUsing) {
+        if ($this->getOptionLabelFromRecordUsing instanceof Closure) {
             $field->getOptionLabelFromRecordUsing($this->getOptionLabelFromRecordUsing);
         }
 
-        if ($this->getSearchResultsUsing) {
+        if ($this->getSearchResultsUsing instanceof Closure) {
             $field->getSearchResultsUsing($this->getSearchResultsUsing);
         }
 
@@ -421,7 +451,7 @@ class SelectFilter extends BaseFilter
 
         $record = $select->getSelectedRecord();
 
-        if (! $record) {
+        if (! $record instanceof Model) {
             return null;
         }
 
@@ -444,7 +474,7 @@ class SelectFilter extends BaseFilter
      */
     public function getOptionLabelsFromRelationship(Select $select, array $values): array
     {
-        $relationship = Relation::noConstraints(fn () => $select->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $select->getRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
@@ -452,7 +482,7 @@ class SelectFilter extends BaseFilter
 
         $relationshipQuery->whereIn($qualifiedRelatedKeyName, $this->getRelationshipQueryValues($values));
 
-        if ($this->modifyRelationshipQueryUsing) {
+        if ($this->modifyRelationshipQueryUsing instanceof Closure) {
             $relationshipQuery = $select->evaluate($this->modifyRelationshipQueryUsing, [
                 'query' => $relationshipQuery,
                 'search' => null,
@@ -471,7 +501,7 @@ class SelectFilter extends BaseFilter
         if ($select->hasOptionLabelFromRecordUsingCallback()) {
             return $labels + $relationshipQuery
                 ->get()
-                ->mapWithKeys(static fn (Model $record) => [
+                ->mapWithKeys(static fn (Model $record): array => [
                     $record->{Str::afterLast($qualifiedRelatedKeyName, '.')} => $select->getOptionLabelFromRecord($record),
                 ])
                 ->toArray();

@@ -7,6 +7,13 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Stringable;
 use ReflectionClass;
 
+use function array_key_exists;
+use function array_slice;
+use function func_get_args;
+use function func_num_args;
+use function is_array;
+use function is_null;
+
 trait ConditionallyLoadsAttributes
 {
     /**
@@ -225,7 +232,7 @@ trait ConditionallyLoadsAttributes
      */
     protected function whenNull($value, $default = new MissingValue)
     {
-        $arguments = func_num_args() == 1 ? [$value] : [$value, $default];
+        $arguments = func_num_args() === 1 ? [$value] : [$value, $default];
 
         return $this->when(is_null($value), ...$arguments);
     }
@@ -239,7 +246,7 @@ trait ConditionallyLoadsAttributes
      */
     protected function whenNotNull($value, $default = new MissingValue)
     {
-        $arguments = func_num_args() == 1 ? [$value] : [$value, $default];
+        $arguments = func_num_args() === 1 ? [$value] : [$value, $default];
 
         return $this->when(! is_null($value), ...$arguments);
     }
@@ -285,9 +292,7 @@ trait ConditionallyLoadsAttributes
             return;
         }
 
-        if ($value === null) {
-            $value = value(...);
-        }
+        $value ??= value(...);
 
         return value($value, $loadedValue);
     }
@@ -316,9 +321,7 @@ trait ConditionallyLoadsAttributes
             return;
         }
 
-        if ($value === null) {
-            $value = value(...);
-        }
+        $value ??= value(...);
 
         return value($value, $this->resource->{$attribute});
     }
@@ -349,9 +352,7 @@ trait ConditionallyLoadsAttributes
             return;
         }
 
-        if ($value === null) {
-            $value = value(...);
-        }
+        $value ??= value(...);
 
         return value($value, $this->resource->{$attribute});
     }
@@ -443,7 +444,6 @@ trait ConditionallyLoadsAttributes
      * Transform the given value if it is present.
      *
      * @param  mixed  $value
-     * @param  callable  $callback
      * @param  mixed  $default
      * @return mixed
      */

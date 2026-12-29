@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Buat ulang kode pemulihan',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Atau, gunakan kata sandi',
+                'label' => 'Masukkan kata sandi Anda saat ini',
 
                 'validation_attribute' => 'kata sandi',
 

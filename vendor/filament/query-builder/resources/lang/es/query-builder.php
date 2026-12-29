@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Constructor de consultas',
@@ -20,6 +22,7 @@ return [
 
             'block' => [
                 'label' => 'Disyunción (O)',
+                'picker_group' => 'Lógico',
                 'or' => 'O',
             ],
 

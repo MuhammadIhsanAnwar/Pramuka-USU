@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Päringu koostaja',
@@ -13,6 +15,10 @@ return [
         'or_groups' => [
 
             'label' => 'Rühmad',
+
+            'group' => [
+                'label' => 'Grupp',
+            ],
 
             'block' => [
                 'label' => 'VÕI tingimus',
@@ -34,6 +40,8 @@ return [
     ],
 
     'no_rules' => '(Reegleid pole)',
+
+    'max_rules_reached_tooltip' => 'Maksimaalne arv :count reegleid on ületatud.',
 
     'item_separators' => [
         'and' => 'JA',

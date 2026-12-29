@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Support\Assets;
 
 class Font extends Asset
@@ -7,6 +9,7 @@ class Font extends Asset
     public function getStyle(): Css
     {
         return Css::make($this->getId(), path: $this->getPath() . DIRECTORY_SEPARATOR . 'index.css')
+            ->package($this->getPackage())
             ->relativePublicPath($this->getRelativePublicPath() . DIRECTORY_SEPARATOR . 'index.css');
     }
 

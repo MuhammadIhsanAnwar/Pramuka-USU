@@ -11,6 +11,8 @@ use Filament\Schemas\Schema;
 use Filament\Support\Commands\Concerns\CanReadModelSchemas;
 use Filament\Support\Commands\FileGenerators\ClassGenerator;
 use Filament\Support\Commands\FileGenerators\Contracts\HasSkippedColumns;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Component;
@@ -52,6 +54,8 @@ class LivewireFormComponentClassGenerator extends ClassGenerator implements HasS
             InteractsWithActions::class,
             InteractsWithSchemas::class,
             Schema::class,
+            Exposed::class,
+            Unexposed::class,
             ...($this->hasPartialImports() ? [
                 'Filament\Forms',
                 'Filament\Schemas',
@@ -92,6 +96,7 @@ class LivewireFormComponentClassGenerator extends ClassGenerator implements HasS
     {
         $this->addRecordPropertyToClass($class);
         $this->addDataPropertyToClass($class);
+        $this->addHasCreatedRecordPropertyToClass($class);
     }
 
     protected function addMethodsToClass(ClassType $class): void
@@ -142,11 +147,26 @@ class LivewireFormComponentClassGenerator extends ClassGenerator implements HasS
 
     protected function configureDataProperty(Property $property): void {}
 
+    protected function addHasCreatedRecordPropertyToClass(ClassType $class): void
+    {
+        if ($this->getSubmitAction() !== 'create') {
+            return;
+        }
+
+        $property = $class->addProperty('hasCreatedRecord', false)
+            ->setProtected()
+            ->setType('bool');
+        $this->configureHasCreatedRecordProperty($property);
+    }
+
+    protected function configureHasCreatedRecordProperty(Property $property): void {}
+
     protected function addMountMethodToClass(ClassType $class): void
     {
         $submitAction = $this->getSubmitAction();
 
         $method = $class->addMethod('mount')
+            ->addAttribute(Unexposed::class)
             ->setPublic()
             ->setReturnType('void')
             ->setBody(match ($submitAction) {
@@ -169,6 +189,7 @@ class LivewireFormComponentClassGenerator extends ClassGenerator implements HasS
         $modelFqn = $this->getModelFqn();
 
         $method = $class->addMethod('form')
+            ->addAttribute(Unexposed::class)
             ->setPublic()
             ->setReturnType(Schema::class)
             ->setBody(
@@ -200,13 +221,21 @@ class LivewireFormComponentClassGenerator extends ClassGenerator implements HasS
         $modelFqn = $this->getModelFqn();
 
         $method = $class->addMethod($submitAction)
+            ->addAttribute(Exposed::class)
             ->setPublic()
             ->setReturnType('void')
             ->setBody(match ($submitAction) {
                 'create' => <<<PHP
+                    // After a record is created, the form is bound to it, so another call in the same request must not run.
+                    if (\$this->hasCreatedRecord) {
+                        return;
+                    }
+
                     \$data = \$this->form->getState();
 
                     \$record = {$this->simplifyFqn($modelFqn)}::create(\$data);
+
+                    \$this->hasCreatedRecord = true;
 
                     \$this->form->model(\$record)->saveRelationships();
                     PHP,
@@ -230,6 +259,7 @@ class LivewireFormComponentClassGenerator extends ClassGenerator implements HasS
     protected function addRenderMethodToClass(ClassType $class): void
     {
         $method = $class->addMethod('render')
+            ->addAttribute(Unexposed::class)
             ->setPublic()
             ->setReturnType(View::class)
             ->setBody(new Literal(<<<'PHP'

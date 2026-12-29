@@ -14,12 +14,12 @@ class Filter extends BaseFilter
     {
         parent::setUp();
 
-        $this->indicateUsing(function (array $state): array {
+        $this->indicateUsing(static function (Filter $filter, array $state): array {
             if (! ($state['isActive'] ?? false)) {
                 return [];
             }
 
-            $indicator = $this->getIndicator();
+            $indicator = $filter->getIndicator();
 
             if (! $indicator instanceof Indicator) {
                 $indicator = Indicator::make($indicator);
@@ -67,7 +67,7 @@ class Filter extends BaseFilter
      */
     public function getResetState(): array
     {
-        if ($this->hasSchema()) {
+        if ($this->hasForm()) {
             return parent::getResetState();
         }
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'クエリビルダー',
@@ -14,8 +16,13 @@ return [
 
             'label' => 'グループ',
 
+            'group' => [
+                'label' => 'グループ',
+            ],
+
             'block' => [
                 'label' => '論理和 (または)',
+                'picker_group' => '論理',
                 'or' => 'または',
             ],
 
@@ -34,6 +41,8 @@ return [
     ],
 
     'no_rules' => '（ルールなし）',
+
+    'max_rules_reached_tooltip' => 'ルールの上限:count件に達しました。',
 
     'item_separators' => [
         'and' => 'かつ',

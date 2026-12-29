@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Profil',
@@ -52,6 +54,11 @@ return [
 
         'saved' => [
             'title' => 'Gespeichert',
+        ],
+
+        'throttled' => [
+            'title' => 'Zu viele Anfragen. Bitte versuchen Sie es in :seconds Sekunden erneut.',
+            'body' => 'Bitte versuchen Sie es in :seconds Sekunden erneut.',
         ],
 
     ],

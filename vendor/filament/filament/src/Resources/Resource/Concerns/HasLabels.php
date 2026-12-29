@@ -2,12 +2,17 @@
 
 namespace Filament\Resources\Resource\Concerns;
 
+use BackedEnum;
+use Filament\Support\Contracts\HasLabel;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 use function Filament\Support\get_model_label;
 use function Filament\Support\locale_has_pluralization;
+use function Filament\Support\ucwords_for_locale;
 
 /**
  * @template TModel of Model = Model
@@ -51,7 +56,7 @@ trait HasLabels
             return static::getModelLabel();
         }
 
-        return Str::ucwords(static::getModelLabel());
+        return ucwords_for_locale(static::getModelLabel());
     }
 
     /**
@@ -81,7 +86,7 @@ trait HasLabels
             return static::getPluralModelLabel();
         }
 
-        return Str::ucwords(static::getPluralModelLabel());
+        return ucwords_for_locale(static::getPluralModelLabel());
     }
 
     public static function titleCaseModelLabel(bool $condition = true): void
@@ -104,7 +109,20 @@ trait HasLabels
      */
     public static function getRecordTitle(?Model $record): string | Htmlable | null
     {
-        return $record?->getAttribute(static::getRecordTitleAttribute()) ?? static::getModelLabel();
+        $title = $record?->getAttribute(static::getRecordTitleAttribute()) ?? static::getModelLabel();
+
+        if (! $title instanceof UnitEnum) {
+            return $title;
+        }
+
+        $title = match (true) {
+            $title instanceof Htmlable => $title,
+            $title instanceof HasLabel => $title->getLabel() ?? static::getModelLabel(),
+            $title instanceof BackedEnum => (string) $title->value,
+            default => $title,
+        };
+
+        return $title instanceof Htmlable ? new HtmlString($title->toHtml()) : $title;
     }
 
     public static function hasRecordTitle(): bool

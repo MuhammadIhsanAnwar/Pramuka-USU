@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\AttestationStatement;
 
+use function array_is_list;
 use function array_key_exists;
 use CBOR\Decoder;
 use CBOR\MapObject;
@@ -74,7 +75,9 @@ final class FidoU2FAttestationStatementSupport implements AttestationStatementSu
         }
         /** @var array<string> $certificates */
         $certificates = $attStmt['x5c'];
-        is_array($certificates) || throw AttestationStatementLoadingException::create(
+        (is_array($certificates) && array_is_list(
+            $certificates
+        )) || throw AttestationStatementLoadingException::create(
             $attestation,
             'The attestation statement value "x5c" must be a list with one certificate.'
         );
@@ -120,7 +123,7 @@ final class FidoU2FAttestationStatementSupport implements AttestationStatementSu
         $dataToVerify .= $clientDataJSONHash;
         $dataToVerify .= $authenticatorData->attestedCredentialData
             ->credentialId;
-        $dataToVerify .= $this->extractPublicKey($authenticatorData->attestedCredentialData ->credentialPublicKey);
+        $dataToVerify .= $this->extractPublicKey($authenticatorData->attestedCredentialData->credentialPublicKey);
 
         /** @var string $sig */
         $sig = $attestationStatement->get('sig');

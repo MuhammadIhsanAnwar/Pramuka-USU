@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Käyttöönotto',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Nykyinen salasana',
+                'validation_attribute' => 'nykyinen salasana',
+            ],
 
             'code' => [
 

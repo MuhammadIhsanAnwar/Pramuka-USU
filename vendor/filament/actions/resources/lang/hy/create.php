@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'single' => [
@@ -17,7 +19,7 @@ return [
                 ],
 
                 'create_another' => [
-                    'label' => 'Ստեղծել և ստեղծել մեկ այլ',
+                    'label' => 'Ստեղծել և ստեղծել ևս մեկը',
                 ],
 
             ],

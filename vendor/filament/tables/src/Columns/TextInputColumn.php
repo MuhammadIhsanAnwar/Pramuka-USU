@@ -17,16 +17,19 @@ use Filament\Tables\Columns\Contracts\Editable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Js;
+use Illuminate\Validation\Rules\Numeric;
 
 use function Filament\Support\generate_icon_html;
+use function Filament\Support\htmlable_to_text;
 
 class TextInputColumn extends Column implements Editable, HasEmbeddedView
 {
-    // Security: This column saves directly without checking Laravel
-    // Model Policies. Use `disabled()` to restrict editing
-    // based on your own authorization logic.
+    // Security: Authorization is opt-in. Use `authorize()` to restrict editing.
 
-    use Concerns\CanBeValidated;
+    use Concerns\CanBeAuthorized;
+    use Concerns\CanBeValidated {
+        getRules as private getBaseRules;
+    }
     use Concerns\CanUpdateState;
     use HasExtraInputAttributes;
     use HasInputMode;
@@ -63,6 +66,50 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
         parent::setUp();
 
         $this->disabledClick();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function getRules(): array
+    {
+        // Inspect submitted state before display defaults can replace empty arrays.
+        if (is_array($this->getStateUsingCallback())) {
+            return ['string'];
+        }
+
+        $rules = $this->getBaseRules();
+
+        if (($this->getType() === 'number') || $this->hasNumericRule($rules)) {
+            // Numbers too large for a float, such as `1e999`, pass the `numeric` rule but are saved as `INF`.
+            $rules[] = function (string $attribute, mixed $value, Closure $fail): void {
+                if ((! is_numeric($value)) || is_finite(floatval($value))) {
+                    return;
+                }
+
+                $fail($this->getValidationMessages()['numeric'] ?? 'validation.numeric')->translate();
+            };
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<mixed>  $rules
+     */
+    protected function hasNumericRule(array $rules): bool
+    {
+        foreach ($rules as $rule) {
+            if ($rule instanceof Numeric) {
+                return true;
+            }
+
+            if (is_string($rule) && (strtolower(explode(':', $rule)[0]) === 'numeric')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function type(string | Closure | null $type): static
@@ -205,6 +252,7 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
     {
         $isDisabled = $this->isDisabled();
         $state = $this->getState();
+        $relatedRecord = $this->getRelatedRecord();
         $mask = $this->getMask();
 
         $alignment = $this->getAlignment() ?? Alignment::Start;
@@ -227,15 +275,22 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
         $hasPrefix = $prefixIcon || filled($prefixLabel);
         $hasSuffix = $suffixIcon || filled($suffixLabel);
 
+        // JSON cannot encode `INF` or `NAN`, so they are passed to JavaScript as text.
+        $stateJs = Js::from((is_float($state) && (! is_finite($state))) ? (string) $state : $state);
+
         $attributes = $this->getExtraAttributeBag()
             ->merge([
                 'x-load' => true,
                 'x-load-src' => FilamentAsset::getAlpineComponentSrc('columns/text-input', 'filament/tables'),
                 'x-data' => 'textInputTableColumn({
+                    messages: ' . Js::from($this->getUpdateStateMessages()) . ',
                     name: ' . Js::from($this->getName()) . ',
                     recordKey: ' . Js::from($this->getRecordKey()) . ',
-                    state: ' . Js::from($state) . ',
+                    state: ' . $stateJs . ',
                 })',
+                'x-id' => "['table-column-error']",
+                'x-on:click.capture' => 'preventEdit($event)',
+                'x-on:keydown.capture' => 'preventEdit($event)',
             ], escape: false)
             ->class([
                 'fi-ta-text-input',
@@ -245,22 +300,32 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
         $inputAttributes = $this->getExtraInputAttributeBag()
             ->merge([
                 'aria-label' => e(trim(strip_tags(($ariaLabel = $this->getLabel()) instanceof Htmlable ? $ariaLabel->toHtml() : $ariaLabel)), doubleEncode: false),
-                'disabled' => $isDisabled,
+                'disabled' => true,
                 'wire:loading.attr' => 'disabled',
                 'wire:target' => implode(',', Table::LOADING_TARGETS),
+                'x-bind:aria-invalid' => "error ? 'true' : " . Js::from($this->getExtraInputAttributeBag()->get('aria-invalid')),
+                'x-bind:aria-busy' => "isLoading ? 'true' : " . Js::from($this->getExtraInputAttributeBag()->get('aria-busy')),
+                'x-bind:aria-describedby' => 'getAccessibilityAttributes(' . Js::from($this->getExtraInputAttributeBag()->only('aria-describedby')->getAttributes()) . ")[ 'aria-describedby' ]",
                 'x-bind:disabled' => $isDisabled ? null : 'isLoading',
+                'x-on:input' => 'clearError()',
                 'inputmode' => $this->getInputMode(),
-                'placeholder' => filled($placeholder = $this->getPlaceholder()) ? e($placeholder) : null,
+                'placeholder' => filled($placeholder = $this->getPlaceholder()) ? e(htmlable_to_text($placeholder)) : null,
                 'step' => $this->getStep(),
                 'type' => $type,
                 'x-mask' . ($mask instanceof RawJs ? ':dynamic' : '') => filled($mask) ? $mask : null,
-                'x-tooltip' => filled($tooltip = $this->getTooltip($state))
+                'x-tooltip' => 'error === undefined ? ' . (filled($tooltip = $this->getTooltip($state, $relatedRecord))
                     ? '{
                         content: ' . Js::from($tooltip) . ',
                         theme: $store.theme,
                         allowHTML: ' . Js::from($tooltip instanceof Htmlable) . ',
+                        aria: { content: \'auto\' },
                     }'
-                    : null,
+                    : 'false') . ' : {
+                        content: error,
+                        theme: $store.theme,
+                        allowHTML: false,
+                        aria: { content: null },
+                    }',
             ], escape: false)
             ->class([
                 'fi-input',
@@ -280,14 +345,6 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
                     'fi-disabled': isLoading || <?= Js::from($isDisabled) ?>,
                     'fi-invalid': error !== undefined,
                 }"
-                x-tooltip="
-                    error === undefined
-                        ? false
-                        : {
-                            content: error,
-                            theme: $store.theme,
-                        }
-                "
                 x-on:click.prevent.stop
                 class="fi-input-wrp"
             >
@@ -308,7 +365,7 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
 
                 <div class="fi-input-wrp-content-ctn">
                     <input
-                        <?php if (in_array($type, ['color'])) { ?>
+                        <?php if ($type === 'color') { ?>
                             onclick="if (typeof this.showPicker === 'function') { this.showPicker() }"
                         <?php } ?>
                         x-model.lazy="state"
@@ -331,6 +388,23 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
                     </div>
                 <?php } ?>
             </div>
+
+            <p
+                x-cloak
+                x-show="error"
+                x-bind:id="$id('table-column-error')"
+                x-ref="error"
+                x-text="error"
+                class="fi-sr-only"
+            ></p>
+
+            <p
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                x-text="status"
+                class="fi-sr-only"
+            ></p>
         </div>
 
         <?php return ob_get_clean();

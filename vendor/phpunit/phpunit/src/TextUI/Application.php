@@ -11,7 +11,6 @@ namespace PHPUnit\TextUI;
 
 use const PHP_EOL;
 use const PHP_VERSION;
-use function assert;
 use function class_exists;
 use function defined;
 use function dirname;
@@ -93,6 +92,7 @@ use PHPUnit\TextUI\Output\Printer;
 use PHPUnit\TextUI\XmlConfiguration\Configuration as XmlConfiguration;
 use PHPUnit\TextUI\XmlConfiguration\DefaultConfiguration;
 use PHPUnit\TextUI\XmlConfiguration\Loader;
+use PHPUnit\Util\ExcludeList;
 use PHPUnit\Util\Http\PhpDownloader;
 use SebastianBergmann\Timer\Timer;
 use Throwable;
@@ -247,7 +247,7 @@ final readonly class Application
                     OutputFacade::printerFor($configuration->logfileTestdoxHtml())->print(
                         (new TestDoxHtmlRenderer)->render($testDoxResult),
                     );
-                } catch (DirectoryDoesNotExistException|InvalidSocketException $e) {
+                } catch (CannotOpenSocketException|DirectoryDoesNotExistException|InvalidSocketException $e) {
                     EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
                         sprintf(
                             'Cannot log test results in TestDox HTML format to "%s": %s',
@@ -264,7 +264,7 @@ final readonly class Application
                     OutputFacade::printerFor($configuration->logfileTestdoxText())->print(
                         (new TestDoxTextRenderer)->render($testDoxResult),
                     );
-                } catch (DirectoryDoesNotExistException|InvalidSocketException $e) {
+                } catch (CannotOpenSocketException|DirectoryDoesNotExistException|InvalidSocketException $e) {
                     EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
                         sprintf(
                             'Cannot log test results in TestDox plain text format to "%s": %s',
@@ -342,8 +342,6 @@ final readonly class Application
 
             exit($result->shellExitCode());
         }
-
-        assert(isset($resultCollectedFromEvents));
 
         print 'There were errors:' . PHP_EOL;
 
@@ -609,10 +607,12 @@ final readonly class Application
         if ($configuration->hasLogfileJunit()) {
             try {
                 new JunitXmlLogger(
-                    OutputFacade::printerFor($configuration->logfileJunit()),
+                    DefaultPrinter::from(
+                        $configuration->logfileJunit(),
+                    ),
                     EventFacade::instance(),
                 );
-            } catch (DirectoryDoesNotExistException|InvalidSocketException $e) {
+            } catch (CannotOpenSocketException|DirectoryDoesNotExistException|InvalidSocketException $e) {
                 EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
                     sprintf(
                         'Cannot log test results in JUnit XML format to "%s": %s',
@@ -649,7 +649,7 @@ final readonly class Application
                     ),
                     EventFacade::instance(),
                 );
-            } catch (DirectoryDoesNotExistException|InvalidSocketException $e) {
+            } catch (CannotOpenSocketException|DirectoryDoesNotExistException|InvalidSocketException $e) {
                 EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
                     sprintf(
                         'Cannot log test results in TeamCity format to "%s": %s',
@@ -735,7 +735,7 @@ final readonly class Application
             $message,
         );
 
-        $first = true;
+        $label = 'Location';
 
         if ($t->getPrevious() !== null) {
             $t = $t->getPrevious();
@@ -745,7 +745,7 @@ final readonly class Application
             printf(
                 '%s%s: %s:%d%s%s%s%s',
                 PHP_EOL,
-                $first ? 'Location' : 'Caused by',
+                $label,
                 $t->getFile(),
                 $t->getLine(),
                 PHP_EOL,
@@ -754,7 +754,7 @@ final readonly class Application
                 PHP_EOL,
             );
 
-            $first = false;
+            $label = 'Caused by';
         } while ($t = $t->getPrevious());
 
         exit(Result::CRASH);
@@ -848,13 +848,22 @@ final readonly class Application
             return;
         }
 
+        $excludeList = new ExcludeList(true);
+
         foreach (require $classMapFile as $codeUnitName => $sourceCodeFile) {
             if (!str_starts_with($codeUnitName, 'PHPUnit\\') &&
                 !str_starts_with($codeUnitName, 'SebastianBergmann\\')) {
                 continue;
             }
 
-            if (str_contains($sourceCodeFile, '/tests/')) {
+            $sourceCodeFile = realpath($sourceCodeFile);
+
+            if ($sourceCodeFile === false) {
+                continue;
+            }
+
+            // only preload code that belongs to PHPUnit or one of its dependencies
+            if (!$excludeList->isExcluded($sourceCodeFile)) {
                 continue;
             }
 

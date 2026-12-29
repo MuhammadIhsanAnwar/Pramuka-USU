@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Herstelcodes opnieuw genereren',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Of voer je huidige wachtwoord in',
+                'label' => 'Voer je huidige wachtwoord in',
 
                 'validation_attribute' => 'wachtwoord',
 

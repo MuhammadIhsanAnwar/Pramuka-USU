@@ -7,18 +7,28 @@
 
 namespace Nette\PhpGenerator;
 
+use Nette;
+
 
 /**
- * PHP literal value.
+ * Raw PHP expression written to output as-is without escaping.
+ * Supports Dumper-style placeholders when created with arguments.
  */
 class Literal
 {
 	/**
-	 * Creates a literal representing the creation of an object using the new operator.
+	 * Creates a literal representing a `new ClassName(...)` expression with named arguments.
 	 * @param  mixed[]  $args
 	 */
 	public static function new(string $class, array $args = []): self
 	{
+		if (
+			!Helpers::isNamespaceIdentifier($class, allowLeadingSlash: true)
+			|| (Helpers::isKeyword($class) && !Nette\Utils\Validators::isClassKeyword($class))
+		) {
+			throw new Nette\InvalidArgumentException("Value '$class' is not valid class name.");
+		}
+
 		return new self('new ' . $class . '(...?:)', [$args]);
 	}
 

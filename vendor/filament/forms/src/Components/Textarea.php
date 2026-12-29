@@ -7,6 +7,7 @@ use Filament\Forms\Components\Concerns\CanDisableGrammarly;
 use Filament\Schemas\Components\Concerns\CanStripCharactersFromState;
 use Filament\Schemas\Components\Concerns\CanTrimState;
 use Filament\Schemas\Components\StateCasts\StripCharactersStateCast;
+use Filament\Schemas\Components\StateCasts\TrimStateCast;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\Facades\FilamentAsset;
@@ -31,6 +32,13 @@ class Textarea extends Field implements Contracts\CanBeLengthConstrained, HasEmb
     protected int | Closure | null $rows = null;
 
     protected bool | Closure $shouldAutosize = false;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->textualState();
+    }
 
     public function autosize(bool | Closure $condition = true): static
     {
@@ -68,9 +76,14 @@ class Textarea extends Field implements Contracts\CanBeLengthConstrained, HasEmb
         return (bool) $this->evaluate($this->shouldAutosize);
     }
 
+    public function shouldRenderRequiredMarkDescription(): bool
+    {
+        return parent::shouldRenderRequiredMarkDescription()
+            && (! ($this->isRequired() && (! $this->isDisabled()) && (! $this->isReadOnly())));
+    }
+
     public function toEmbeddedHtml(): string
     {
-        $isConcealed = $this->isConcealed();
         $isDisabled = $this->isDisabled();
         $rows = $this->getRows();
         $placeholder = $this->getPlaceholder();
@@ -85,23 +98,23 @@ class Textarea extends Field implements Contracts\CanBeLengthConstrained, HasEmb
                 'fi-autosizable' => $shouldAutosize,
             ]);
 
-        $textareaAttributes = $this->getExtraInputAttributeBag()
+        $textareaAttributes = $this->getExtraAlpineAttributeBag()
+            ->merge($this->getExtraInputAttributeBag()->getAttributes(), escape: false)
             ->merge([
+                ...$this->getAccessibilityAttributes(),
                 'autocomplete' => $this->getAutocomplete(),
                 'autofocus' => $this->isAutofocused(),
                 'cols' => $this->getCols(),
                 'disabled' => $isDisabled,
                 'id' => $this->getId(),
-                'maxlength' => (! $isConcealed) ? $this->getMaxLength() : null,
-                'minlength' => (! $isConcealed) ? $this->getMinLength() : null,
+                'maxlength' => $this->getMaxLength(),
+                'minlength' => $this->getMinLength(),
                 'placeholder' => filled($placeholder) ? e($placeholder) : null,
                 'readonly' => $this->isReadOnly(),
-                'required' => $this->isRequired() && (! $isConcealed),
+                'required' => $this->isRequired() && (! $isDisabled) && (! $this->isReadOnly()),
                 'rows' => $rows,
                 $this->applyStateBindingModifiers('wire:model') => $statePath,
             ], escape: false);
-
-        $alpineAttributes = $this->getExtraAlpineAttributeBag();
 
         ob_start(); ?>
 
@@ -124,7 +137,6 @@ class Textarea extends Field implements Contracts\CanBeLengthConstrained, HasEmb
                     data-gramm_editor="false"
                     data-enable-grammarly="false"
                 <?php } ?>
-                <?= $alpineAttributes->toHtml() ?>
                 <?= $textareaAttributes->toHtml() ?>
             ></textarea>
         </div>
@@ -145,14 +157,8 @@ class Textarea extends Field implements Contracts\CanBeLengthConstrained, HasEmb
         return [
             ...parent::getDefaultStateCasts(),
             ...($this->hasStripCharacters() ? [app(StripCharactersStateCast::class, ['characters' => $this->getStripCharacters()])] : []),
+            app(TrimStateCast::class, ['isTrimmed' => $this->isTrimmed(...)]),
         ];
-    }
-
-    public function mutateDehydratedState(mixed $state): mixed
-    {
-        $state = $this->trimState($state);
-
-        return parent::mutateDehydratedState($state);
     }
 
     public function mutateStateForValidation(mixed $state): mixed
@@ -161,11 +167,6 @@ class Textarea extends Field implements Contracts\CanBeLengthConstrained, HasEmb
         $state = $this->trimState($state);
 
         return parent::mutateStateForValidation($state);
-    }
-
-    public function mutatesDehydratedState(): bool
-    {
-        return parent::mutatesDehydratedState() || $this->isTrimmed();
     }
 
     public function mutatesStateForValidation(): bool

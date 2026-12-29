@@ -1,20 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Disabilita',
 
     'modal' => [
 
-        'heading' => 'Disabilita l\'app di autenticazione',
+        'heading' => "Disabilita l'app di autenticazione",
 
-        'description' => 'Sei sicuro di voler smettere di utilizzare l\'app di autenticazione? Disabilitare questa opzione rimuoverà un ulteriore livello di sicurezza dal tuo account.',
+        'description' => "Sei sicuro di voler smettere di utilizzare l'app di autenticazione? Disabilitare questa opzione rimuoverà un ulteriore livello di sicurezza dal tuo account.",
 
         'form' => [
+            'password' => [
+                'label' => 'Password attuale',
+                'validation_attribute' => 'password attuale',
+            ],
 
             'code' => [
 
-                'label' => 'Inserisci il codice di 6 cifre dall\'app di autenticazione',
+                'label' => "Inserisci il codice di 6 cifre dall'app di autenticazione",
 
                 'validation_attribute' => 'code',
 
@@ -57,7 +63,7 @@ return [
         'actions' => [
 
             'submit' => [
-                'label' => 'Disabilita l\'app di autenticazione',
+                'label' => "Disabilita l'app di autenticazione",
             ],
 
         ],
@@ -67,7 +73,7 @@ return [
     'notifications' => [
 
         'disabled' => [
-            'title' => 'L\'app di autenticazione è stata disabilitata',
+            'title' => "L'app di autenticazione è stata disabilitata",
         ],
 
     ],

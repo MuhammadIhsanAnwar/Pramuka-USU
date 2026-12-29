@@ -25,7 +25,7 @@ class DissociateAction extends Action
 
         $this->label(__('filament-actions::dissociate.single.label'));
 
-        $this->modalHeading(fn (): string => __('filament-actions::dissociate.single.modal.heading', ['label' => $this->getRecordTitle()]));
+        $this->modalHeading(static fn (DissociateAction $action): string => __('filament-actions::dissociate.single.modal.heading', ['label' => $action->getRecordTitle()]));
 
         $this->modalSubmitActionLabel(__('filament-actions::dissociate.single.modal.actions.dissociate.label'));
 
@@ -39,16 +39,23 @@ class DissociateAction extends Action
 
         $this->modalIcon(FilamentIcon::resolve(ActionsIconAlias::DISSOCIATE_ACTION_MODAL) ?? Heroicon::OutlinedXMark);
 
-        $this->action(function (): void {
-            $this->process(function (Model $record, Table $table): void {
+        $this->action(static function (DissociateAction $action): void {
+            $result = $action->process(static function (Model $record, Table $table): bool {
                 /** @var BelongsTo $inverseRelationship */
                 $inverseRelationship = $table->getInverseRelationshipFor($record);
 
                 $inverseRelationship->dissociate();
-                $record->save();
+
+                return $record->save();
             });
 
-            $this->success();
+            if ($result === false) {
+                $action->failure();
+
+                return;
+            }
+
+            $action->success();
         });
     }
 }

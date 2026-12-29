@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'Registrace',
@@ -48,7 +50,7 @@ return [
 
         'throttled' => [
             'title' => 'Příliš mnoho požadavků',
-            'body' => 'Zkuste to prosím znovu za :seconds sekund.',
+            'body' => 'Zkuste to prosím znovu za :seconds s.',
         ],
 
     ],

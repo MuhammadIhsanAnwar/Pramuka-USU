@@ -19,14 +19,20 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsIconAlias;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Timebox;
 use LogicException;
 use SensitiveParameter;
 
@@ -44,6 +50,7 @@ class RequestPasswordReset extends SimplePage
      */
     public ?array $data = [];
 
+    #[Unexposed]
     public function mount(): void
     {
         if (Filament::auth()->check()) {
@@ -53,6 +60,7 @@ class RequestPasswordReset extends SimplePage
         $this->form->fill();
     }
 
+    #[Exposed]
     public function request(): void
     {
         try {
@@ -64,33 +72,61 @@ class RequestPasswordReset extends SimplePage
         }
 
         $data = $this->form->getState();
+        $broker = Password::broker(Filament::getAuthPasswordBroker());
+        $credentials = $this->getCredentialsFromFormData($data);
+        $user = ($broker instanceof PasswordBroker) ? $broker->getUser($credentials) : null;
+        $canAccessPanel = (! ($user instanceof FilamentUser)) || $user->canAccessPanel(Filament::getCurrentOrDefaultPanel());
 
-        $status = Password::broker(Filament::getAuthPasswordBroker())->sendResetLink(
-            $this->getCredentialsFromFormData($data),
-            function (CanResetPassword $user, #[SensitiveParameter] string $token): void {
-                if (
-                    ($user instanceof FilamentUser) &&
-                    (! $user->canAccessPanel(Filament::getCurrentOrDefaultPanel()))
-                ) {
-                    return;
+        $status = app(Timebox::class)->call(function () use ($broker, $credentials, $canAccessPanel): string {
+            if (! $canAccessPanel) {
+                return Password::RESET_LINK_SENT;
+            }
+
+            $isTokenCreated = false;
+
+            try {
+                return $broker->sendResetLink($credentials, function (CanResetPassword $user, #[SensitiveParameter] string $token) use (&$isTokenCreated): void {
+                    $isTokenCreated = true;
+
+                    if (
+                        ($user instanceof FilamentUser) &&
+                        (! $user->canAccessPanel(Filament::getCurrentOrDefaultPanel()))
+                    ) {
+                        return;
+                    }
+
+                    if (! method_exists($user, 'notify')) {
+                        $userClass = $user::class;
+
+                        throw new LogicException("Model [{$userClass}] does not have a [notify()] method.");
+                    }
+
+                    $notification = app(ResetPasswordNotification::class, ['token' => $token]);
+                    $notification->url = Filament::getResetPasswordUrl($token, $user);
+
+                    $user->notify($notification);
+
+                    if (class_exists(PasswordResetLinkSent::class)) {
+                        event(new PasswordResetLinkSent($user));
+                    }
+                });
+            } catch (QueryException $exception) {
+                // Laravel 11 and 12 do not report SQL Server primary key violations as a `UniqueConstraintViolationException`.
+                $isUniqueConstraintViolation = ($exception instanceof UniqueConstraintViolationException)
+                    || str_contains($exception->getMessage(), 'Cannot insert duplicate key in object');
+
+                if ($isTokenCreated || (! $isUniqueConstraintViolation)) {
+                    throw $exception;
                 }
 
-                if (! method_exists($user, 'notify')) {
-                    $userClass = $user::class;
+                // A concurrent request for the same user created a token after this request checked for one.
+                return Password::RESET_THROTTLED;
+            }
+        }, (int) config('auth.timebox_duration', 200_000));
 
-                    throw new LogicException("Model [{$userClass}] does not have a [notify()] method.");
-                }
-
-                $notification = app(ResetPasswordNotification::class, ['token' => $token]);
-                $notification->url = Filament::getResetPasswordUrl($token, $user);
-
-                $user->notify($notification);
-
-                if (class_exists(PasswordResetLinkSent::class)) {
-                    event(new PasswordResetLinkSent($user));
-                }
-            },
-        );
+        if ($status === Password::RESET_THROTTLED) {
+            $status = Password::RESET_LINK_SENT;
+        }
 
         if ($status !== Password::RESET_LINK_SENT) {
             $this->getFailureNotification($status)?->send();
@@ -117,6 +153,7 @@ class RequestPasswordReset extends SimplePage
             ->danger();
     }
 
+    #[Unexposed]
     public function defaultForm(Schema $schema): Schema
     {
         return $schema
@@ -138,6 +175,7 @@ class RequestPasswordReset extends SimplePage
             ->success();
     }
 
+    #[Unexposed]
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -156,23 +194,26 @@ class RequestPasswordReset extends SimplePage
             ->autofocus();
     }
 
+    #[Unexposed]
     public function loginAction(): Action
     {
         return Action::make('login')
             ->link()
             ->label(__('filament-panels::auth/pages/password-reset/request-password-reset.actions.login.label'))
             ->icon(match (__('filament-panels::layout.direction')) {
-                'rtl' => FilamentIcon::resolve(PanelsIconAlias::PAGES_PASSWORD_RESET_REQUEST_PASSWORD_RESET_ACTIONS_LOGIN_RTL) ?? Heroicon::ArrowRight,
-                default => FilamentIcon::resolve(PanelsIconAlias::PAGES_PASSWORD_RESET_REQUEST_PASSWORD_RESET_ACTIONS_LOGIN) ?? Heroicon::ArrowLeft,
+                'rtl' => FilamentIcon::resolve(PanelsIconAlias::AUTH_PASSWORD_RESET_REQUEST_ACTIONS_LOGIN_RTL) ?? Heroicon::ArrowRight,
+                default => FilamentIcon::resolve(PanelsIconAlias::AUTH_PASSWORD_RESET_REQUEST_ACTIONS_LOGIN) ?? Heroicon::ArrowLeft,
             })
             ->url(filament()->getLoginUrl());
     }
 
+    #[Unexposed]
     public function getTitle(): string | Htmlable
     {
         return __('filament-panels::auth/pages/password-reset/request-password-reset.title');
     }
 
+    #[Unexposed]
     public function getHeading(): string | Htmlable | null
     {
         return __('filament-panels::auth/pages/password-reset/request-password-reset.heading');
@@ -200,6 +241,7 @@ class RequestPasswordReset extends SimplePage
         return true;
     }
 
+    #[Unexposed]
     public function getSubheading(): string | Htmlable | null
     {
         if (! filament()->hasLogin()) {
@@ -209,6 +251,7 @@ class RequestPasswordReset extends SimplePage
         return $this->loginAction;
     }
 
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -219,6 +262,7 @@ class RequestPasswordReset extends SimplePage
             ]);
     }
 
+    #[Unexposed]
     public function getFormContentComponent(): Component
     {
         return Form::make([EmbeddedSchema::make('form')])

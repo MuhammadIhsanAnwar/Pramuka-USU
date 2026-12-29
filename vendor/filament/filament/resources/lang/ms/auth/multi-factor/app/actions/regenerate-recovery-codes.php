@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Jana semula kod pemulihan',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Atau, masukkan kata laluan semasa anda',
+                'label' => 'Masukkan kata laluan semasa anda',
 
                 'validation_attribute' => 'kata laluan',
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'actions' => [
@@ -8,6 +10,10 @@ return [
             'label' => 'Filter',
         ],
 
+    ],
+
+    'filter' => [
+        'label' => 'Filtrovať dáta grafu',
     ],
 
     'filters' => [
@@ -24,6 +30,10 @@ return [
 
         ],
 
+    ],
+
+    'empty' => [
+        'heading' => 'Žiadne dáta na zobrazenie',
     ],
 
 ];

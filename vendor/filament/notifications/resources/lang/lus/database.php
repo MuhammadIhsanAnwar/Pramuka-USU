@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'Hriattîrna',
+
+        'unread_label' => 'Hriattîrna chhiar loh',
 
         'actions' => [
 

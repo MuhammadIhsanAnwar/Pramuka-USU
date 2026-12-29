@@ -31,27 +31,27 @@ class ImageExtension extends BaseImage
             ...parent::addAttributes(),
             'id' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('data-id') ?: null,
-                'renderHTML' => fn ($attributes) => ['data-id' => $attributes->id ?? null],
+                'renderHTML' => fn ($attributes): array => ['data-id' => $attributes->id ?? null],
             ],
             'width' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('width') ?: $this->getStyleValue($DOMNode, 'width'),
-                'renderHTML' => function ($attributes) {
+                'renderHTML' => function ($attributes): array {
                     $width = $this->sanitizeStyleLength($attributes->width ?? null);
 
                     return [
                         'width' => $width,
-                        'style' => filled($width) ? "width: {$width}" : null,
+                        'style' => filled($width) ? "width: {$this->normalizeStyleLength($width)}" : null,
                     ];
                 },
             ],
             'height' => [
                 'parseHTML' => fn ($DOMNode) => $DOMNode->getAttribute('height') ?: $this->getStyleValue($DOMNode, 'height'),
-                'renderHTML' => function ($attributes) {
+                'renderHTML' => function ($attributes): array {
                     $height = $this->sanitizeStyleLength($attributes->height ?? null);
 
                     return [
                         'height' => $height,
-                        'style' => filled($height) ? "height: {$height}" : null,
+                        'style' => filled($height) ? "height: {$this->normalizeStyleLength($height)}" : null,
                     ];
                 },
             ],
@@ -88,5 +88,12 @@ class ImageExtension extends BaseImage
         return preg_match('/^\d+(?:\.\d+)?(?:%|px|em|rem|vw|vh|vmin|vmax|pt|pc|cm|mm|in|ch|ex)?$/i', $value)
             ? $value
             : null;
+    }
+
+    protected function normalizeStyleLength(string $value): string
+    {
+        return preg_match('/^\d+(?:\.\d+)?$/', $value)
+            ? "{$value}px"
+            : $value;
     }
 }

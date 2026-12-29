@@ -1,202 +1,172 @@
-# COSE Library for PHP
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Spomky-Labs/brand/main/4-Web/svg/marques-de-projet/marque-cose-inverse.svg">
+  <img alt="COSE" width="141" height="48" src="https://raw.githubusercontent.com/Spomky-Labs/brand/main/4-Web/svg/marques-de-projet/marque-cose-couleur.svg">
+</picture>
+
+COSE signing, encryption and key management.
 
 [![CI](https://github.com/web-auth/cose-lib/actions/workflows/ci.yml/badge.svg)](https://github.com/web-auth/cose-lib/actions/workflows/ci.yml)
 [![Latest Stable Version](https://poser.pugx.org/web-auth/cose-lib/v)](https://packagist.org/packages/web-auth/cose-lib)
 [![Total Downloads](https://poser.pugx.org/web-auth/cose-lib/downloads)](https://packagist.org/packages/web-auth/cose-lib)
 [![License](https://poser.pugx.org/web-auth/cose-lib/license)](https://packagist.org/packages/web-auth/cose-lib)
 
-**CBOR Object Signing and Encryption (COSE) for PHP** is a comprehensive library that provides full support for COSE operations including signing, encryption, and MAC (Message Authentication Code) operations.
+**CBOR Object Signing and Encryption (COSE) for PHP**: signing, MAC, encryption and key management over the COSE
+messages of [spomky-labs/cbor-php](https://github.com/Spomky-Labs/cbor-php), with the header rules and the
+cryptographic structures of RFC 9052 applied for you. Used by WebAuthn / FIDO2 relying parties, by verifiers of the
+EU Digital COVID Certificate, and wherever a CBOR Web Token or a COSE message has to be produced or checked.
 
 This library implements:
 - **[RFC 9052](https://datatracker.ietf.org/doc/html/rfc9052)** - COSE: Structures and Process
-- **[RFC 9053](https://datatracker.ietf.org/doc/html/rfc9053)** - COSE: Initial Algorithms
+- **[RFC 9053](https://datatracker.ietf.org/doc/html/rfc9053)** - COSE: Initial Algorithms (signatures, HMAC, AES-CBC-MAC, the
+  AEAD content encryption algorithms, the key management algorithms (direct, HKDF, AES Key Wrap, ECDH) and the key
+  types)
+- **[RFC 8230](https://datatracker.ietf.org/doc/html/rfc8230)** - RSASSA-PSS (PS256, PS384, PS512) and the RSA key type
+- **[RFC 8812](https://datatracker.ietf.org/doc/html/rfc8812)** - RSASSA-PKCS1-v1_5 (RS256, RS384, RS512, RS1) and
+  ECDSA with secp256k1 (ES256K)
+- **[RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html)** - COSE: Fully-Specified Algorithms
+- **[RFC 9596](https://www.rfc-editor.org/rfc/rfc9596.html)** - COSE "typ" (type) Header Parameter
+- **[RFC 9597](https://www.rfc-editor.org/rfc/rfc9597.html)** - CWT Claims in COSE Headers
+- **[RFC 9054](https://www.rfc-editor.org/rfc/rfc9054.html)** - COSE: Hash Algorithms
+- **[RFC 9679](https://www.rfc-editor.org/rfc/rfc9679.html)** - COSE Key Thumbprint
+- **[RFC 9360](https://www.rfc-editor.org/rfc/rfc9360.html)** - COSE: Header Parameters for Carrying and Referencing
+  X.509 Certificates
+- **[RFC 9995](https://www.rfc-editor.org/rfc/rfc9995.html)** - COSE Hash Envelope
+- **[RFC 9338](https://www.rfc-editor.org/rfc/rfc9338.html)** - COSE: Countersignatures (version 2, labels 11 and 12)
+- **[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)** - ML-DSA for JOSE and COSE: ML-DSA-44/65/87 and the
+  AKP key type
+- **[RFC 9942](https://www.rfc-editor.org/rfc/rfc9942.html)** - COSE Receipts: the `receipts`, `vds` and `vdp` header
+  parameters and the `RFC9162_SHA256` verifiable data structure
+- **[RFC 9921](https://www.rfc-editor.org/rfc/rfc9921.html)** - COSE Header Parameter for Timestamp Tokens as
+  Defined in RFC 3161: `3161-ttc` and `3161-ctt`, carried and bound to the message, not validated
 
-## Features
-
-✅ **Complete COSE Tag Support**
-- COSE_Sign1 (tag 18) - Single signature
-- COSE_Sign (tag 98) - Multiple signatures
-- COSE_Encrypt0 (tag 16) - Single recipient encryption
-- COSE_Encrypt (tag 96) - Multiple recipients encryption
-- COSE_Mac0 (tag 17) - MAC without recipients
-- COSE_Mac (tag 97) - MAC with recipients
-
-✅ **Cryptographic Algorithms**
-- **Signatures**: ECDSA (ES256, ES384, ES512, ES256K), EdDSA (Ed25519, Ed448), RSA (RS256/384/512, PS256/384/512)
-- **MAC**: HMAC with SHA-256/384/512
-- Compatible with WebAuthn, FIDO2, and digital COVID certificates
-
-✅ **Modern PHP**
-- PHP 8.1+ with strict types
-- Full type safety and PHPStan compliance
-- Comprehensive test coverage
+Every identifier the library ships is listed with the RFC section that defines it in
+[Supported Algorithms](https://docs.spomky-labs.com/cose/latest/algorithms/), and a test keeps that list in step with the classes and with the IANA
+registry.
 
 ## Installation
 
-Install the library with Composer:
-
 ```bash
-composer require web-auth/cose-lib
+composer require web-auth/cose-lib "spomky-labs/cbor-php:^3.4"
 ```
 
-For COSE tag support (Sign, Encrypt, Mac operations), also install:
-
-```bash
-composer require spomky-labs/cbor-php
-```
+PHP 8.1 or later, with `ext-openssl`; `ext-sodium` for Ed25519, `ext-gmp` or `ext-bcmath` recommended. The
+platform-dependent algorithms (Ed448, the Brainpool curves, AES-CCM, ChaCha20/Poly1305, SHAKE, and ML-DSA, which
+needs PHP 8.4 and OpenSSL 3.5 at runtime) each expose an `isSupported()`. See [Installation](https://docs.spomky-labs.com/cose/latest/introduction/installation/).
 
 ## Quick Start
 
-### Verifying a COSE_Sign1 Signature
+Verifying a `COSE_Sign1`: the message class is cbor-php's, the header rules and the `Sig_structure` are this
+library's:
 
 ```php
 use CBOR\Decoder;
-use CBOR\OtherObject\OtherObjectManager;
+use CBOR\ListObject;
+use CBOR\OtherObject\NullObject;
 use CBOR\StringStream;
-use CBOR\Tag\TagManager;
-use Cose\Signature\CoseSign1Tag;
+use CBOR\Tag\CoseSign1Tag;
+use Cose\Algorithm\Signature\ECDSA\ES256;
+use Cose\Key\Ec2Key;
 use Cose\Signature\Signature1;
+use Cose\Structure\CoseHeaders;
 
-// Setup decoder with COSE tag support
-$tagManager = TagManager::create()->add(CoseSign1Tag::class);
-$decoder = Decoder::create($tagManager, OtherObjectManager::create());
+// The key of the signer you trust, and the algorithm you expect it to be used with.
+$key = Ec2Key::create($theCoseKeyYouPinned);
+$algorithm = ES256::create();
+// The protected header labels this application knows how to process (1 = alg, 2 = crit).
+$understoodLabels = [1, 2];
 
-// Decode COSE_Sign1 message
-$stream = new StringStream($encodedData);
-$coseSign1 = $decoder->decode($stream);
+// cbor-php 3.4.0 registers the six COSE tags in the default decoder: tag 18 resolves on its own.
+$coseSign1 = Decoder::create()->decode(new StringStream($encodedData));
+if (! $coseSign1 instanceof CoseSign1Tag) {
+    throw new RuntimeException('Not a COSE_Sign1 message');
+}
 
-// Extract components
-$protectedHeader = $coseSign1->getProtectedHeader();
+// cbor-php carries the header buckets; this library reads them the way RFC 9052 defines them.
+$headers = CoseHeaders::fromMessage($coseSign1);
+
+// RFC 9052 §3.1: bind the signature to the algorithm the protected header declares.
+// The label is matched by type as well as by value, so the text string "1", a different label under §1.5,
+// never answers a lookup for the integer label 1.
+$alg = $headers->getProtectedHeaderParameter(1);
+if ($alg === null || (int) $alg->normalize() !== $algorithm::identifier()) {
+    throw new RuntimeException('Unexpected or missing "alg" in the protected header');
+}
+
+// RFC 9052 §3.1: every parameter listed in "crit" must be processed, or the message must be rejected.
+$crit = $headers->getProtectedHeaderParameter(2);
+if ($crit !== null) {
+    if (! $crit instanceof ListObject) {
+        throw new RuntimeException('"crit" is not an array');
+    }
+    foreach ($crit as $label) {
+        if (! in_array((int) $label->normalize(), $understoodLabels, true)) {
+            throw new RuntimeException('Unsupported critical header parameter');
+        }
+    }
+}
+
+// RFC 9052 §4.2: a nil payload is detached and the application supplies the content itself.
 $payload = $coseSign1->getPayload();
-$signature = $coseSign1->getSignature();
+if ($payload instanceof NullObject) {
+    throw new RuntimeException('The payload is detached; supply it from the application');
+}
 
-// Create signature structure for verification
-$sigStructure = Signature1::create($protectedHeader, $payload);
-
-// Verify (example with OpenSSL)
-$isValid = openssl_verify(
-    (string) $sigStructure,
-    $derSignature,
-    $publicKey,
-    'sha256'
-);
+// Verify the Sig_structure the signature covers
+$sigStructure = Signature1::create($coseSign1->getProtectedHeader(), $payload);
+$isValid = $algorithm->verify((string) $sigStructure, $key, $coseSign1->getSignature()->getValue());
 ```
 
-### Creating a COSE_Sign1 Message
+> [!IMPORTANT]
+> The library verifies signatures; it does not decide what a message is allowed to say. Checking that `alg` is the one
+> expected for that key, and refusing any `crit` label the application does not process, are the caller's
+> responsibility ([RFC 9052 §3.1](https://datatracker.ietf.org/doc/html/rfc9052#section-3.1)); the snippet above is
+> the shape they take. `tests/Signature/DocumentedVerifierTest.php` runs exactly this code.
 
-```php
-use CBOR\ByteStringObject;
-use CBOR\MapItem;
-use CBOR\MapObject;
-use CBOR\NegativeIntegerObject;
-use CBOR\UnsignedIntegerObject;
-use Cose\Signature\CoseSign1Tag;
-
-// Define headers
-$protectedHeader = MapObject::create([
-    MapItem::create(
-        UnsignedIntegerObject::create(1), // alg
-        NegativeIntegerObject::create(-7) // ES256
-    ),
-]);
-
-$unprotectedHeader = MapObject::create([
-    MapItem::create(
-        UnsignedIntegerObject::create(4), // kid
-        ByteStringObject::create('my-key-id')
-    ),
-]);
-
-// Create COSE_Sign1
-$coseSign1 = CoseSign1Tag::create(
-    $protectedHeader,
-    $unprotectedHeader,
-    ByteStringObject::create('Message to sign'),
-    ByteStringObject::create($signatureBytes)
-);
-
-// Encode to CBOR
-$encoded = (string) $coseSign1;
-```
+Signing is the same structure the other way round; [`examples/01-sign1.php`](examples/01-sign1.php) is the whole
+round trip, key generation included, and [Signing and Verifying](https://docs.spomky-labs.com/cose/latest/signing/) explains each step.
 
 ## Documentation
 
-- **[Usage Guide](doc/Usage.md)** - Complete documentation with examples
-- **[RFC 9052](https://datatracker.ietf.org/doc/html/rfc9052)** - COSE Structures
-- **[RFC 9053](https://datatracker.ietf.org/doc/html/rfc9053)** - COSE Algorithms
+The official documentation is available as **<https://docs.spomky-labs.com/cose/>**, one version per maintained branch of
+the library. It covers the messages and their headers, signing and verifying, message authentication codes,
+encryption and key management, the keys, every algorithm identifier with its RFC reference, and the header parameters
+of RFC 9360, 9995, 9942 and 9921.
 
-## Use Cases
+Start with [Signing and verifying](https://docs.spomky-labs.com/cose/latest/signing/) and, before you rely on a
+verification that returned `true`, with
+[What the application must check](https://docs.spomky-labs.com/cose/latest/signing/what-the-application-must-check/).
+[Security recommendations](https://docs.spomky-labs.com/cose/latest/introduction/security-recommendations/) collects in one
+page every decision the library leaves to you.
 
-This library is perfect for:
+The pages live in [Spomky-Labs/docs](https://github.com/Spomky-Labs/docs/tree/main/projects/cose), one directory per
+version of the library; corrections are welcome there.
 
-- 🏥 **Digital Health Certificates** - COVID-19 vaccination passes (EU Digital COVID Certificate)
-- 🔐 **WebAuthn/FIDO2** - Authenticator attestation and assertion signatures
-- 📱 **IoT Security** - Secure messaging for constrained devices
-- 🌐 **Web PKI** - CBOR-based certificate chains
-- 📄 **Document Signing** - Compact digital signatures
+[`examples/`](examples/README.md) holds a runnable program per topic, and [RELEASES.md](RELEASES.md) the supported
+branches and what changed in each release.
 
-## Supported Algorithms
+## What to know before relying on it
 
-### Signature Algorithms
-
-| Algorithm | Identifier | Description |
-|-----------|------------|-------------|
-| ES256 | -7 | ECDSA with SHA-256 |
-| ES384 | -35 | ECDSA with SHA-384 |
-| ES512 | -36 | ECDSA with SHA-512 |
-| ES256K | -47 | ECDSA with secp256k1 |
-| EdDSA | -8 | EdDSA |
-| Ed25519 | - | EdDSA with Curve25519 |
-| RS256 | -257 | RSASSA-PKCS1-v1_5 with SHA-256 |
-| RS384 | -258 | RSASSA-PKCS1-v1_5 with SHA-384 |
-| RS512 | -259 | RSASSA-PKCS1-v1_5 with SHA-512 |
-| PS256 | -37 | RSASSA-PSS with SHA-256 |
-| PS384 | -38 | RSASSA-PSS with SHA-384 |
-| PS512 | -39 | RSASSA-PSS with SHA-512 |
-
-### MAC Algorithms
-
-| Algorithm | Identifier | Description |
-|-----------|------------|-------------|
-| HS256 | 5 | HMAC with SHA-256 |
-| HS384 | 6 | HMAC with SHA-384 |
-| HS512 | 7 | HMAC with SHA-512 |
-| HS256/64 | 4 | HMAC with SHA-256 truncated to 64 bits |
-
-## Testing
-
-Run the test suite with:
-
-```bash
-composer test
-```
-
-Or using Castor:
-
-```bash
-castor phpunit
-```
-
-The library includes comprehensive tests including:
-- Unit tests for all COSE tag types
-- Integration tests with real cryptographic operations
-- COVID-19 certificate verification examples
-- Test fixtures with actual certificates
-
-## Requirements
-
-- PHP 8.1 or higher
-- ext-json
-- ext-openssl
-- brick/math
-- spomky-labs/pki-framework
-- spomky-labs/cbor-php (for COSE tag support)
+- **The library verifies, it does not decide.** Binding `alg`, processing `crit`, validating a certificate chain,
+  fetching an `x5u` or a `payload-location`, trusting the issuer of a receipt or a timestamp, comparing header claims with payload
+  claims: all of that is the application's, and the documentation says so wherever it applies. No chain is
+  validated, no URI is fetched and no trust is established by this library.
+- **Weak-but-needed algorithms warn until acknowledged.** `RS1` (SHA-1), the non-standard `Ed256`/`Ed512`, an HMAC
+  key shorter than the hash output and an RSA modulus below 2048 bits emit an `E_USER_WARNING` today and will throw
+  in the next major version; each has an explicit acknowledgement, see [Algorithms](https://docs.spomky-labs.com/cose/latest/algorithms/insecure-algorithms/)
+  and [Keys](https://docs.spomky-labs.com/cose/latest/keys/).
+- **ES256 (-7) and EdDSA (-8) stay first-class** although RFC 9864 marks them *Deprecated* at IANA: WebAuthn
+  authenticators emit them and will for years. Register the fully-specified identifiers next to them.
+- **Key restrictions (`alg`, `key_ops`) are enforced by default** by the content encryption and key management
+  algorithms, opt-in for signatures and MACs so that existing keys keep working.
 
 ## Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](doc/Contributing.md) for details.
+Contributions are welcome! Please see [CONTRIBUTING.md](.github/CONTRIBUTING.md) for details. The test suite runs
+with `castor phpunit` in the project QA container, or `composer test` on a host that provides PHPUnit 11 as
+`phpunit-11`; see [Running the test suite](https://docs.spomky-labs.com/cose/latest/introduction/installation/#running-the-test-suite).
 
-For security vulnerabilities, please email **security [at] spomky-labs.com** instead of using the issue tracker.
+For security vulnerabilities, do not open an issue: report them privately through GitHub private vulnerability
+reporting or by e-mail to **security [at] spomky-labs.com**. See [SECURITY.md](SECURITY.md).
 
 ## Support
 

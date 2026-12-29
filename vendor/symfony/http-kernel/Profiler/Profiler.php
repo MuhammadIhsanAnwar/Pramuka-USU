@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Exception\ConflictingHeadersException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollectorInterface;
+use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
 use Symfony\Component\HttpKernel\DataCollector\LoggerDataCollector;
 use Symfony\Contracts\Service\ResetInterface;
@@ -104,6 +105,14 @@ class Profiler implements ResetInterface
             $profile->setHasErrors(true);
         }
 
+        if (!$profile->hasDump()
+            && $profile->hasCollector('dump')
+            && ($logger = $profile->getCollector('dump')) instanceof DumpDataCollector
+            && $logger->getDumpsCount() > 0
+        ) {
+            $profile->setHasDump(true);
+        }
+
         if (!($ret = $this->storage->write($profile)) && null !== $this->logger) {
             $this->logger->warning('Unable to store the profiler information.', ['configured_storage' => $this->storage::class]);
         }
@@ -139,7 +148,7 @@ class Profiler implements ResetInterface
      */
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): ?Profile
     {
-        if (false === $this->enabled) {
+        if (!$this->enabled) {
             return null;
         }
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Configurează',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Parola curentă',
+                'validation_attribute' => 'parola curentă',
+            ],
 
             'code' => [
 

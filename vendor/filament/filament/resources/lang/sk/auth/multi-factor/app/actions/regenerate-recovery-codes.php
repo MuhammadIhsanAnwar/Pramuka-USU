@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Obnoviť obnovovacie kódy',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'Alebo zadajte svoje aktuálne heslo',
+                'label' => 'Zadajte svoje aktuálne heslo',
 
                 'validation_attribute' => 'heslo',
 

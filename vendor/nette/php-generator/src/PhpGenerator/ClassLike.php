@@ -8,34 +8,44 @@
 namespace Nette\PhpGenerator;
 
 use Nette;
-use function array_map, func_num_args, is_object, str_contains, strtolower;
+use function func_num_args, is_object;
 
 
 /**
- * Base definition of class, interface, trait or enum type.
+ * Base for class, interface, trait, and enum definitions.
  */
 abstract class ClassLike
 {
 	use Traits\CommentAware;
 	use Traits\AttributeAware;
 
-	#[\Deprecated('Use Visibility::Public')]
-	public const VisibilityPublic = Visibility::Public,
-		VISIBILITY_PUBLIC = Visibility::Public;
+	#[\Deprecated('Use Visibility::Public', since: '4.0.10')]
+	public const VisibilityPublic = Visibility::Public;
 
-	#[\Deprecated('Use Visibility::Protected')]
-	public const VisibilityProtected = Visibility::Protected,
-		VISIBILITY_PROTECTED = Visibility::Protected;
+	#[\Deprecated('Use Visibility::Public', since: '4.0.1')]
+	public const VISIBILITY_PUBLIC = Visibility::Public;
 
-	#[\Deprecated('Use Visibility::Private')]
-	public const VisibilityPrivate = Visibility::Private,
-		VISIBILITY_PRIVATE = Visibility::Private;
+	#[\Deprecated('Use Visibility::Protected', since: '4.0.10')]
+	public const VisibilityProtected = Visibility::Protected;
+
+	#[\Deprecated('Use Visibility::Protected', since: '4.0.1')]
+	public const VISIBILITY_PROTECTED = Visibility::Protected;
+
+	#[\Deprecated('Use Visibility::Private', since: '4.0.10')]
+	public const VisibilityPrivate = Visibility::Private;
+
+	#[\Deprecated('Use Visibility::Private', since: '4.0.1')]
+	public const VISIBILITY_PRIVATE = Visibility::Private;
 
 	private ?PhpNamespace $namespace;
 	private ?string $name;
 
 
-	/** @param class-string|object  $class */
+	/**
+	 * Creates an instance from a class reflection.
+	 * @param  class-string|object  $class
+	 * @param  bool  $withBodies  load method bodies (requires nikic/php-parser)
+	 */
 	public static function from(string|object $class, bool $withBodies = false): static
 	{
 		$instance = (new Factory)
@@ -50,6 +60,9 @@ abstract class ClassLike
 	}
 
 
+	/**
+	 * Creates an instance by parsing PHP source code containing a class definition.
+	 */
 	public static function fromCode(string $code): static
 	{
 		$instance = (new Factory)
@@ -97,7 +110,7 @@ abstract class ClassLike
 
 	public function setName(?string $name): static
 	{
-		if ($name !== null && (!Helpers::isIdentifier($name) || isset(Helpers::Keywords[strtolower($name)]))) {
+		if ($name !== null && (!Helpers::isIdentifier($name) || Helpers::isKeyword($name))) {
 			throw new Nette\InvalidArgumentException("Value '$name' is not valid class name.");
 		}
 
@@ -112,6 +125,9 @@ abstract class ClassLike
 	}
 
 
+	/**
+	 * Returns the fully qualified name including namespace, or just the short name if no namespace is set.
+	 */
 	public function getFullName(): ?string
 	{
 		return $this->name && ($namespace = $this->namespace?->getName())
@@ -148,7 +164,7 @@ abstract class ClassLike
 	protected function validateNames(array $names): void
 	{
 		foreach ($names as $name) {
-			if (!Helpers::isNamespaceIdentifier($name, allowLeadingSlash: true)) {
+			if (!Helpers::isNamespaceIdentifier($name, allowLeadingSlash: true) || Helpers::isKeyword($name)) {
 				throw new Nette\InvalidArgumentException("Value '$name' is not valid class name.");
 			}
 		}

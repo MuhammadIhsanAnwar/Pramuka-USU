@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Query builder',
@@ -20,6 +22,7 @@ return [
 
             'block' => [
                 'label' => 'OR condition',
+                'picker_group' => 'Logic',
                 'or' => 'OR',
             ],
 

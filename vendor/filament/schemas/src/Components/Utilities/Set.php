@@ -1,12 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Schemas\Components\Utilities;
 
 use Filament\Schemas\Components\Component;
 
 class Set
 {
-    protected bool $shouldSkipComponentsChildContainersWhileSearching = true;
+    protected bool $shouldSkipComponentsChildSchemasWhileSearching = true;
 
     public function __construct(
         protected Component $component,
@@ -24,14 +26,17 @@ class Set
                 $path,
                 withHidden: true,
                 withAbsoluteStatePath: true,
-                skipComponentsChildContainersWhileSearching: $this->shouldSkipComponentsChildContainersWhileSearching ? [$this->component] : [],
+                skipComponentsChildContainersWhileSearching: $this->shouldSkipComponentsChildSchemasWhileSearching ? [$this->component] : [],
             );
 
         $state = $this->component->evaluate($state);
 
-        if ($component) {
+        if ($component instanceof Component) {
             $component->state($state);
-            $shouldCallUpdatedHooks && $component->callAfterStateUpdated();
+
+            if ($shouldCallUpdatedHooks) {
+                $component->callAfterStateUpdated();
+            }
         } else {
             data_set($livewire, $path, $state);
 
@@ -41,10 +46,18 @@ class Set
         return $state;
     }
 
-    public function skipComponentsChildContainersWhileSearching(bool $condition = true): static
+    public function skipComponentsChildSchemasWhileSearching(bool $condition = true): static
     {
-        $this->shouldSkipComponentsChildContainersWhileSearching = $condition;
+        $this->shouldSkipComponentsChildSchemasWhileSearching = $condition;
 
         return $this;
+    }
+
+    /**
+     * @deprecated Use `skipComponentsChildSchemasWhileSearching()` instead.
+     */
+    public function skipComponentsChildContainersWhileSearching(bool $condition = true): static
+    {
+        return $this->skipComponentsChildSchemasWhileSearching($condition);
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Forms\Commands\FileGenerators;
 
 use Filament\Actions\Action;
@@ -140,9 +142,17 @@ class RichContentCustomBlockClassGenerator extends ClassGenerator
         $method->addParameter('config')
             ->setType('array');
 
+        $this->configureToPreviewHtmlMethod($method);
+    }
+
+    protected function configureToPreviewHtmlMethod(Method $method): void
+    {
         $this->configureToPreviewMethod($method);
     }
 
+    /**
+     * @deprecated Use `configureToPreviewHtmlMethod()` instead.
+     */
     protected function configureToPreviewMethod(Method $method): void {}
 
     protected function addToHtmlMethodToClass(ClassType $class): void

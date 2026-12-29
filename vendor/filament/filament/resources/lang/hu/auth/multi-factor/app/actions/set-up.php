@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Bekapcsolás',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Jelenlegi jelszó',
+                'validation_attribute' => 'jelenlegi jelszó',
+            ],
 
             'code' => [
 

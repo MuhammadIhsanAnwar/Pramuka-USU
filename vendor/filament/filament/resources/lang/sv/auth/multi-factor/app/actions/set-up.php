@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Konfigurera',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Nuvarande lösenord',
+                'validation_attribute' => 'nuvarande lösenord',
+            ],
 
             'code' => [
 

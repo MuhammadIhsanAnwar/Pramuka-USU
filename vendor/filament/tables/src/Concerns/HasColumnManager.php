@@ -2,15 +2,13 @@
 
 namespace Filament\Tables\Concerns;
 
-use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Components\Component;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\ColumnGroup;
 use LogicException;
 
-/**
- * @property-read Schema $toggleTableColumnForm
- */
 trait HasColumnManager
 {
     public const TABLE_COLUMN_MANAGER_GROUP_TYPE = 'group';
@@ -32,8 +30,9 @@ trait HasColumnManager
      */
     protected ?array $tableColumnsToggleStateByName = null;
 
-    protected ?bool $hasReorderableTableColumns = null;
+    protected ?bool $cachedHasReorderableTableColumns = null;
 
+    #[Unexposed]
     public function initTableColumnManager(): void
     {
         if ($this->getTable()->hasColumnsLayout()) {
@@ -47,9 +46,23 @@ trait HasColumnManager
         $this->applyTableColumnManager();
     }
 
+    #[Unexposed]
+    public function renderingHasColumnManager(): void
+    {
+        if ($this->getTable()->hasColumnsLayout()) {
+            return;
+        }
+
+        // Column visibility and labels can depend on filters and other properties that are only filled or updated after the column manager is initialized, so they are synced again before rendering.
+        $this->cachedDefaultTableColumnState = null;
+
+        $this->applyTableColumnManager();
+    }
+
     /**
      * @return array<int, array{type: string, name: string, label: string, isHidden: bool, isToggled: bool, isToggleable: bool, isToggledHiddenByDefault: ?bool, columns?: array<int, array{type: string, name: string, label: string, isHidden: bool, isToggled: bool, isToggleable: bool, isToggledHiddenByDefault: ?bool}>}>
      */
+    #[Unexposed]
     public function getDefaultTableColumnState(): array
     {
         return $this->cachedDefaultTableColumnState ??= collect($this->getTable()->getColumnsLayout())
@@ -66,6 +79,7 @@ trait HasColumnManager
     /**
      * @deprecated Use `applyTableColumnManager()` instead.
      */
+    #[Unexposed]
     public function updatedToggledTableColumns(): void
     {
         $this->applyTableColumnManager();
@@ -74,6 +88,7 @@ trait HasColumnManager
     /**
      * @param  array<int, array{type: string, name: string, label: string, isHidden: bool, isToggled: bool, isToggleable: bool, isToggledHiddenByDefault: ?bool, columns?: array<int, array{type: string, name: string, label: string, isHidden: bool, isToggled: bool, isToggleable: bool, isToggledHiddenByDefault: ?bool}>}>|null  $state
      */
+    #[Exposed]
     public function applyTableColumnManager(?array $state = null, bool $wasReordered = false): void
     {
         if (filled($state)) {
@@ -84,13 +99,23 @@ trait HasColumnManager
             }
         }
 
-        $this->hasReorderableTableColumns() && session()->get($this->getHasReorderedTableColumnsSessionKey())
-            ? $this->syncReorderableColumnsFromDefaultTableColumnState()
-            : $this->syncStaticColumnsFromTableColumnState();
+        if (
+            $this->hasReorderableTableColumns() &&
+            (
+                $this->getTable()->persistsColumnsInSession()
+                    ? session()->get($this->getHasReorderedTableColumnsSessionKey())
+                    : ($wasReordered || $this->hasReorderedTableColumns())
+            )
+        ) {
+            $this->syncReorderableColumnsFromDefaultTableColumnState();
+        } else {
+            $this->syncStaticColumnsFromTableColumnState();
+        }
 
         $this->persistTableColumns();
     }
 
+    #[Exposed]
     public function resetTableColumnManager(): void
     {
         $this->setTableColumns($this->getDefaultTableColumnState());
@@ -142,31 +167,30 @@ trait HasColumnManager
         return $this->tableColumnsToggleStateByName = $map;
     }
 
+    #[Unexposed]
     public function isTableColumnToggledHidden(string $name): bool
     {
         return ! ($this->getTableColumnsToggleStateByName()[$name] ?? false);
     }
 
     /**
-     * @deprecated Use `getTableColumnManagerSessionKey()` instead.
+     * @deprecated Use `getTableColumnsSessionKey()` instead.
      */
     protected function getToggledTableColumnsSessionKey(): string
     {
         return $this->getTableColumnsSessionKey();
     }
 
+    #[Unexposed]
     public function getTableColumnsSessionKey(): string
     {
-        $table = md5($this::class);
-
-        return "tables.{$table}_columns";
+        return $this->getTableSessionKey('columns');
     }
 
+    #[Unexposed]
     public function getHasReorderedTableColumnsSessionKey(): string
     {
-        $table = md5($this::class);
-
-        return "tables.{$table}_has_reordered_columns";
+        return $this->getTableSessionKey('has_reordered_columns');
     }
 
     /**
@@ -174,6 +198,10 @@ trait HasColumnManager
      */
     protected function loadTableColumnsFromSession(): array
     {
+        if (! $this->getTable()->persistsColumnsInSession()) {
+            return $this->getDefaultTableColumnState();
+        }
+
         return session()->get(
             $this->getTableColumnsSessionKey(),
             $this->getDefaultTableColumnState(),
@@ -185,16 +213,20 @@ trait HasColumnManager
         if ($this->getTable()->persistsColumnsInSession()) {
             session()->put(
                 $this->getTableColumnsSessionKey(),
-                $this->tableColumns
+                $this->tableColumns,
             );
         }
     }
 
     protected function persistHasReorderedTableColumns(bool $wasReordered = false): void
     {
+        if (! $this->getTable()->persistsColumnsInSession()) {
+            return;
+        }
+
         session()->put(
             $this->getHasReorderedTableColumnsSessionKey(),
-            $wasReordered || $this->hasReorderedTableColumns()
+            $wasReordered || $this->hasReorderedTableColumns(),
         );
     }
 
@@ -242,8 +274,8 @@ trait HasColumnManager
             'columns' => array_values(
                 array_map(
                     fn (Column $column): array => $this->mapTableColumnToArray($column),
-                    $group->getColumns()
-                )
+                    $group->getColumns(),
+                ),
             ),
         ];
     }
@@ -343,7 +375,7 @@ trait HasColumnManager
 
         $syncedItem['columns'] = $this->syncGroupFromDefaultTableColumnState(
             $syncedItem['columns'],
-            $matchingItem['columns'] ?? []
+            $matchingItem['columns'] ?? [],
         );
 
         if (empty($syncedItem['columns'])) {
@@ -375,7 +407,7 @@ trait HasColumnManager
         $syncedItem['columns'] = collect($item['columns'])
             ->map(fn (array $item) => $this->syncItemFromTableColumnState(
                 $item,
-                $matchingItem['columns'] ?? []
+                $matchingItem['columns'] ?? [],
             ))
             ->all();
 
@@ -407,7 +439,7 @@ trait HasColumnManager
             ->all();
 
         $newColumnsToAdd = collect($defaultColumns)
-            ->reject(fn (array $column) => in_array($column['name'], $existingNames))
+            ->reject(fn (array $column): bool => in_array($column['name'], $existingNames))
             ->values();
 
         return $updatedColumns
@@ -452,11 +484,11 @@ trait HasColumnManager
     protected function getNewDefaultColumnStateItems(array $defaultState): array
     {
         $existingKeys = collect($this->tableColumns)
-            ->map(fn (array $item) => $item['type'] . ':' . $item['name'])
+            ->map(fn (array $item): string => $item['type'] . ':' . $item['name'])
             ->all();
 
         return collect($defaultState)
-            ->reject(fn (array $item) => in_array($item['type'] . ':' . $item['name'], $existingKeys))
+            ->reject(fn (array $item): bool => in_array($item['type'] . ':' . $item['name'], $existingKeys))
             ->values()
             ->all();
     }
@@ -470,14 +502,14 @@ trait HasColumnManager
     {
         return collect($items)
             ->first(
-                fn (array $candidate) => $candidate['type'] === $item['type'] &&
-                $candidate['name'] === $item['name']
+                fn (array $candidate): bool => $candidate['type'] === $item['type'] &&
+                $candidate['name'] === $item['name'],
             );
     }
 
     protected function hasReorderableTableColumns(): bool
     {
-        return $this->hasReorderableTableColumns ??= $this->getTable()->hasReorderableColumns();
+        return $this->cachedHasReorderableTableColumns ??= $this->getTable()->hasReorderableColumns();
     }
 
     protected function hasReorderedTableColumns(): bool
@@ -486,7 +518,7 @@ trait HasColumnManager
         $flattenedColumnState = $this->flattenTableColumnStateItems($this->tableColumns);
 
         $matchingDefaultColumns = collect($flattenedDefaultColumnState)
-            ->filter(fn (string $key) => in_array($key, $flattenedColumnState))
+            ->filter(fn (string $key): bool => in_array($key, $flattenedColumnState))
             ->values()
             ->all();
 

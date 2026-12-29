@@ -1,30 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Tables\Concerns;
 
-trait CanDeferLoading
+/**
+ * @deprecated Use `CanBeLazyLoaded` instead.
+ */
+trait CanDeferLoading /** @phpstan-ignore trait.unused */
 {
-    public bool $isTableLoaded = false;
-
-    /**
-     * @deprecated Override the `table()` method to configure the table.
-     */
-    public function isTableLoadingDeferred(): bool
-    {
-        return false;
-    }
-
-    public function loadTable(): void
-    {
-        $this->isTableLoaded = true;
-    }
-
-    public function isTableLoaded(): bool
-    {
-        if (! $this->getTable()->isLoadingDeferred()) {
-            return true;
-        }
-
-        return $this->isTableLoaded;
-    }
+    use CanBeLazyLoaded;
 }

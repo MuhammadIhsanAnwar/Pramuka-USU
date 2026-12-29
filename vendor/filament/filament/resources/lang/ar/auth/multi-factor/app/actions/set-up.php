@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'إعداد',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'كلمة المرور الحالية',
+                'validation_attribute' => 'كلمة المرور الحالية',
+            ],
 
             'code' => [
 

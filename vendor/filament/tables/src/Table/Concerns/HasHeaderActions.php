@@ -13,7 +13,7 @@ use InvalidArgumentException;
 trait HasHeaderActions
 {
     /**
-     * @var array<string, Action | BulkAction | ActionGroup>
+     * @var array<Action | BulkAction | ActionGroup>
      */
     protected array $headerActions = [];
 
@@ -37,7 +37,10 @@ trait HasHeaderActions
         // visible. We cannot simply clear it, as the bulk actions defined in the header
         // of the table are also stored in this array, and we do not want to remove them,
         // only the bulk actions that are stored in the `$this->headerActions` array.
-        foreach ($this->headerActions as $existingAction) {
+        $existingActions = $this->headerActions;
+        $this->headerActions = [];
+
+        foreach ($existingActions as $existingAction) {
             if ($existingAction instanceof ActionGroup) {
                 /** @var array<Action> $flatExistingActions */
                 $flatExistingActions = $existingAction->getFlatActions();
@@ -47,8 +50,6 @@ trait HasHeaderActions
                 $this->removeCachedActions([$existingAction]);
             }
         }
-
-        $this->headerActions = [];
 
         $this->pushHeaderActions($actions);
 
@@ -95,10 +96,23 @@ trait HasHeaderActions
     }
 
     /**
-     * @return array<string, Action | BulkAction | ActionGroup>
+     * @return array<Action | BulkAction | ActionGroup>
      */
     public function getHeaderActions(): array
     {
-        return $this->headerActions;
+        return $this->isReadOnly() ? [] : $this->headerActions;
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     *
+     * @return array<Action | ActionGroup>
+     */
+    protected function getRenderHeaderActions(): array
+    {
+        return array_filter(
+            $this->getHeaderActions(),
+            static fn (Action | ActionGroup $action): bool => $action->isVisible(),
+        );
     }
 }

@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'ئاگادارینامەکان',
+
+        'unread_label' => 'ئاگانامەی نەخوێنراوە',
 
         'actions' => [
 

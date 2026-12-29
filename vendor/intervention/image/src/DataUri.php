@@ -6,9 +6,10 @@ namespace Intervention\Image;
 
 use Intervention\Image\Exceptions\InvalidArgumentException;
 use Intervention\Image\Interfaces\DataUriInterface;
+use JsonSerializable;
 use Stringable;
 
-class DataUri implements DataUriInterface
+class DataUri implements DataUriInterface, JsonSerializable
 {
     /**
      * Pattern of data uri scheme.
@@ -222,11 +223,25 @@ class DataUri implements DataUriInterface
     }
 
     /**
+     * {@inheritdoc}
+     *
+     * @see JsonSerializable::jsonSerialize()
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->toString();
+    }
+
+    /**
      * Prepare data for output.
      */
     private function encodedData(): string
     {
-        return $this->base64 === true ? (string) base64_encode($this->data) : rawurlencode((string) $this->data);
+        if ($this->base64 === true) {
+            return base64_encode((string) $this->data);
+        }
+
+        return rawurlencode((string) $this->data);
     }
 
     /**
@@ -238,7 +253,7 @@ class DataUri implements DataUriInterface
             return '';
         }
 
-        $parameters = array_map(function (mixed $key, mixed $value) {
+        $parameters = array_map(function (mixed $key, mixed $value): string {
             return $key . '=' . $value;
         }, array_keys($this->parameters), $this->parameters);
 
@@ -280,7 +295,7 @@ class DataUri implements DataUriInterface
     {
         return [
             'mediaType' => $this->mediaType,
-            'size' => strlen($this->data),
+            'size' => strlen((string) $this->data),
         ];
     }
 }

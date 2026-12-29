@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'management_schema' => [
@@ -39,6 +41,10 @@ return [
 
                         'resent' => [
                             'title' => '이메일로 새 코드를 보냈습니다',
+                        ],
+
+                        'throttled' => [
+                            'title' => '재전송 시도 횟수가 너무 많습니다. 잠시 후 새 코드를 요청하세요.',
                         ],
 
                     ],

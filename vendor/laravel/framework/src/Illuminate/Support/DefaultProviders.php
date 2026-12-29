@@ -2,6 +2,8 @@
 
 namespace Illuminate\Support;
 
+use function is_int;
+
 class DefaultProviders
 {
     /**
@@ -87,7 +89,7 @@ class DefaultProviders
     public function except(array $providers)
     {
         return new static((new Collection($this->providers))
-            ->reject(fn ($p) => in_array($p, $providers))
+            ->diff($providers)
             ->values()
             ->toArray());
     }

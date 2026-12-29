@@ -11,6 +11,7 @@ use Cose\Algorithm\Signature\ECDSA\ES256;
 use Cose\Algorithm\Signature\RSA\RS256;
 use Cose\Algorithm\Signature\Signature;
 use Cose\Key\Key;
+use InvalidArgumentException;
 use function is_array;
 use function trigger_deprecation;
 use Webauthn\AuthenticatorAssertionResponse;
@@ -65,7 +66,11 @@ final readonly class CheckSignature implements CeremonyStep
         $algorithm instanceof Signature || throw AuthenticatorResponseVerificationException::create(
             'Invalid algorithm identifier. Should refer to a signature algorithm'
         );
-        $signature = CoseSignatureFixer::fix($signature, $algorithm);
+        try {
+            $signature = CoseSignatureFixer::fix($signature, $algorithm);
+        } catch (InvalidArgumentException $exception) {
+            throw AuthenticatorResponseVerificationException::create('Invalid signature.', $exception);
+        }
         $algorithm->verify(
             $dataToVerify,
             $coseKey,
@@ -76,7 +81,7 @@ final readonly class CheckSignature implements CeremonyStep
     private function getCoseKey(string $credentialPublicKey): Key
     {
         $isU2F = U2FPublicKey::isU2FKey($credentialPublicKey);
-        if ($isU2F === true) {
+        if ($isU2F) {
             $credentialPublicKey = U2FPublicKey::convertToCoseKey($credentialPublicKey);
         }
         $stream = new StringStream($credentialPublicKey);

@@ -2,22 +2,31 @@
 
 namespace Filament\Actions\Imports;
 
+use BackedEnum;
 use Closure;
+use Filament\Actions\Imports\Exceptions\RowImportFailedException;
+use Filament\Forms\Components\Concerns\HasEnum;
 use Filament\Forms\Components\Select;
 use Filament\Support\Components\Component;
 use Filament\Support\Services\RelationshipJoiner;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Grammars\SqlServerGrammar;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+
+use function Filament\Support\lcfirst_preserving_acronyms;
 
 class ImportColumn extends Component
 {
+    use HasEnum;
+
     protected string $name;
 
     protected string | Closure | null $label = null;
@@ -29,6 +38,8 @@ class ImportColumn extends Component
     protected int | Closure | null $decimalPlaces = null;
 
     protected bool | Closure $isNumeric = false;
+
+    protected bool $shouldCastToInteger = false;
 
     protected bool | Closure $isBoolean = false;
 
@@ -60,9 +71,9 @@ class ImportColumn extends Component
     protected ?Importer $importer = null;
 
     /**
-     * @var array<mixed> | Closure
+     * @var array<mixed> | Closure | null
      */
-    protected array | Closure $examples = [];
+    protected array | Closure | null $examples = null;
 
     protected string | Closure | null $exampleHeader = null;
 
@@ -74,7 +85,7 @@ class ImportColumn extends Component
     protected string | array | Closure | null $resolveRelationshipUsing = null;
 
     /**
-     * @var array<Model | Collection>
+     * @var array<Model | array{records: ?Collection, hasAllRelatedRecords: ?bool} | null>
      */
     protected array $resolvedRelatedRecords = [];
 
@@ -98,7 +109,7 @@ class ImportColumn extends Component
         $name ??= static::getDefaultName();
 
         if (blank($name)) {
-            throw new InvalidArgumentException("Import column of class [$importColumnClass] must have a unique name, passed to the [make()] method.");
+            throw new InvalidArgumentException("Import column of class [{$importColumnClass}] must have a unique name, passed to the [make()] method.");
         }
 
         $static = app($importColumnClass, ['name' => $name]);
@@ -181,6 +192,7 @@ class ImportColumn extends Component
     {
         $this->isNumeric = $condition;
         $this->decimalPlaces = $decimalPlaces;
+        $this->shouldCastToInteger = false;
 
         return $this;
     }
@@ -195,6 +207,7 @@ class ImportColumn extends Component
     public function integer(bool | Closure $condition = true): static
     {
         $this->numeric($condition, decimalPlaces: 0);
+        $this->shouldCastToInteger = true;
 
         return $this;
     }
@@ -248,9 +261,19 @@ class ImportColumn extends Component
     }
 
     /**
+     * @deprecated Use `guesses()` instead.
+     *
      * @param  array<string> | Closure  $guesses
      */
     public function guess(array | Closure $guesses): static
+    {
+        return $this->guesses($guesses);
+    }
+
+    /**
+     * @param  array<string> | Closure  $guesses
+     */
+    public function guesses(array | Closure $guesses): static
     {
         $this->guesses = $guesses;
 
@@ -324,12 +347,13 @@ class ImportColumn extends Component
             $state = collect(explode($arraySeparator, strval($state)))
                 ->map(fn (mixed $stateItem): mixed => $this->castStateItem($stateItem))
                 ->filter(fn (mixed $stateItem): bool => filled($stateItem))
+                ->values()
                 ->all();
         } else {
             $state = $this->castStateItem($state);
         }
 
-        if ($this->castStateUsing) {
+        if ($this->castStateUsing instanceof Closure) {
             return $this->evaluate($this->castStateUsing, [
                 'originalState' => $originalState,
                 'state' => $state,
@@ -341,7 +365,7 @@ class ImportColumn extends Component
 
     public function fillRecord(mixed $state): void
     {
-        if ($this->fillRecordUsing) {
+        if ($this->fillRecordUsing instanceof Closure) {
             $this->evaluate($this->fillRecordUsing, [
                 'state' => $state,
             ]);
@@ -357,7 +381,7 @@ class ImportColumn extends Component
             return;
         }
 
-        if ($relationship) {
+        if ($relationship instanceof BelongsToMany) {
             return;
         }
 
@@ -368,7 +392,7 @@ class ImportColumn extends Component
 
     public function saveRelationships(mixed $state): void
     {
-        if ($this->saveRelationshipsUsing) {
+        if ($this->saveRelationshipsUsing instanceof Closure) {
             $this->evaluate($this->saveRelationshipsUsing, [
                 'state' => $state,
             ]);
@@ -382,7 +406,30 @@ class ImportColumn extends Component
             return;
         }
 
-        $relationship->attach($this->resolveRelatedRecords($state));
+        $keysToAttach = $this->resolveRelatedRecords($state)?->pluck($relationship->getRelatedKeyName());
+        $pivotQuery = $relationship->newPivotQuery();
+        $grammar = $pivotQuery->getGrammar();
+        $relatedPivotKeyName = $relationship->getRelatedPivotKeyName();
+        $wrappedPivotKey = $grammar->wrap($relatedPivotKeyName);
+
+        // Allow two bindings per key (`whereIn()` and `CASE`) within SQLite's legacy 999-parameter limit.
+        $batchSize = max(1, intdiv(999 - count($pivotQuery->getBindings()), 2));
+
+        foreach ($keysToAttach?->chunk($batchSize) ?? [] as $batch) {
+            // Let the database compare keys, but remove matches by position to preserve duplicate new records.
+            $counts = $batch->keys()->map(
+                static fn (int $index): string => "COUNT(CASE WHEN {$wrappedPivotKey} = ? THEN 1 END) AS " . $grammar->wrap((string) $index),
+            );
+
+            $matches = (clone $pivotQuery)
+                ->whereIn($relatedPivotKeyName, $batch->all())
+                ->selectRaw($counts->implode(', '), $batch->values()->all())
+                ->first();
+
+            $keysToAttach->forget(collect($matches)->filter()->keys());
+        }
+
+        $relationship->attach($keysToAttach?->all());
     }
 
     public function getName(): string
@@ -410,8 +457,17 @@ class ImportColumn extends Component
 
                 if ($this->isMultiple()) {
                     $records = $this->resolveRelatedRecords($state);
+                    $values = array_filter($state, filled(...));
 
-                    if ($records?->count() >= count(array_filter($state, filled(...)))) {
+                    // Custom casters and resolvers may use non-scalar values.
+                    if (count(array_filter($values, is_scalar(...))) === count($values)) {
+                        $values = array_unique($values);
+                    }
+
+                    if (
+                        ($records?->count() >= count($values)) &&
+                        ($this->resolvedRelatedRecords[json_encode($state)]['hasAllRelatedRecords'] ?? true)
+                    ) {
                         return;
                     }
 
@@ -422,12 +478,17 @@ class ImportColumn extends Component
 
                 $record = $this->resolveRelatedRecord($state);
 
-                if ($record) {
+                if ($record instanceof Model) {
                     return;
                 }
 
                 $fail('validation.exists')->translate();
             };
+        }
+
+        if ((! $this->isMultiple()) && filled($enum = $this->getBackedEnum())) {
+            $rules[] = 'nullable';
+            $rules[] = Rule::enum($enum);
         }
 
         return $rules;
@@ -440,10 +501,15 @@ class ImportColumn extends Component
         }
 
         /** @var BelongsTo $relationship */
-        $relationship = Relation::noConstraints(fn () => $this->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
         if (blank($this->resolveRelationshipUsing)) {
+            // A blank state means there is no related record. Looking it up would match records where the column is `NULL`.
+            if (blank($state)) {
+                return $this->resolvedRelatedRecords[$state] = null;
+            }
+
             return $this->resolvedRelatedRecords[$state] = $relationshipQuery
                 ->where($relationship->getQualifiedOwnerKeyName(), $state)
                 ->first();
@@ -461,24 +527,31 @@ class ImportColumn extends Component
             return $this->resolvedRelatedRecords[$state] = $resolveUsing;
         }
 
-        if (! (is_array($resolveUsing) || is_string($resolveUsing))) {
+        if (! is_array($resolveUsing) && ! is_string($resolveUsing)) {
             return null;
+        }
+
+        // A `resolveUsing` function may return a record for a blank state, but a blank state is never looked up in a column.
+        if (blank($state)) {
+            return $this->resolvedRelatedRecords[$state] = null;
         }
 
         $resolveUsing = Arr::wrap($resolveUsing);
 
-        $isFirst = true;
+        $relationshipQuery->where(function (Builder $query) use ($resolveUsing, $state): void {
+            $isFirst = true;
 
-        foreach ($resolveUsing as $columnToResolve) {
-            $whereClause = $isFirst ? 'where' : 'orWhere';
+            foreach ($resolveUsing as $columnToResolve) {
+                $whereClause = $isFirst ? 'where' : 'orWhere';
 
-            $relationshipQuery->{$whereClause}(
-                $columnToResolve,
-                $state,
-            );
+                $query->{$whereClause}(
+                    $columnToResolve,
+                    $state,
+                );
 
-            $isFirst = false;
-        }
+                $isFirst = false;
+            }
+        });
 
         return $this->resolvedRelatedRecords[$state] = $relationshipQuery->first();
     }
@@ -491,51 +564,114 @@ class ImportColumn extends Component
         $encodedState = json_encode($state);
 
         if (array_key_exists($encodedState, $this->resolvedRelatedRecords)) {
-            return $this->resolvedRelatedRecords[$encodedState];
+            return $this->resolvedRelatedRecords[$encodedState]['records'];
         }
 
         /** @var BelongsToMany $relationship */
-        $relationship = Relation::noConstraints(fn () => $this->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
-        if (blank($this->resolveRelationshipUsing)) {
-            return $this->resolvedRelatedRecords[$encodedState] = $relationshipQuery
-                ->whereIn($relationship->getQualifiedRelatedKeyName(), $state)
-                ->get();
-        }
-
-        $resolveUsing = $this->evaluate($this->resolveRelationshipUsing, [
-            'state' => $state,
-        ]);
+        $resolveUsing = blank($this->resolveRelationshipUsing)
+            ? $relationship->getQualifiedRelatedKeyName()
+            : $this->evaluate($this->resolveRelationshipUsing, [
+                'state' => $state,
+            ]);
 
         if (blank($resolveUsing)) {
-            return $this->resolvedRelatedRecords[$encodedState] = null;
+            $this->resolvedRelatedRecords[$encodedState] = [
+                'records' => null,
+                'hasAllRelatedRecords' => null,
+            ];
+
+            return null;
         }
 
         if ($resolveUsing instanceof Collection) {
-            return $this->resolvedRelatedRecords[$encodedState] = $resolveUsing;
+            $this->resolvedRelatedRecords[$encodedState] = [
+                'records' => $resolveUsing,
+                'hasAllRelatedRecords' => null,
+            ];
+
+            return $resolveUsing;
         }
 
-        if (! (is_array($resolveUsing) || is_string($resolveUsing))) {
+        if (! is_array($resolveUsing) && ! is_string($resolveUsing)) {
             return null;
         }
 
         $resolveUsing = Arr::wrap($resolveUsing);
 
-        $isFirst = true;
+        $applyLookup = static function (Builder $query, array $values) use ($resolveUsing): void {
+            $query->where(static function (Builder $query) use ($resolveUsing, $values): void {
+                $isFirst = true;
 
-        foreach ($resolveUsing as $columnToResolve) {
-            $whereClause = $isFirst ? 'whereIn' : 'orWhereIn';
+                foreach ($resolveUsing as $columnToResolve) {
+                    $whereClause = $isFirst ? 'whereIn' : 'orWhereIn';
 
-            $relationshipQuery->{$whereClause}(
-                $columnToResolve,
-                $state,
-            );
+                    $query->{$whereClause}(
+                        $columnToResolve,
+                        $values,
+                    );
 
-            $isFirst = false;
+                    $isFirst = false;
+                }
+            });
+        };
+
+        $recordsQuery = clone $relationshipQuery;
+        $applyLookup($recordsQuery, $state);
+        // The query is distinct by its order columns too, so a record may be returned more than once.
+        $records = $recordsQuery->get()->unique();
+        $values = array_filter($state, filled(...));
+        $hasAllRelatedRecords = null;
+
+        if (count(array_filter($values, is_scalar(...))) === count($values)) {
+            $hasAllRelatedRecords = true;
+
+            foreach (collect($values)->uniqueStrict() as $value) {
+                $query = clone $relationshipQuery;
+                $applyLookup($query, [$value]);
+
+                if ($query->getQuery()->getGrammar() instanceof SqlServerGrammar) {
+                    // SQL Server's `exists()` replaces the projection, invalidating ordered `DISTINCT` queries.
+                    // Preserve it without running the result callbacks that `first()` would invoke.
+                    $query = $query->toBase();
+                    $query->applyBeforeQueryCallbacks();
+
+                    if ($query->groupLimit === null) {
+                        $query->limit(1);
+                    }
+
+                    $hasRelatedRecord = $query->getConnection()->selectOne(
+                        $query->toSql(),
+                        $query->getBindings(),
+                        ! $query->useWritePdo,
+                    ) !== null;
+                } else {
+                    $hasRelatedRecord = $query->exists();
+                }
+
+                if ($hasRelatedRecord) {
+                    continue;
+                }
+
+                $hasAllRelatedRecords = false;
+
+                break;
+            }
         }
 
-        return $this->resolvedRelatedRecords[$encodedState] = $relationshipQuery->get();
+        $this->resolvedRelatedRecords[$encodedState] = [
+            'records' => $records,
+            'hasAllRelatedRecords' => $hasAllRelatedRecords,
+        ];
+
+        return $records;
+    }
+
+    public function clearResolvedRelatedRecords(): void
+    {
+        $this->resolvedRelatedRecords = [];
     }
 
     /**
@@ -543,7 +679,13 @@ class ImportColumn extends Component
      */
     public function getNestedRecursiveDataValidationRules(): array
     {
-        return $this->evaluate($this->nestedRecursiveDataValidationRules);
+        $rules = $this->evaluate($this->nestedRecursiveDataValidationRules);
+
+        if ($this->isMultiple() && filled($enum = $this->getBackedEnum())) {
+            $rules[] = Rule::enum($enum);
+        }
+
+        return $rules;
     }
 
     public function isNumeric(): bool
@@ -594,7 +736,38 @@ class ImportColumn extends Component
      */
     public function getExamples(): array
     {
-        return Arr::wrap($this->evaluate($this->examples));
+        if ($this->examples !== null) {
+            return Arr::wrap($this->evaluate($this->examples));
+        }
+
+        if ($this->enum instanceof Closure) {
+            return [];
+        }
+
+        if (blank($enum = $this->getBackedEnum())) {
+            return [];
+        }
+
+        return array_map(
+            static fn (BackedEnum $case): string | int => $case->value,
+            $enum::cases(),
+        );
+    }
+
+    /**
+     * @return class-string<BackedEnum> | null
+     */
+    protected function getBackedEnum(): ?string
+    {
+        if (blank($enum = $this->getEnum())) {
+            return null;
+        }
+
+        if (! is_a($enum, BackedEnum::class, allow_string: true)) {
+            throw new InvalidArgumentException("Enum [{$enum}] must be a backed enum.");
+        }
+
+        return $enum;
     }
 
     /**
@@ -653,7 +826,7 @@ class ImportColumn extends Component
 
     public function getValidationAttribute(): ?string
     {
-        return $this->evaluate($this->validationAttribute) ?? (filled($label = $this->getLabel()) ? Str::lcfirst($label) : null);
+        return $this->evaluate($this->validationAttribute) ?? (filled($label = $this->getLabel()) ? lcfirst_preserving_acronyms($label) : null);
     }
 
     public function getLabel(): ?string
@@ -696,15 +869,61 @@ class ImportColumn extends Component
 
     protected function castNumericStateItem(mixed $state): int | float
     {
-        $state = floatval(preg_replace('/[^0-9.-]/', '', $state));
+        if ($this->shouldCastToInteger) {
+            return $this->castIntegerStateItem($state)
+                ?? throw new RowImportFailedException(__('validation.integer', ['attribute' => $this->getValidationAttribute() ?? $this->getName()]));
+        }
+
+        // Numbers in scientific notation, such as `1.5E+12`, would lose their exponent.
+        if (! is_numeric($state)) {
+            $state = preg_replace('/[^0-9.-]/', '', $state);
+        }
+
+        $state = floatval($state);
+
+        if (! is_finite($state)) {
+            throw new RowImportFailedException(__('validation.numeric', ['attribute' => $this->getValidationAttribute() ?? $this->getName()]));
+        }
 
         $decimalPlaces = $this->getDecimalPlaces();
 
-        if ($decimalPlaces === null) {
+        return $decimalPlaces === null ? $state : round($state, $decimalPlaces);
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
+    protected function castIntegerStateItem(string | int | float $state): ?int
+    {
+        if (is_int($state)) {
             return $state;
         }
 
-        return round($state, $decimalPlaces);
+        if (is_float($state)) {
+            $rounded = round($state);
+
+            return (($rounded >= PHP_INT_MIN) && ($rounded < (PHP_INT_MAX + 1))) ? (int) $rounded : null;
+        }
+
+        if (preg_match('/[0-9.]e[+-]?[0-9]/i', $state)) {
+            return null;
+        }
+
+        $state = preg_replace('/[^0-9.-]/', '', $state);
+
+        // Round using the first fractional digit without converting the whole number to a float.
+        preg_match('/^(-?)0*([0-9]*)(?:\.([0-9]))?/', $state, $parts);
+        $integer = filter_var($parts[1] . ($parts[2] ?: '0'), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
+
+        if (($integer === null) || (($parts[3] ?? '0') < '5')) {
+            return $integer;
+        }
+
+        if (($integer === PHP_INT_MIN) || ($integer === PHP_INT_MAX)) {
+            return null;
+        }
+
+        return $parts[1] === '-' ? $integer - 1 : $integer + 1;
     }
 
     protected function resolveDefaultClosureDependencyForEvaluationByName(string $parameterName): array
@@ -725,7 +944,7 @@ class ImportColumn extends Component
 
         return match ($parameterType) {
             Importer::class => [$this->getImporter()],
-            Model::class, $record ? $record::class : null => [$record],
+            Model::class, $record instanceof Model ? $record::class : null => [$record],
             default => parent::resolveDefaultClosureDependencyForEvaluationByType($parameterType),
         };
     }

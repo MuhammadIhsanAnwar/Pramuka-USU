@@ -2,7 +2,9 @@
 
 namespace Filament\Commands;
 
+use Filament\Panel;
 use Filament\Support\Commands\Concerns\HasPanel;
+use Filament\Support\Commands\Exceptions\FailureCommandOutput;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -44,25 +46,21 @@ class MakeUserCommand extends Command
         return [
             new InputOption(
                 name: 'name',
-                shortcut: null,
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'The name of the user',
             ),
             new InputOption(
                 name: 'email',
-                shortcut: null,
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'A valid and unique email address',
             ),
             new InputOption(
                 name: 'password',
-                shortcut: null,
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'The password for the user (min. 8 characters)',
             ),
             new InputOption(
                 name: 'panel',
-                shortcut: null,
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'The panel to create the user in',
             ),
@@ -76,11 +74,15 @@ class MakeUserCommand extends Command
 
     public function handle(): int
     {
-        $this->configurePanel(question: 'Which panel would you like to create this user in?');
+        try {
+            $this->configurePanel(question: 'Which panel would you like to create this user in?');
+        } catch (FailureCommandOutput) {
+            return static::FAILURE;
+        }
 
         $this->options = $this->options();
 
-        if (! $this->panel) {
+        if (! $this->panel instanceof Panel) {
             $this->error('Filament has not been installed yet: php artisan filament:install --panels');
 
             return static::FAILURE;

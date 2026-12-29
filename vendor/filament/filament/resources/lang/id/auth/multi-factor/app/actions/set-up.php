@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Aktifkan',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Kata sandi saat ini',
+                'validation_attribute' => 'kata sandi saat ini',
+            ],
 
             'code' => [
 

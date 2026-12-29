@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => '查询构建器',
@@ -14,8 +16,13 @@ return [
 
             'label' => '条件组',
 
+            'group' => [
+                'label' => '条件组',
+            ],
+
             'block' => [
                 'label' => '或条件组 (OR)',
+                'picker_group' => '逻辑',
                 'or' => '或',
             ],
 
@@ -34,6 +41,8 @@ return [
     ],
 
     'no_rules' => '（无规则）',
+
+    'max_rules_reached_tooltip' => '规则数量已达上限（:count 条）。',
 
     'item_separators' => [
         'and' => '且',

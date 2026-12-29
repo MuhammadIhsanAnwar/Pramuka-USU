@@ -19,6 +19,16 @@ use JsonException;
 use PHPUnit\Framework\Assert as PHPUnit;
 use Psr\Http\Message\StreamInterface;
 
+use function count;
+use function is_array;
+use function is_callable;
+use function is_float;
+use function is_int;
+use function is_null;
+use function is_resource;
+use function is_scalar;
+use function is_string;
+
 /**
  * @mixin \Illuminate\Http\Client\PendingRequest
  */
@@ -93,8 +103,6 @@ class Factory
 
     /**
      * Create a new factory instance.
-     *
-     * @param  \Illuminate\Contracts\Events\Dispatcher|null  $dispatcher
      */
     public function __construct(?Dispatcher $dispatcher = null)
     {
@@ -156,6 +164,27 @@ class Factory
     }
 
     /**
+     * Execute a callback while requests are created without global middleware or global options.
+     *
+     * @template TReturn
+     *
+     * @param  (\Closure(): TReturn)  $callback
+     * @return TReturn
+     */
+    public function withoutGlobalConfiguration(Closure $callback)
+    {
+        [$middleware, $options] = [$this->globalMiddleware, $this->globalOptions];
+
+        [$this->globalMiddleware, $this->globalOptions] = [[], []];
+
+        try {
+            return $callback();
+        } finally {
+            [$this->globalMiddleware, $this->globalOptions] = [$middleware, $options];
+        }
+    }
+
+    /**
      * Create a new response instance for use during stubbing.
      *
      * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
@@ -175,7 +204,7 @@ class Factory
      *
      * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
      * @param  int  $status
-     * @param  array<string, mixed>  $headers
+     * @param  array  $headers
      * @return \GuzzleHttp\Psr7\Response
      *
      * @throws \InvalidArgumentException
@@ -192,8 +221,8 @@ class Factory
             $headers['Content-Type'] = 'application/json';
         }
 
-        if (! is_string($body) && ! is_null($body) && ! is_resource($body) && ! $body instanceof StreamInterface) {
-            throw new InvalidArgumentException('HTTP fake response body must be a string, array, resource, Psr\Http\Message\StreamInterface, or null.');
+        if (! is_string($body) && ! is_null($body) && (! is_resource($body) || get_resource_type($body) !== 'stream') && ! $body instanceof StreamInterface) {
+            throw new InvalidArgumentException('HTTP fake response body must be a string, array, stream resource, Psr\Http\Message\StreamInterface, or null.');
         }
 
         return new Psr7Response($status, static::normalizeResponseHeaders($headers), $body);
@@ -201,9 +230,6 @@ class Factory
 
     /**
      * Normalize the given fake response headers.
-     *
-     * @param  array  $headers
-     * @return array
      *
      * @throws \InvalidArgumentException
      */
@@ -246,7 +272,6 @@ class Factory
      * Normalize a scalar to a string without triggering PHP 8.5 non-finite float warnings.
      *
      * @param  scalar  $value
-     * @return string
      */
     protected static function normalizeScalarString($value): string
     {
@@ -266,7 +291,7 @@ class Factory
      *
      * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
      * @param  int  $status
-     * @param  array<string, mixed>  $headers
+     * @param  array  $headers
      * @return \Illuminate\Http\Client\RequestException
      */
     public static function failedRequest($body = null, $status = 200, $headers = [])
@@ -293,7 +318,6 @@ class Factory
     /**
      * Get an invokable object that returns a sequence of responses in order for use during stubbing.
      *
-     * @param  array  $responses
      * @return \Illuminate\Http\Client\ResponseSequence
      */
     public function sequence(array $responses = [])
@@ -313,11 +337,9 @@ class Factory
 
         $this->recorded = [];
 
-        if (is_null($callback)) {
-            $callback = function () {
-                return static::response();
-            };
-        }
+        $callback ??= function () {
+            return static::response();
+        };
 
         if (is_array($callback)) {
             foreach ($callback as $url => $callable) {
@@ -357,7 +379,7 @@ class Factory
      */
     public function fakeSequence($url = '*')
     {
-        return tap($this->sequence(), function ($sequence) use ($url) {
+        return tap($this->sequence(), function ($sequence) use ($url): void {
             $this->fake([$url => $sequence]);
         });
     }
@@ -475,7 +497,7 @@ class Factory
     public function assertSent($callback)
     {
         PHPUnit::assertTrue(
-            $this->recorded($callback)->count() > 0,
+            $this->recorded($callback)->isNotEmpty(),
             'An expected request was not recorded.'
         );
     }
@@ -491,7 +513,7 @@ class Factory
         $this->assertSentCount(count($callbacks));
 
         foreach ($callbacks as $index => $url) {
-            $callback = is_callable($url) ? $url : function ($request) use ($url) {
+            $callback = is_callable($url) ? $url : function ($request) use ($url): bool {
                 return $request->url() == $url;
             };
 
@@ -510,8 +532,8 @@ class Factory
      */
     public function assertNotSent($callback)
     {
-        PHPUnit::assertFalse(
-            $this->recorded($callback)->count() > 0,
+        PHPUnit::assertTrue(
+            $this->recorded($callback)->isEmpty(),
             'Unexpected request was recorded.'
         );
     }
@@ -558,7 +580,7 @@ class Factory
     /**
      * Get a collection of the request / response pairs matching the given truth test.
      *
-     * @param  (\Closure(\Illuminate\Http\Client\Request, \Illuminate\Http\Client\Response|null): bool)|callable  $callback
+     * @param  (\Closure(\Illuminate\Http\Client\Request, \Illuminate\Http\Client\Response|null): bool)|callable|null  $callback
      * @return \Illuminate\Support\Collection<int, array{0: \Illuminate\Http\Client\Request, 1: \Illuminate\Http\Client\Response|null}>
      */
     public function recorded($callback = null)
@@ -583,7 +605,7 @@ class Factory
      */
     public function createPendingRequest()
     {
-        return tap($this->newPendingRequest(), function ($request) {
+        return tap($this->newPendingRequest(), function ($request): void {
             $request
                 ->stub($this->stubCallbacks)
                 ->preventStrayRequests($this->preventStrayRequests)

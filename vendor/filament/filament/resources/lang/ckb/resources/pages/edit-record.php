@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'دەستکاریکردنی :label',
 
     'breadcrumb' => 'دەستکاریکردن',
+
+    'navigation_label' => 'دەستکاریکردن',
 
     'form' => [
 

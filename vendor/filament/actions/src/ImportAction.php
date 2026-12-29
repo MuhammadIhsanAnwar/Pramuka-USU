@@ -3,12 +3,12 @@
 namespace Filament\Actions;
 
 use Closure;
-use Filament\Actions\Imports\Events\ImportCompleted;
-use Filament\Actions\Imports\Events\ImportStarted;
 use Filament\Actions\Imports\ImportColumn;
+use Filament\Actions\Imports\ImportDispatcher;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Jobs\ImportCsv;
 use Filament\Actions\Imports\Models\Import;
+use Filament\Actions\Testing\ImportFake;
 use Filament\Actions\View\ActionsIconAlias;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
@@ -20,15 +20,12 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\ChunkIterator;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Bus\PendingBatch;
-use Illuminate\Contracts\Auth\Authenticatable;
+use Generator;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -40,7 +37,6 @@ use League\Csv\Statement;
 use League\Csv\Writer;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use SplTempFileObject;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportAction extends Action
@@ -58,6 +54,8 @@ class ImportAction extends Action
 
     protected int | Closure | null $headerOffset = null;
 
+    protected string | Closure | null $csvEncoding = null;
+
     protected string | Closure | null $csvDelimiter = null;
 
     /**
@@ -72,27 +70,36 @@ class ImportAction extends Action
 
     protected string | Closure | null $authGuard = null;
 
+    public static function fake(): ImportFake
+    {
+        $fake = app(ImportFake::class);
+
+        app()->instance(ImportDispatcher::class, $fake);
+
+        return $fake;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->label(fn (ImportAction $action): string => __('filament-actions::import.label', ['label' => $action->getPluralModelLabel()]));
+        $this->label(static fn (ImportAction $action): string => __('filament-actions::import.label', ['label' => $action->getPluralModelLabel()]));
 
-        $this->modalHeading(fn (ImportAction $action): string => __('filament-actions::import.modal.heading', ['label' => $action->getTitleCasePluralModelLabel()]));
+        $this->modalHeading(static fn (ImportAction $action): string => __('filament-actions::import.modal.heading', ['label' => $action->getTitleCasePluralModelLabel()]));
 
-        $this->modalDescription(fn (ImportAction $action): Htmlable => $action->getModalAction('downloadExample'));
+        $this->modalDescription(static fn (ImportAction $action): Htmlable => $action->getModalAction('downloadExample'));
 
         $this->modalSubmitActionLabel(__('filament-actions::import.modal.actions.import.label'));
 
         $this->groupedIcon(FilamentIcon::resolve(ActionsIconAlias::IMPORT_ACTION_GROUPED) ?? Heroicon::ArrowUpTray);
 
-        $this->schema(fn (ImportAction $action): array => array_merge([
+        $this->schema(static fn (ImportAction $action): array => array_merge([
             FileUpload::make('file')
                 ->label(__('filament-actions::import.modal.form.file.label'))
                 ->placeholder(__('filament-actions::import.modal.form.file.placeholder'))
                 ->acceptedFileTypes(['text/csv', 'text/x-csv', 'application/csv', 'application/x-csv', 'text/comma-separated-values', 'text/x-comma-separated-values', 'text/plain', 'application/vnd.ms-excel'])
                 ->rules($action->getFileValidationRules())
-                ->afterStateUpdated(function (FileUpload $component, Component $livewire, Set $set, ?TemporaryUploadedFile $state) use ($action): void {
+                ->afterStateUpdated(static function (FileUpload $component, Component $livewire, Set $set, ?TemporaryUploadedFile $state) use ($action): void {
                     if (! $state instanceof TemporaryUploadedFile) {
                         return;
                     }
@@ -105,15 +112,16 @@ class ImportAction extends Action
                         throw $exception;
                     }
 
-                    $csvStream = $this->getUploadedFileStream($state);
+                    $csvStream = $action->getUploadedFileStream($state);
 
                     if (! $csvStream) {
                         return;
                     }
 
                     $csvReader = CsvReader::from($csvStream);
+                    $csvReader->setEscape('');
 
-                    if (filled($csvDelimiter = $this->getCsvDelimiter($csvReader))) {
+                    if (filled($csvDelimiter = $action->getCsvDelimiter($csvReader))) {
                         $csvReader->setDelimiter($csvDelimiter);
                     }
 
@@ -127,42 +135,49 @@ class ImportAction extends Action
                         $csvColumns,
                     );
 
-                    $set('columnMap', array_reduce($action->getImporter()::getColumns(), function (array $carry, ImportColumn $column) use ($lowercaseCsvColumnKeys, $lowercaseCsvColumnValues) {
-                        $carry[$column->getName()] = $lowercaseCsvColumnKeys[
-                        Arr::first(
+                    $set('columnMap', array_reduce($action->getImporter()::getColumns(), static function (array $carry, ImportColumn $column) use ($lowercaseCsvColumnKeys, $lowercaseCsvColumnValues): array {
+                        $guessedLowercaseCsvColumn = Arr::first(
                             array_intersect(
                                 $lowercaseCsvColumnValues,
                                 $column->getGuesses(),
                             ),
-                        )
-                        ] ?? null;
+                        );
+
+                        $carry[$column->getName()] = ($guessedLowercaseCsvColumn !== null)
+                            ? $lowercaseCsvColumnKeys[$guessedLowercaseCsvColumn]
+                            : null;
 
                         return $carry;
                     }, []));
                 })
                 ->storeFiles(false)
+                // This field only accepts new uploads, so existing file paths are not
+                // accepted or described.
+                ->preventFilePathTampering()
+                ->getUploadedFileUsing(static fn (): ?array => null)
                 ->visibility('private')
                 ->required()
                 ->hiddenLabel(),
             Fieldset::make(__('filament-actions::import.modal.form.columns.label'))
                 ->columns(1)
                 ->inlineLabel()
-                ->schema(function (Get $get) use ($action): array {
+                ->schema(static function (Get $get) use ($action): array {
                     $csvFile = $get('file');
 
                     if (! $csvFile instanceof TemporaryUploadedFile) {
                         return [];
                     }
 
-                    $csvStream = $this->getUploadedFileStream($csvFile);
+                    $csvStream = $action->getUploadedFileStream($csvFile);
 
                     if (! $csvStream) {
                         return [];
                     }
 
                     $csvReader = CsvReader::from($csvStream);
+                    $csvReader->setEscape('');
 
-                    if (filled($csvDelimiter = $this->getCsvDelimiter($csvReader))) {
+                    if (filled($csvDelimiter = $action->getCsvDelimiter($csvReader))) {
                         $csvReader->setDelimiter($csvDelimiter);
                     }
 
@@ -172,27 +187,28 @@ class ImportAction extends Action
                     $csvColumnOptions = array_combine($csvColumns, $csvColumns);
 
                     return array_map(
-                        fn (ImportColumn $column): Select => $column->getSelect()->options($csvColumnOptions),
+                        static fn (ImportColumn $column): Select => $column->getSelect()->options($csvColumnOptions),
                         $action->getImporter()::getColumns(),
                     );
                 })
                 ->statePath('columnMap')
-                ->visible(fn (Get $get): bool => $get('file') instanceof TemporaryUploadedFile),
+                ->visible(static fn (Get $get): bool => $get('file') instanceof TemporaryUploadedFile),
         ], $action->getImporter()::getOptionsFormComponents()));
 
-        $this->action(function (ImportAction $action, array $data): void {
+        $this->action(static function (ImportAction $action, array $data): void {
             /** @var TemporaryUploadedFile $csvFile */
             $csvFile = $data['file'];
 
-            $csvStream = $this->getUploadedFileStream($csvFile);
+            $csvStream = $action->getUploadedFileStream($csvFile);
 
             if (! $csvStream) {
                 return;
             }
 
             $csvReader = CsvReader::from($csvStream);
+            $csvReader->setEscape('');
 
-            if (filled($csvDelimiter = $this->getCsvDelimiter($csvReader))) {
+            if (filled($csvDelimiter = $action->getCsvDelimiter($csvReader))) {
                 $csvReader->setDelimiter($csvDelimiter);
             }
 
@@ -231,8 +247,8 @@ class ImportAction extends Action
 
             $importChunkIterator = new ChunkIterator($csvResults->getRecords(), chunkSize: $action->getChunkSize());
 
-            /** @var array<array<array<string, string>>> $importChunks */
-            $importChunks = $importChunkIterator->get(); /** @phpstan-ignore varTag.nativeType */
+            /** @var Generator<int, array<array<string, string>>> $importChunks */
+            $importChunks = $importChunkIterator->get();
             $job = $action->getJob();
 
             $options = array_merge(
@@ -240,98 +256,14 @@ class ImportAction extends Action
                 Arr::except($data, ['file', 'columnMap']),
             );
 
-            // We do not want to send the loaded user relationship to the queue in job payloads,
-            // in case it contains attributes that are not serializable, such as binary columns.
-            $import->unsetRelation('user');
-
-            $importJobs = collect($importChunks)
-                ->map(fn (array $importChunk): object => app($job, [
-                    'import' => $import,
-                    'rows' => base64_encode(serialize($importChunk)),
-                    'columnMap' => $data['columnMap'],
-                    'options' => $options,
-                ]));
-
-            $columnMap = $data['columnMap'];
-
-            $importer = $import->getImporter(
-                columnMap: $columnMap,
+            $jobConnection = app(ImportDispatcher::class)->dispatch(
+                import: $import,
+                importChunks: $importChunks,
+                columnMap: $data['columnMap'],
                 options: $options,
+                job: $job,
+                authGuard: $authGuard,
             );
-
-            event(new ImportStarted($import, $columnMap, $options));
-
-            Bus::batch($importJobs->all())
-                ->allowFailures()
-                ->when(
-                    filled($jobQueue = $importer->getJobQueue()),
-                    fn (PendingBatch $batch) => $batch->onQueue($jobQueue),
-                )
-                ->when(
-                    filled($jobConnection = $importer->getJobConnection()),
-                    fn (PendingBatch $batch) => $batch->onConnection($jobConnection),
-                )
-                ->when(
-                    filled($jobBatchName = $importer->getJobBatchName()),
-                    fn (PendingBatch $batch) => $batch->name($jobBatchName),
-                )
-                ->finally(function () use ($authGuard, $columnMap, $import, $jobConnection, $options): void {
-                    $import->touch('completed_at');
-
-                    event(new ImportCompleted($import, $columnMap, $options));
-
-                    if (! $import->user instanceof Authenticatable) { /** @phpstan-ignore instanceof.alwaysTrue */
-                        return;
-                    }
-
-                    $import->columnMap($columnMap);
-                    $import->options($options);
-
-                    $failedRowsCount = $import->getFailedRowsCount();
-
-                    $isSynchronous = ($jobConnection === 'sync') || (blank($jobConnection) && (config('queue.default') === 'sync'));
-
-                    $notification = Notification::make()
-                        ->title($import->importer::getCompletedNotificationTitle($import))
-                        ->body($import->importer::getCompletedNotificationBody($import))
-                        ->when(
-                            ! $failedRowsCount,
-                            fn (Notification $notification) => $notification->success(),
-                        )
-                        ->when(
-                            $failedRowsCount && ($failedRowsCount < $import->total_rows),
-                            fn (Notification $notification) => $notification->warning(),
-                        )
-                        ->when(
-                            $failedRowsCount === $import->total_rows,
-                            fn (Notification $notification) => $notification->danger(),
-                        )
-                        ->when(
-                            $failedRowsCount,
-                            fn (Notification $notification) => $notification->actions([
-                                Action::make('downloadFailedRowsCsv')
-                                    ->label(trans_choice('filament-actions::import.notifications.completed.actions.download_failed_rows_csv.label', $failedRowsCount, [
-                                        'count' => Number::format($failedRowsCount),
-                                    ]))
-                                    ->color('danger')
-                                    ->url(URL::signedRoute('filament.imports.failed-rows.download', ['authGuard' => $authGuard, 'import' => $import], absolute: false), shouldOpenInNewTab: true)
-                                    ->markAsRead(),
-                            ]),
-                        )
-                        ->when(
-                            $isSynchronous,
-                            fn (Notification $notification) => $notification->persistent(),
-                        );
-
-                    $notification = $import->importer::modifyCompletedNotification($notification, $import);
-
-                    if ($isSynchronous) {
-                        $notification->send();
-                    } else {
-                        $notification->sendToDatabase($import->user, isEventDispatched: true);
-                    }
-                })
-                ->dispatch();
 
             if (
                 ($jobConnection === 'sync')
@@ -357,28 +289,29 @@ class ImportAction extends Action
             Action::make('downloadExample')
                 ->label(__('filament-actions::import.modal.actions.download_example.label'))
                 ->link()
-                ->action(function (): StreamedResponse {
-                    $columns = $this->getImporter()::getColumns();
+                ->action(static function (ImportAction $parentAction): StreamedResponse {
+                    $columns = $parentAction->getImporter()::getColumns();
 
-                    $csv = Writer::createFromFileObject(new SplTempFileObject);
+                    $csv = Writer::fromString();
+                    $csv->setEscape('');
 
-                    if (filled($csvDelimiter = $this->getCsvDelimiter())) {
+                    if (filled($csvDelimiter = $parentAction->getCsvDelimiter())) {
                         $csv->setDelimiter($csvDelimiter);
                     }
 
                     $csv->insertOne(array_map(
-                        fn (ImportColumn $column): string => $column->getExampleHeader(),
+                        static fn (ImportColumn $column): string => $column->getExampleHeader(),
                         $columns,
                     ));
 
                     $columnExamples = array_map(
-                        fn (ImportColumn $column): array => $column->getExamples(),
+                        static fn (ImportColumn $column): array => $column->getExamples(),
                         $columns,
                     );
 
                     $exampleRowsCount = array_reduce(
                         $columnExamples,
-                        fn (int $count, array $exampleData): int => max($count, count($exampleData)),
+                        static fn (int $count, array $exampleData): int => max($count, count($exampleData)),
                         initial: 0,
                     );
 
@@ -392,11 +325,11 @@ class ImportAction extends Action
 
                     $csv->insertAll($exampleRows);
 
-                    return response()->streamDownload(function () use ($csv): void {
+                    return response()->streamDownload(static function () use ($csv): void {
                         $csv->setOutputBOM(Bom::Utf8);
 
                         echo $csv->toString();
-                    }, __('filament-actions::import.example_csv.file_name', ['importer' => (string) str($this->getImporter())->classBasename()->kebab()]), [
+                    }, __('filament-actions::import.example_csv.file_name', ['importer' => (string) str($parentAction->getImporter())->classBasename()->kebab()]), [
                         'Content-Type' => 'text/csv; charset=UTF-8',
                     ]);
                 }),
@@ -408,7 +341,7 @@ class ImportAction extends Action
 
         $this->successNotificationTitle(__('filament-actions::import.notifications.started.title'));
 
-        $this->model(fn (ImportAction $action): string => $action->getImporter()::getModel());
+        $this->model(static fn (ImportAction $action): string => $action->getImporter()::getModel());
     }
 
     /**
@@ -417,6 +350,7 @@ class ImportAction extends Action
     public function getUploadedFileStream(TemporaryUploadedFile $file)
     {
         $fileDisk = invade($file)->disk; /** @phpstan-ignore-line */
+
         if (config("filesystems.disks.{$fileDisk}.driver") !== 's3') {
             $resource = $file->readStream();
         } else {
@@ -433,7 +367,7 @@ class ImportAction extends Action
             ]));
         }
 
-        $inputEncoding = $this->detectCsvEncoding($resource);
+        $inputEncoding = $this->getCsvEncoding($resource) ?? $this->detectCsvEncoding($resource);
         $outputEncoding = 'UTF-8';
 
         if (
@@ -454,22 +388,6 @@ class ImportAction extends Action
 
     protected function detectCsvEncoding(mixed $resource): ?string
     {
-        rewind($resource);
-
-        $lineCount = 0;
-        $contentSample = '';
-
-        while ((! feof($resource)) && ($lineCount < 20)) {
-            $line = fgets($resource);
-
-            if ($line === false) {
-                break;
-            }
-
-            $contentSample .= $line;
-            $lineCount++;
-        }
-
         // The encoding of a subset should be declared before the encoding of its superset.
         $encodings = [
             'UTF-8',
@@ -482,15 +400,50 @@ class ImportAction extends Action
             'EUC-JP',
         ];
 
-        foreach ($encodings as $encoding) {
-            if (! mb_check_encoding($contentSample, $encoding)) {
-                continue;
+        try {
+            foreach ($encodings as $encoding) {
+                if ($this->isCsvEncodingValid($resource, $encoding)) {
+                    return $encoding;
+                }
             }
 
-            return $encoding;
+            return null;
+        } finally {
+            rewind($resource);
+        }
+    }
+
+    protected function isCsvEncodingValid(mixed $resource, string $encoding): bool
+    {
+        rewind($resource);
+
+        $pendingBytes = '';
+
+        while (! feof($resource)) {
+            $chunk = fread($resource, length: 8192);
+
+            if (($chunk === false) || (($chunk === '') && (! feof($resource)))) {
+                return false;
+            }
+
+            $content = $pendingBytes . $chunk;
+
+            // Each candidate uses at most four bytes per character. Retain a
+            // potentially incomplete suffix until the next read or EOF.
+            for ($pendingLength = 0; $pendingLength <= 3; $pendingLength++) {
+                if (! mb_check_encoding($pendingLength ? substr($content, 0, -$pendingLength) : $content, $encoding)) {
+                    continue;
+                }
+
+                $pendingBytes = $pendingLength ? substr($content, -$pendingLength) : '';
+
+                continue 2;
+            }
+
+            return false;
         }
 
-        return null;
+        return mb_check_encoding($pendingBytes, $encoding);
     }
 
     public static function getDefaultName(): ?string
@@ -539,6 +492,13 @@ class ImportAction extends Action
         return $this;
     }
 
+    public function csvEncoding(string | Closure | null $encoding): static
+    {
+        $this->csvEncoding = $encoding;
+
+        return $this;
+    }
+
     public function csvDelimiter(string | Closure | null $delimiter): static
     {
         $this->csvDelimiter = $delimiter;
@@ -577,6 +537,16 @@ class ImportAction extends Action
         return $this->evaluate($this->headerOffset);
     }
 
+    /**
+     * @param  resource | null  $resource
+     */
+    public function getCsvEncoding(mixed $resource = null): ?string
+    {
+        return $this->evaluate($this->csvEncoding, [
+            'resource' => $resource,
+        ]);
+    }
+
     public function getCsvDelimiter(?CsvReader $reader = null): ?string
     {
         return $this->evaluate($this->csvDelimiter) ?? $this->guessCsvDelimiter($reader);
@@ -584,7 +554,7 @@ class ImportAction extends Action
 
     protected function guessCsvDelimiter(?CsvReader $reader = null): ?string
     {
-        if (! $reader) {
+        if (! $reader instanceof CsvReader) {
             return null;
         }
 
@@ -639,6 +609,7 @@ class ImportAction extends Action
                 }
 
                 $csvReader = CsvReader::from($csvStream);
+                $csvReader->setEscape('');
 
                 if (filled($csvDelimiter = $this->getCsvDelimiter($csvReader))) {
                     $csvReader->setDelimiter($csvDelimiter);
@@ -658,11 +629,11 @@ class ImportAction extends Action
                     $duplicateCsvColumns[] = $header;
                 }
 
-                if (empty($duplicateCsvColumns)) {
+                if ($duplicateCsvColumns === []) {
                     return;
                 }
 
-                $filledDuplicateCsvColumns = array_filter($duplicateCsvColumns, fn ($value): bool => filled($value));
+                $filledDuplicateCsvColumns = array_filter($duplicateCsvColumns, filled(...));
 
                 $fail(trans_choice('filament-actions::import.modal.form.file.rules.duplicate_columns', count($filledDuplicateCsvColumns), [
                     'columns' => implode(', ', $filledDuplicateCsvColumns),

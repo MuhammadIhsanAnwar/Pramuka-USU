@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SpomkyLabs\Pki\X509\Certificate\Extension;
 
 use ArrayIterator;
+use function count;
 use Countable;
 use IteratorAggregate;
 use SpomkyLabs\Pki\ASN1\Element;
@@ -12,7 +13,6 @@ use SpomkyLabs\Pki\ASN1\Type\Constructed\Sequence;
 use SpomkyLabs\Pki\ASN1\Type\UnspecifiedType;
 use SpomkyLabs\Pki\X509\Certificate\Extension\Target\Target;
 use SpomkyLabs\Pki\X509\Certificate\Extension\Target\Targets;
-use function count;
 
 /**
  * Implements 'AC Targeting' certificate extension.
@@ -70,13 +70,10 @@ final class TargetInformationExtension extends Extension implements Countable, I
      */
     public function targets(): Targets
     {
-        if ($this->merged === null) {
-            $a = [];
-            foreach ($this->targets as $targets) {
-                $a = array_merge($a, $targets->all());
-            }
-            $this->merged = Targets::create(...$a);
-        }
+        $this->merged ??= Targets::create(...array_merge(
+            [],
+            ...array_values(array_map(static fn (Targets $targets): array => $targets->all(), $this->targets))
+        ));
         return $this->merged;
     }
 

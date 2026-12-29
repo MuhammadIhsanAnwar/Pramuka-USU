@@ -3,6 +3,10 @@
 namespace Filament\Support;
 
 use BackedEnum;
+use Closure;
+use Composer\Autoload\ClassLoader;
+use Composer\ClassMapGenerator\ClassMapGenerator;
+use Composer\InstalledVersions;
 use Filament\Support\Contracts\LoadingIndicator;
 use Filament\Support\Contracts\ScalableIcon;
 use Filament\Support\Enums\IconSize;
@@ -13,6 +17,8 @@ use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag
 use Filament\Support\View\Components\Contracts\HasColor;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Connection;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Http\Request;
@@ -22,7 +28,16 @@ use Illuminate\Support\Str;
 use Illuminate\Translation\MessageSelector;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\ComponentSlot;
+use IntlChar;
+use ReflectionClass;
 use Throwable;
+
+if (! function_exists('Filament\Support\encode_key_segments')) {
+    function encode_key_segments(string ...$segments): string
+    {
+        return implode('', array_map(static fn (string $segment): string => strlen($segment) . ':' . $segment, $segments));
+    }
+}
 
 if (! function_exists('Filament\Support\format_money')) {
     /**
@@ -54,7 +69,9 @@ if (! function_exists('Filament\Support\get_model_label')) {
      */
     function get_model_label(string $model): string
     {
-        return (string) str($model)
+        static $modelLabels = [];
+
+        return $modelLabels[$model] ??= (string) str($model)
             ->classBasename()
             ->kebab()
             ->replace('-', ' ');
@@ -64,7 +81,44 @@ if (! function_exists('Filament\Support\get_model_label')) {
 if (! function_exists('Filament\Support\locale_has_pluralization')) {
     function locale_has_pluralization(): bool
     {
-        return (new MessageSelector)->getPluralIndex(app()->getLocale(), 10) > 0;
+        $locale = app()->getLocale();
+
+        return (new MessageSelector)->getPluralIndex($locale, 10) > 0;
+    }
+}
+
+if (! function_exists('Filament\Support\lcfirst_preserving_acronyms')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     */
+    function lcfirst_preserving_acronyms(string $value): string
+    {
+        $secondCharacter = mb_substr($value, 1, 1, 'UTF-8');
+
+        // Keep leading acronyms like `URL` and `VAT number` intact.
+        return ($secondCharacter !== '') && IntlChar::isUUppercase($secondCharacter)
+            ? $value
+            : Str::lcfirst($value);
+    }
+}
+
+if (! function_exists('Filament\Support\ucwords_for_locale')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     */
+    function ucwords_for_locale(string $value, ?string $locale = null): string
+    {
+        $language = strtolower(Str::before(str_replace('-', '_', $locale ?? app()->getLocale()), '_'));
+
+        // Turkish and Azerbaijani capitalize `i` as `İ`, which `mb_strtoupper()` does not do.
+        if (in_array($language, ['az', 'tr'])) {
+            // The `Str::ucwords()` macro on older Laravel versions only separates words at spaces.
+            $wordSeparators = (new ReflectionClass(Str::class))->hasMethod('ucwords') ? " \t\r\n\f\v" : ' ';
+
+            $value = preg_replace('/(^|[' . $wordSeparators . '])i/u', '$1İ', $value) ?? $value;
+        }
+
+        return Str::ucwords($value);
     }
 }
 
@@ -88,13 +142,21 @@ if (! function_exists('Filament\Support\prepare_inherited_attributes')) {
     {
         $originalAttributes = $attributes->getAttributes();
 
-        $attributes->setAttributes(
-            collect($originalAttributes)
-                ->filter(fn ($value, string $name): bool => ! str($name)->startsWith(['x-', 'data-']))
-                ->mapWithKeys(fn ($value, string $name): array => [Str::camel($name) => $value])
-                ->merge($originalAttributes)
-                ->all(),
-        );
+        $preparedAttributes = [];
+
+        foreach ($originalAttributes as $name => $value) {
+            $name = (string) $name;
+
+            if (str_starts_with($name, 'x-') || str_starts_with($name, 'data-')) {
+                continue;
+            }
+
+            $preparedAttributes[Str::camel($name)] = $value;
+        }
+
+        $preparedAttributes = array_merge($preparedAttributes, $originalAttributes);
+
+        $attributes->setAttributes($preparedAttributes);
 
         return $attributes;
     }
@@ -103,7 +165,7 @@ if (! function_exists('Filament\Support\prepare_inherited_attributes')) {
 if (! function_exists('Filament\Support\is_slot_empty')) {
     function is_slot_empty(?Htmlable $slot): bool
     {
-        if ($slot === null) {
+        if (! $slot instanceof Htmlable) {
             return true;
         }
 
@@ -115,10 +177,25 @@ if (! function_exists('Filament\Support\is_slot_empty')) {
     }
 }
 
+if (! function_exists('Filament\Support\htmlable_to_text')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     */
+    function htmlable_to_text(string | Htmlable | null $text): ?string
+    {
+        if (! ($text instanceof Htmlable)) {
+            return $text;
+        }
+
+        // `e()` does not escape an `Htmlable`, so it is reduced to its text before being used in an HTML attribute.
+        return html_entity_decode(strip_tags($text->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+}
+
 if (! function_exists('Filament\Support\is_app_url')) {
     function is_app_url(string $url): bool
     {
-        if (str($url)->startsWith('/') && ! str($url)->startsWith('//')) {
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
             return true;
         }
 
@@ -239,50 +316,44 @@ if (! function_exists('Filament\Support\generate_search_column_expression')) {
     /**
      * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
      */
-    function generate_search_column_expression(string $column, ?bool $isSearchForcedCaseInsensitive, Connection $databaseConnection): string | Expression
+    function generate_search_column_expression(string | Expression $column, ?bool $isSearchForcedCaseInsensitive, Connection $databaseConnection, bool $shouldApplySearchCollation = true): string | Expression
     {
-        $driverName = $databaseConnection->getDriverName();
-
-        if ($driverName === 'pgsql' && str_contains($column, '.')) {
-            $column = $databaseConnection->getTablePrefix() . $column;
+        if (! is_database_driver_supported($databaseConnection)) {
+            return $column;
         }
 
-        $column = match ($driverName) {
-            'pgsql' => (
+        $driverName = $databaseConnection->getDriverName();
+        $isColumnExpression = $column instanceof Expression;
+
+        $column = $isColumnExpression ? $column->getValue($databaseConnection->getQueryGrammar()) : match ($driverName) {
+            'pgsql' => '(' . (
                 str($column)->contains('->')
-                            ? (
-                                // Handle `table.field` part with double quotes
-                                str($column)
-                                    ->before('->')
-                                    ->explode('.')
-                                    ->map(fn (string $part): string => (string) str($part)->wrap('"'))
-                                    ->implode('.')
-                            ) . collect(str($column)->after('->')->explode('->')) // Handle JSON path parts
-                                ->map(function ($segment, $index) use ($column): string {
+                            ? $databaseConnection->getQueryGrammar()->wrap((string) str($column)->before('->')) . collect(str($column)->after('->')->explode('->')) // Handle JSON path parts
+                                ->map(function ($segment, $index) use ($column, $databaseConnection): string {
                                     // If segment already starts with `>` (from `->>` operator), preserve it
                                     $isExplicitOperatorPrefixed = str($segment)->startsWith('>');
                                     $segment = $isExplicitOperatorPrefixed ? (string) str($segment)->after('>') : $segment;
 
-                                    // Remove single quotes from segment if present to avoid redundant quoting
+                                    // Preserve explicitly quoted object keys while letting the grammar parse array indices.
                                     $isWrappedWithSingleQuotes = str($segment)->startsWith("'") && str($segment)->endsWith("'");
-                                    $segment = $isWrappedWithSingleQuotes ? (string) str($segment)->trim("'") : $segment;
-
-                                    if ($isExplicitOperatorPrefixed) {
-                                        return "->>'{$segment}'";
-                                    }
-
+                                    $pathParts = $isWrappedWithSingleQuotes
+                                        ? [$segment]
+                                        : array_map(
+                                            static fn (string $pathPart): string => (filter_var($pathPart, FILTER_VALIDATE_INT) !== false)
+                                                ? $pathPart
+                                                : "'" . str_replace("'", "''", $pathPart) . "'",
+                                            invade($databaseConnection->getQueryGrammar())->parseJsonPathArrayKeys($segment), /** @phpstan-ignore-line */
+                                        );
+                                    $lastPathPart = array_pop($pathParts);
                                     $totalParts = substr_count($column, '->');
 
-                                    return ($index === ($totalParts - 1))
-                                        ? "->>'{$segment}'"
-                                        : "->'{$segment}'";
+                                    return implode('', array_map(static fn (string $pathPart): string => "->{$pathPart}", $pathParts))
+                                        . (($isExplicitOperatorPrefixed || ($index === ($totalParts - 1))) ? '->>' : '->')
+                                        . $lastPathPart;
                                 })
                                 ->implode('')
-                            : str($column)
-                                ->explode('.')
-                                ->map(fn (string $part): string => (string) str($part)->wrap('"'))
-                                ->implode('.')
-            ) . '::text',
+                            : $databaseConnection->getQueryGrammar()->wrap($column)
+            ) . ')::text',
             default => $column,
         };
 
@@ -291,22 +362,33 @@ if (! function_exists('Filament\Support\generate_search_column_expression')) {
             default => str($column)->contains('json_extract('),
         };
 
-        if ($isSearchForcedCaseInsensitive) {
-            if (in_array($driverName, ['mysql', 'mariadb'], true) && str($column)->contains('->') && ! str($column)->startsWith('json_extract(')) {
+        if (
+            (! $isColumnExpression) &&
+            ($driverName !== 'pgsql') &&
+            str($column)->contains('->') &&
+            (! str($column)->before('->')->contains('('))
+        ) {
+            if ($isSearchForcedCaseInsensitive && in_array($driverName, ['mysql', 'mariadb'], true)) {
                 [$field, $path] = invade($databaseConnection->getQueryGrammar())->wrapJsonFieldAndPath($column); /** @phpstan-ignore-line */
-                $column = "json_extract({$field}{$path})";
+                $column = "json_unquote(json_extract({$field}{$path}))";
+            } else {
+                $column = $databaseConnection->getQueryGrammar()->wrap($column);
             }
+        }
 
+        if ($isSearchForcedCaseInsensitive) {
             $column = "lower({$column})";
         }
 
-        $collation = $databaseConnection->getConfig('search_collation');
+        $collation = $shouldApplySearchCollation ? $databaseConnection->getConfig('search_collation') : null;
 
         if (filled($collation)) {
             $column = "{$column} collate {$collation}";
         }
 
         if (
+            $isColumnExpression ||
+            ($driverName === 'pgsql') ||
             str($column)->contains('(') || // This checks if the column name probably contains a raw expression like `lower()` or `json_extract()`.
             filled($collation)
         ) {
@@ -319,20 +401,107 @@ if (! function_exists('Filament\Support\generate_search_column_expression')) {
 
 if (! function_exists('Filament\Support\generate_search_term_expression')) {
     /**
+     * Expressions contain one placeholder, bound to `$search` by `apply_search_constraint()`.
+     *
      * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
      */
-    function generate_search_term_expression(string $search, ?bool $isSearchForcedCaseInsensitive, Connection $databaseConnection): string
+    function generate_search_term_expression(string $search, ?bool $isSearchForcedCaseInsensitive, Connection $databaseConnection, string | Expression $column): string | Expression
     {
-        $isSearchForcedCaseInsensitive ??= match ($databaseConnection->getDriverName()) {
-            'pgsql' => true,
-            default => false,
-        };
+        if (! is_database_driver_supported($databaseConnection)) {
+            return $search;
+        }
+
+        $driverName = $databaseConnection->getDriverName();
+        $grammar = $databaseConnection->getQueryGrammar();
+        $isSearchForcedCaseInsensitive ??= ($driverName === 'pgsql') || str(($column instanceof Expression) ? $column->getValue($grammar) : $column)->contains('json_extract(');
 
         if (! $isSearchForcedCaseInsensitive) {
             return $search;
         }
 
-        return Str::lower($search);
+        if ($driverName === 'sqlite') {
+            return new Expression('lower(?)');
+        }
+
+        $column = $grammar->wrap(generate_search_column_expression($column, true, $databaseConnection, shouldApplySearchCollation: false));
+
+        // The unreachable branch supplies the column's type and collation, before any comparison override.
+        return new Expression("lower(case when 1 = 1 then ? else {$column} end)");
+    }
+}
+
+if (! function_exists('Filament\Support\generate_search_pattern')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     */
+    function generate_search_pattern(string $search, bool $hasLeadingWildcard, bool $hasTrailingWildcard, ConnectionInterface $databaseConnection): string
+    {
+        $search = is_database_driver_supported($databaseConnection)
+            ? str_replace(
+                ['!', '[', '%', '_'],
+                ['!!', '![', '!%', '!_'],
+                $search,
+            )
+            : str_replace(
+                ['\\', '%', '_'],
+                ['\\\\', '\\%', '\\_'],
+                $search,
+            );
+
+        return ($hasLeadingWildcard ? '%' : '') . $search . ($hasTrailingWildcard ? '%' : '');
+    }
+}
+
+if (! function_exists('Filament\Support\get_query_orders')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     *
+     * @return array<array<string, mixed>>
+     */
+    function get_query_orders(Builder $query): array
+    {
+        $getOrdersMethod = 'getOrders';
+
+        if (
+            (! is_database_driver_supported($query->getConnection())) &&
+            method_exists($query, $getOrdersMethod)
+        ) {
+            return $query->{$getOrdersMethod}();
+        }
+
+        return $query->getQuery()->orders ?? [];
+    }
+}
+
+if (! function_exists('Filament\Support\is_database_driver_supported')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     */
+    function is_database_driver_supported(ConnectionInterface $databaseConnection): bool
+    {
+        return method_exists($databaseConnection, 'getDriverName') && in_array($databaseConnection->getDriverName(), ['mariadb', 'mysql', 'pgsql', 'sqlite', 'sqlsrv'], true);
+    }
+}
+
+if (! function_exists('Filament\Support\apply_search_constraint')) {
+    /**
+     * @internal This function is only to be used internally by Filament and is subject to change at any time. Please do not use this function in your own code.
+     */
+    function apply_search_constraint(Builder $query, string | Expression $column, string $pattern, string $boolean = 'and', bool $isInverse = false, ?bool $isSearchForcedCaseInsensitive = false, bool $shouldApplySearchCollation = true): Builder
+    {
+        if (! is_database_driver_supported($query->getConnection())) {
+            return $query->whereLike($column, $pattern, false, $boolean, $isInverse);
+        }
+
+        /** @var Connection $databaseConnection */
+        $databaseConnection = $query->getConnection();
+        $grammar = $query->getQuery()->getGrammar();
+        $patternExpression = generate_search_term_expression($pattern, $isSearchForcedCaseInsensitive, $databaseConnection, $column);
+        $patternExpression = ($patternExpression instanceof Expression) ? $patternExpression->getValue($grammar) : '?';
+        $column = $grammar->wrap(generate_search_column_expression($column, $isSearchForcedCaseInsensitive, $databaseConnection, $shouldApplySearchCollation));
+        $operator = $isInverse ? 'not like' : 'like';
+
+        return $query->whereRaw("{$column} {$operator} {$patternExpression} escape '!'", [$pattern], $boolean);
     }
 }
 
@@ -343,17 +512,117 @@ if (! function_exists('Filament\Support\original_request')) {
     }
 }
 
+if (! function_exists('Filament\Support\get_composer_vendor_directory')) {
+    /** @internal */
+    function get_composer_vendor_directory(): string
+    {
+        static $directory;
+
+        return $directory ??= dirname((new ReflectionClass(InstalledVersions::class))->getFileName(), 2);
+    }
+}
+
+if (! function_exists('Filament\Support\is_path_within_directory')) {
+    /** @internal */
+    function is_path_within_directory(string $path, string $directory): bool
+    {
+        /** @var array<string, array{string, string, bool}> $directoryConfigurations */
+        static $directoryConfigurations = [];
+
+        $path = str_replace('\\', '/', $path);
+
+        if (! isset($directoryConfigurations[$directory])) {
+            $normalizedDirectory = rtrim(str_replace('\\', '/', $directory), '/');
+            $directoryPrefix = $normalizedDirectory . '/';
+
+            $directoryConfigurations[$directory] = [
+                $normalizedDirectory,
+                $directoryPrefix,
+                preg_match('/^(?:[a-z]:\/|\/\/)/i', $directoryPrefix) === 1,
+            ];
+        }
+
+        [$directory, $directoryPrefix, $isCaseInsensitive] = $directoryConfigurations[$directory];
+
+        if ($isCaseInsensitive) {
+            return (strcasecmp($path, $directory) === 0) || (strncasecmp($path, $directoryPrefix, strlen($directoryPrefix)) === 0);
+        }
+
+        return ($path === $directory) || str_starts_with($path, $directoryPrefix);
+    }
+}
+
+if (! function_exists('Filament\Support\is_path_within_vendor_directory')) {
+    /** @internal */
+    function is_path_within_vendor_directory(string $path, string $applicationDirectory): bool
+    {
+        $composerVendorDirectory = get_composer_vendor_directory();
+
+        if (
+            (! is_path_within_directory($applicationDirectory, $composerVendorDirectory)) &&
+            is_path_within_directory($path, $composerVendorDirectory)
+        ) {
+            return true;
+        }
+
+        if (! is_path_within_directory($path, $applicationDirectory)) {
+            return false;
+        }
+
+        $path = str_replace('\\', '/', $path);
+        $applicationDirectory = rtrim(str_replace('\\', '/', $applicationDirectory), '/');
+        $relativePath = ltrim(substr($path, strlen($applicationDirectory)), '/');
+        $isCaseInsensitive = preg_match('/^(?:[a-z]:\/|\/\/)/i', $applicationDirectory . '/') === 1;
+        $vendorDirectoryPattern = $isCaseInsensitive
+            ? '~(?:^|/)vendor(?:/|$)~i'
+            : '~(?:^|/)vendor(?:/|$)~';
+
+        return preg_match($vendorDirectoryPattern, $relativePath) === 1;
+    }
+}
+
 if (! function_exists('Filament\Support\discover_app_classes')) {
     /**
      * @return array<class-string>
      */
-    function discover_app_classes(?string $parentClass = null): array
+    function discover_app_classes(?string $parentClass = null, ?Closure $onIndexingFailure = null): array
     {
-        $classLoader = require 'vendor/autoload.php';
+        $vendorDirectory = get_composer_vendor_directory();
+        $classLoader = ClassLoader::getRegisteredLoaders()[$vendorDirectory];
+        $applicationPath = (string) InstalledVersions::getRootPackage()['install_path'];
+
+        try {
+            $classMapGenerator = (new ClassMapGenerator)->avoidDuplicateScans();
+
+            foreach ([...$classLoader->getPrefixesPsr4(), '' => $classLoader->getFallbackDirsPsr4()] as $namespace => $directories) {
+                foreach ($directories as $directory) {
+                    if (
+                        (! is_path_within_directory($directory, $applicationPath)) ||
+                        is_path_within_vendor_directory($directory, $applicationPath)
+                    ) {
+                        continue;
+                    }
+
+                    $classMapGenerator->scanPaths(
+                        path: $directory,
+                        autoloadType: 'psr-4',
+                        namespace: $namespace,
+                        excludedDirs: ['vendor'],
+                    );
+                }
+            }
+
+            $classLoader->addClassMap($classMapGenerator->getClassMap()->getMap());
+        } catch (Throwable $exception) {
+            $onIndexingFailure?->__invoke($exception);
+        }
 
         return collect($classLoader->getClassMap())
-            ->filter(function (string $file, string $class) use ($parentClass): bool {
-                if (! str($file)->startsWith(base_path('vendor' . DIRECTORY_SEPARATOR . 'composer/../../'))) {
+            ->filter(function (string $file, string $class) use ($applicationPath, $parentClass): bool {
+                if (
+                    (! is_path_within_directory($file, $applicationPath)) ||
+                    is_path_within_vendor_directory($file, $applicationPath)
+                ) {
                     return false;
                 }
 

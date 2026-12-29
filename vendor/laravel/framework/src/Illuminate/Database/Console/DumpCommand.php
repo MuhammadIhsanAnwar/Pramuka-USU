@@ -13,6 +13,9 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Config;
 use Symfony\Component\Console\Attribute\AsCommand;
 
+use function dirname;
+use function is_array;
+
 #[AsCommand(name: 'schema:dump')]
 class DumpCommand extends Command
 {
@@ -39,14 +42,12 @@ class DumpCommand extends Command
     /**
      * Execute the console command.
      *
-     * @param  \Illuminate\Database\ConnectionResolverInterface  $connections
-     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
-     * @return void
+     * @return int
      */
     public function handle(ConnectionResolverInterface $connections, Dispatcher $dispatcher)
     {
         if ($this->isProhibited()) {
-            return Command::FAILURE;
+            return self::FAILURE;
         }
 
         $connection = $connections->connection($database = $this->input->getOption('database'));
@@ -70,12 +71,13 @@ class DumpCommand extends Command
         }
 
         $this->components->info($info.' successfully.');
+
+        return Command::SUCCESS;
     }
 
     /**
      * Create a schema state instance for the given connection.
      *
-     * @param  \Illuminate\Database\Connection  $connection
      * @return mixed
      */
     protected function schemaState(Connection $connection)
@@ -90,19 +92,17 @@ class DumpCommand extends Command
 
         return $connection->getSchemaState()
             ->withMigrationTable($migrationTable)
-            ->handleOutputUsing(function ($type, $buffer) {
+            ->handleOutputUsing(function ($type, $buffer): void {
                 $this->output->write($buffer);
             });
     }
 
     /**
      * Get the path that the dump should be written to.
-     *
-     * @param  \Illuminate\Database\Connection  $connection
      */
     protected function path(Connection $connection)
     {
-        return tap($this->option('path') ?: database_path('schema/'.$connection->getName().'-schema.sql'), function ($path) {
+        return tap($this->option('path') ?: database_path('schema/'.$connection->getName().'-schema.sql'), function ($path): void {
             (new Filesystem)->ensureDirectoryExists(dirname($path));
         });
     }

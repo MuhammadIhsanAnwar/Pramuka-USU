@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'modal' => [
 
         'heading' => 'Moje aktualizace',
+
+        'unread_label' => 'Nepřečtené oznámení',
 
         'actions' => [
 

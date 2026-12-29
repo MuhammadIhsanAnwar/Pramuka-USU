@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Vypnúť',
@@ -11,6 +13,10 @@ return [
         'description' => 'Naozaj chcete prestať používať overovaciu aplikáciu? Vypnutím odstránite ďalšiu vrstvu zabezpečenia Vášho účtu.',
 
         'form' => [
+            'password' => [
+                'label' => 'Aktuálne heslo',
+                'validation_attribute' => 'aktuálne heslo',
+            ],
 
             'code' => [
 

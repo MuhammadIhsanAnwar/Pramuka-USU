@@ -3,12 +3,15 @@
 namespace Filament\Schemas\Components\Concerns;
 
 use Closure;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\RichEditor\Models\Contracts\HasRichContent;
 use Filament\Infolists\Components\Entry;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\StateCasts\Contracts\ReadOnlyStateCast;
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -30,6 +33,8 @@ trait HasState
      * @var array<Closure>
      */
     protected array $afterStateUpdated = [];
+
+    protected int $afterStateUpdatedHookIndex = 0;
 
     /**
      * @var array<string | Closure>
@@ -67,6 +72,11 @@ trait HasState
     protected bool $hasConstantState = false;
 
     protected string | Closure | null $separator = null;
+
+    /**
+     * @var array<Model>
+     */
+    protected array $relatedRecords = [];
 
     protected bool | Closure $isDistinctList = false;
 
@@ -131,7 +141,7 @@ trait HasState
             return $this;
         }
 
-        $this->afterStateUpdated[] = $callback;
+        $this->afterStateUpdated[$this->afterStateUpdatedHookIndex++] = $callback;
 
         return $this;
     }
@@ -162,7 +172,7 @@ trait HasState
 
     public function callAfterStateHydrated(): static
     {
-        if ($callback = $this->afterStateHydrated) {
+        if (($callback = $this->afterStateHydrated) instanceof Closure) {
             $this->evaluate($callback);
         }
 
@@ -202,14 +212,16 @@ trait HasState
 
     protected function callAfterStateUpdatedHooks(): static
     {
-        foreach ($this->afterStateUpdated as $callback) {
-            $runId = spl_object_id($callback) . md5(json_encode($this->getState()));
+        foreach ($this->afterStateUpdated as $callbackIndex => $callback) {
+            $runId = $callbackIndex . ':' . md5(json_encode($this->getState()));
 
             if (store($this)->has('executedAfterStateUpdatedCallbacks', iKey: $runId)) {
                 continue;
             }
 
             $this->callAfterStateUpdatedHook($callback);
+
+            store($this->getLivewire())->set('hasRunAfterStateUpdatedHooks', true);
 
             store($this)->push('executedAfterStateUpdatedCallbacks', value: $runId, iKey: $runId);
         }
@@ -232,7 +244,7 @@ trait HasState
      */
     public function callBeforeStateDehydrated(array &$state = []): static
     {
-        if (! $this->beforeStateDehydrated) {
+        if (! $this->beforeStateDehydrated instanceof Closure) {
             return $this;
         }
 
@@ -283,7 +295,7 @@ trait HasState
 
     public function formatStateUsing(?Closure $callback): static
     {
-        $this->afterStateHydrated(fn (Component $component) => $component->state($component->evaluate($callback)));
+        $this->afterStateHydrated(static fn (Component $component) => $component->state($component->evaluate($callback)));
 
         return $this;
     }
@@ -301,7 +313,7 @@ trait HasState
             $state = $stateCast->get($state);
         }
 
-        if ($callback = $this->dehydrateStateUsing) {
+        if (($callback = $this->dehydrateStateUsing) instanceof Closure) {
             return [$this->getStatePath() => $this->evaluate($callback, [
                 'state' => $state,
             ])];
@@ -315,55 +327,75 @@ trait HasState
      */
     public function dehydrateState(array &$state, bool $isDehydrated = true): void
     {
-        if (! ($isDehydrated && $this->isDehydrated())) {
-            if ($this->hasStatePath()) {
-                $statePath = $this->getStatePath();
+        if (! $isDehydrated || ! $this->isDehydrated()) {
+            $statePath = $this->hasStatePath() ? $this->getStatePath() : null;
+            $isStatePathDehydrated = filled($statePath) && $this->getRootContainer()->hasDehydratedComponent($statePath);
 
-                if (! $this->getRootContainer()->hasDehydratedComponent($statePath)) {
-                    // When another component in the same scope shares this
-                    // `statePath`, removing the entire key would destroy that
-                    // sibling's data. Instead, only remove the state paths
-                    // owned by *this* component's descendants.
-                    if ($this->hasComponentWithStatePath($statePath)) {
-                        $descendantStatePathsToForget = $this->getDescendantStatePathsToForget($statePath);
+            // Descendants may own supplementary state outside this component's
+            // state path, so they must also receive the exclusion decision. The
+            // child schemas of a hidden component are only skipped when its
+            // whole state path is removed below.
+            foreach ($this->getChildSchemas(withHidden: blank($statePath) || $isStatePathDehydrated || (! $this->isHiddenAndNotDehydratedWhenHidden())) as $childSchema) {
+                $childSchema->dehydrateState($state, isDehydrated: false);
 
-                        Arr::forget($state, $descendantStatePathsToForget); /** @phpstan-ignore parameterByRef.type */
+                $this->forgetChildSchemaStateWithoutDehydratedComponents($state, $childSchema);
+            }
 
-                        // Clean up the parent key when nothing meaningful
-                        // remains (e.g. all siblings sharing this path were
-                        // also non-dehydrated and removed their descendants).
-                        if (blank(Arr::get($state, $statePath))) {
-                            Arr::forget($state, $statePath); /** @phpstan-ignore parameterByRef.type */
-                        }
-
-                        return;
+            if (filled($statePath) && (! $isStatePathDehydrated)) {
+                // When another component in the same scope shares this
+                // `statePath`, removing the entire key would destroy that
+                // sibling's data. Instead, only remove the state paths
+                // owned by *this* component's descendants.
+                if ($isDehydrated && $this->hasComponentWithStatePath($statePath)) {
+                    foreach ($this->getDescendantStatePathsToForget($statePath) as $descendantStatePath) {
+                        $this->forgetState($state, $descendantStatePath);
                     }
 
-                    Arr::forget($state, $statePath); /** @phpstan-ignore parameterByRef.type */
+                    // Clean up the parent key when nothing meaningful
+                    // remains (e.g. all siblings sharing this path were
+                    // also non-dehydrated and removed their descendants).
+                    if (blank(Arr::get($state, $statePath))) {
+                        $this->forgetState($state, $statePath);
+                    }
 
                     return;
                 }
 
-                return;
-            }
-
-            // If the component is not dehydrated, but it has child components,
-            // we need to dehydrate the child component containers while
-            // informing them that they are not dehydrated, so that their
-            // child components get removed from the state.
-            foreach ($this->getChildSchemas(withHidden: true) as $childSchema) {
-                $childSchema->dehydrateState($state, isDehydrated: false);
+                $this->forgetState($state, $statePath);
             }
 
             return;
         }
 
-        foreach ($this->getChildSchemas(withHidden: true) as $childSchema) {
-            $childSchema->dehydrateState($state, $isDehydrated);
+        $childSchemas = $this->getChildSchemas(withHidden: true);
+
+        foreach ($childSchemas as $childSchema) {
+            $childSchema->dehydrateState($state, isDehydrated: ! $childSchema->isExcludedFromDehydration());
+
+            $this->forgetChildSchemaStateWithoutDehydratedComponents($state, $childSchema);
         }
 
         if ($this->hasStatePath()) {
-            foreach ($this->getStateToDehydrate(Arr::get($state, $this->getStatePath())) as $key => $value) {
+            $statePath = $this->getStatePath();
+
+            // A layout component's state is made of its descendants' state, so it is
+            // removed when none of them were dehydrated, instead of saving `[]`, `null`
+            // or a value that no field validated, unless the layout transforms its state.
+            if (
+                (! $this instanceof Field) &&
+                filled($childSchemas) &&
+                (! $this->dehydrateStateUsing instanceof Closure) &&
+                blank($this->getStateCasts()) &&
+                (! $this->mutatesDehydratedState()) &&
+                (! static::isFilledArray(Arr::get($state, $statePath))) &&
+                (! $this->hasComponentWithStatePath($statePath, shouldIncludeComponentsWithSameKey: true))
+            ) {
+                $this->forgetState($state, $statePath);
+
+                return;
+            }
+
+            foreach ($this->getStateToDehydrate(Arr::get($state, $statePath)) as $key => $value) {
                 Arr::set($state, $key, $value); /** @phpstan-ignore parameterByRef.type */
             }
         }
@@ -376,7 +408,7 @@ trait HasState
      * (e.g. `Section`, `Tabs`) until a `statePath`-bearing ancestor is
      * found — that ancestor's container defines the boundary.
      */
-    protected function hasComponentWithStatePath(string $statePath): bool
+    protected function hasComponentWithStatePath(string $statePath, bool $shouldIncludeComponentsWithSameKey = false): bool
     {
         $container = $this->getContainer();
 
@@ -394,17 +426,118 @@ trait HasState
             $container = $parentContainer;
         }
 
-        foreach ($container->getFlatComponents(withActions: false, withHidden: true) as $component) {
+        return $this->searchOtherComponentWithStatePath($container, $statePath, $shouldIncludeComponentsWithSameKey);
+    }
+
+    protected function searchOtherComponentWithStatePath(Schema $container, string $statePath, bool &$hasPassedThisComponent = false): bool
+    {
+        foreach ($container->getComponents(withActions: false, withHidden: true) as $component) {
             if ($component === $this) {
+                $hasPassedThisComponent = true;
+
                 continue;
             }
 
-            if ($component->hasStatePath() && $component->getStatePath() === $statePath) {
+            $componentStatePath = $component->getStatePath();
+
+            if (
+                $component->hasStatePath() &&
+                ($componentStatePath === $statePath) &&
+                ($hasPassedThisComponent || ($component->getKey() !== $this->getKey())) &&
+                $component->isDehydrated()
+            ) {
                 return true;
+            }
+
+            if (filled($componentStatePath) && (! str_starts_with($statePath, "{$componentStatePath}."))) {
+                continue;
+            }
+
+            foreach ($container->getChildSchemasForStatePathSearch($component) as $childSchema) {
+                if ($this->searchOtherComponentWithStatePath($childSchema, $statePath, $hasPassedThisComponent)) {
+                    return true;
+                }
             }
         }
 
         return false;
+    }
+
+    /**
+     * A layout component's child schema with its own state path is removed when none of its components
+     * were dehydrated, instead of saving `[]`, `null` or a value that no field validated.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    protected function forgetChildSchemaStateWithoutDehydratedComponents(array &$state, Schema $childSchema): void
+    {
+        // The child schemas of a field, such as repeater items, are part of the field's own state.
+        if ($this instanceof Field) {
+            return;
+        }
+
+        if (blank($childSchema->getStatePath(isAbsolute: false))) {
+            return;
+        }
+
+        $childSchemaStatePath = $childSchema->getStatePath();
+
+        if (static::isFilledArray(Arr::get($state, $childSchemaStatePath))) {
+            return;
+        }
+
+        if ($this->getRootContainer()->hasDehydratedComponent($childSchemaStatePath)) {
+            return;
+        }
+
+        $this->forgetState($state, $childSchemaStatePath);
+    }
+
+    protected static function isFilledArray(mixed $value): bool
+    {
+        return is_array($value) && ($value !== []);
+    }
+
+    /**
+     * Removes a state path, along with each ancestor inside this component's container that is left
+     * without array state, so that excluding a dot-notation field does not leave its parent key behind
+     * as an empty array or a value that no field validated. Ancestors that are the state path of a
+     * dehydrated component are kept.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    protected function forgetState(array &$state, string $statePath): void
+    {
+        Arr::forget($state, $statePath); /** @phpstan-ignore parameterByRef.type */
+        $containerStatePath = $this->getContainer()->getStatePath();
+        $ancestorStatePaths = [];
+
+        while (str_contains($statePath, '.')) {
+            $statePath = (string) Str::beforeLast($statePath, '.');
+
+            if (filled($containerStatePath) && (! str_starts_with($statePath, "{$containerStatePath}."))) {
+                break;
+            }
+
+            $ancestorStatePaths[] = $statePath;
+        }
+
+        foreach ($ancestorStatePaths as $index => $ancestorStatePath) {
+            $ancestorState = Arr::get($state, $ancestorStatePath);
+
+            if (static::isFilledArray($ancestorState)) {
+                return;
+            }
+
+            // The ancestor is part of the state of a dehydrated component, which owns it.
+            foreach (array_slice($ancestorStatePaths, $index) as $ownerStatePath) {
+                if ($this->getRootContainer()->hasDehydratedComponent($ownerStatePath)) {
+                    return;
+                }
+            }
+
+            Arr::forget($state, $ancestorStatePath); /** @phpstan-ignore parameterByRef.type */
+        }
     }
 
     /**
@@ -465,7 +598,10 @@ trait HasState
             $childSchema->hydrateState($hydratedDefaultState, $shouldCallHydrationHooks, $shouldApplyStateCasts, $appliedStateCastPaths);
         }
 
-        if ($shouldApplyStateCasts && filled($stateCasts = $this->getStateCasts())) {
+        if ($shouldApplyStateCasts && filled($stateCasts = array_filter(
+            $this->getStateCasts(),
+            static fn (StateCast $stateCast): bool => ! ($stateCast instanceof ReadOnlyStateCast),
+        ))) {
             $statePath = $this->getStatePath();
 
             if (blank($statePath) || ! isset($appliedStateCastPaths[$statePath])) {
@@ -520,7 +656,9 @@ trait HasState
             return;
         }
 
-        $this->loadStateFromRelationships();
+        if ($this->getContainer()->shouldLoadStateFromRelationshipsWhenHydratingPartially()) {
+            $this->loadStateFromRelationships();
+        }
 
         $rawState = $this->getRawState();
 
@@ -597,7 +735,7 @@ trait HasState
     public function mutateDehydratedState(mixed $state): mixed
     {
 
-        if (! $this->mutateDehydratedStateUsing) {
+        if (! $this->mutateDehydratedStateUsing instanceof Closure) {
             return $state;
         }
 
@@ -609,7 +747,7 @@ trait HasState
 
     public function mutateStateForValidation(mixed $state): mixed
     {
-        if (! $this->mutateStateForValidationUsing) {
+        if (! $this->mutateStateForValidationUsing instanceof Closure) {
             return $state;
         }
 
@@ -781,6 +919,37 @@ trait HasState
         }
 
         return ! $this->isHiddenAndNotDehydratedWhenHidden();
+    }
+
+    /**
+     * Whether this component's state is part of the data that its record is saved with: the component is dehydrated,
+     * and so is each ancestor component inside the schema that the record belongs to.
+     *
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     */
+    public function isDehydratedWithRecordData(): bool
+    {
+        if (! $this->isDehydrated()) {
+            return false;
+        }
+
+        $container = $this->getContainer();
+
+        while ($container->getRecord(withParentComponentRecord: false) === null) {
+            $parentComponent = $container->getParentComponent();
+
+            if (! $parentComponent) {
+                return true;
+            }
+
+            if (! $parentComponent->isDehydrated()) {
+                return false;
+            }
+
+            $container = $parentComponent->getContainer();
+        }
+
+        return true;
     }
 
     public function isDehydratedWhenHidden(): bool
@@ -974,8 +1143,22 @@ trait HasState
     /**
      * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
      */
+    public function isConstantStateFromRawState(): bool
+    {
+        if ($this->hasConstantState) {
+            return false;
+        }
+
+        return $this->getContainer()->isConstantStateFromRawState();
+    }
+
+    /**
+     * @internal Do not use this method outside the internals of Filament. It is subject to breaking changes in minor and patch releases.
+     */
     public function getConstantState(): mixed
     {
+        $this->relatedRecords = [];
+
         if ($this->hasConstantState) {
             $state = $this->evaluate($this->getConstantStateUsing);
         } else {
@@ -1018,7 +1201,7 @@ trait HasState
         }
 
         if (! str($statePath)->startsWith("{$containerConstantStatePath}.")) {
-            throw new LogicException("The current component\'s state path [$statePath] does not start with the container\'s constant state path [$containerConstantStatePath].");
+            throw new LogicException("The current component\'s state path [{$statePath}] does not start with the container\'s constant state path [{$containerConstantStatePath}].");
         }
 
         return (string) str($statePath)->after("{$containerConstantStatePath}.");
@@ -1053,14 +1236,22 @@ trait HasState
      */
     public function getConstantStateFromRecord(Model $record): mixed
     {
+        $this->relatedRecords = [];
+
         $relationship = $this->getStateRelationship($record);
 
         if ($relationship) {
-            $relationshipAttribute = $this->getStateRelationshipAttribute();
+            $relationshipAttribute = $this->getStateRelationshipAttribute(record: $record);
+            $relatedRecords = [];
+            $relationshipResults = $this->getStateRelationshipResults($record);
 
-            $state = collect($this->getStateRelationshipResults($record))
+            if ((count($relationshipResults) === 1) && (! $this->hasMultipleStateRelationship($record))) {
+                $this->relatedRecords = [reset($relationshipResults)];
+            }
+
+            $state = collect($relationshipResults)
                 ->reduce(
-                    function (Collection $carry, Model $record) use ($relationshipAttribute): Collection {
+                    function (Collection $carry, Model $record) use (&$relatedRecords, $relationshipAttribute): Collection {
                         if (
                             ($record instanceof HasRichContent) &&
                             $record->hasRichContentAttribute($relationshipAttribute)
@@ -1074,16 +1265,28 @@ trait HasState
                             return $carry;
                         }
 
+                        $relatedRecords[] = $record;
+
                         return $carry->push($state);
                     },
                     initial: collect(),
                 )
-                ->when($this->isDistinctList(), fn (Collection $state) => $state->unique())
+                ->when(
+                    $this->isDistinctList(),
+                    function (Collection $state) use (&$relatedRecords): Collection {
+                        $uniqueStateKeys = $state->unique()->keys();
+                        $relatedRecords = Arr::only($relatedRecords, $uniqueStateKeys->all());
+
+                        return $state->only($uniqueStateKeys);
+                    },
+                )
                 ->values();
 
             if (! $state->count()) {
                 return null;
             }
+
+            $this->relatedRecords = array_values($relatedRecords);
 
             if (($state->count() < 2) && (! $this->hasMultipleStateRelationship($record))) {
                 return $state->first();
@@ -1098,12 +1301,10 @@ trait HasState
             ($record instanceof HasRichContent) &&
             $record->hasRichContentAttribute($name)
         ) {
-            $state = $record->getRichContentAttribute($name);
-        } else {
-            $state = data_get($record, $name);
+            return $record->getRichContentAttribute($name);
         }
 
-        return $state;
+        return data_get($record, $name);
     }
 
     public function getStatePathForRelationship(): ?string

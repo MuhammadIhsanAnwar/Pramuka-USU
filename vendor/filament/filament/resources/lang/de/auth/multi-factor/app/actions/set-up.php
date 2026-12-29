@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Einrichten',
@@ -42,6 +44,11 @@ return [
 
         'form' => [
 
+            'password' => [
+                'label' => 'Aktuelles Passwort',
+                'validation_attribute' => 'aktuelles Passwort',
+            ],
+
             'code' => [
 
                 'label' => 'Geben Sie den 6-stelligen Code aus der Authenticator-App ein',
@@ -53,6 +60,8 @@ return [
                 'messages' => [
 
                     'invalid' => 'Der eingegebene Code ist ungültig.',
+
+                    'rate_limited' => 'Zu viele Versuche. Bitte versuchen Sie es später erneut.',
 
                 ],
 

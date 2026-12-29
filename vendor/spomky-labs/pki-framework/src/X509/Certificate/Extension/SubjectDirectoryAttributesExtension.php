@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SpomkyLabs\Pki\X509\Certificate\Extension;
 
 use ArrayIterator;
+use function count;
 use Countable;
 use IteratorAggregate;
 use LogicException;
@@ -12,8 +13,8 @@ use SpomkyLabs\Pki\ASN1\Element;
 use SpomkyLabs\Pki\ASN1\Type\UnspecifiedType;
 use SpomkyLabs\Pki\X501\ASN1\Attribute;
 use SpomkyLabs\Pki\X501\ASN1\Collection\SequenceOfAttributes;
+use SpomkyLabs\Pki\X501\ASN1\SetOfOrder;
 use UnexpectedValueException;
-use function count;
 
 /**
  * Implements 'Subject Directory Attributes' certificate extension.
@@ -93,8 +94,6 @@ final class SubjectDirectoryAttributesExtension extends Extension implements Cou
 
     /**
      * Get iterator for attributes.
-     *
-     * @return ArrayIterator|Attribute[]
      */
     public function getIterator(): ArrayIterator
     {
@@ -103,10 +102,12 @@ final class SubjectDirectoryAttributesExtension extends Extension implements Cou
 
     protected static function fromDER(string $data, bool $critical): static
     {
-        $attribs = SequenceOfAttributes::fromASN1(UnspecifiedType::fromDER($data)->asSequence());
+        $sequence = UnspecifiedType::fromDER($data)->asSequence();
+        $attribs = SequenceOfAttributes::fromASN1($sequence);
         if (count($attribs) === 0) {
             throw new UnexpectedValueException('SubjectDirectoryAttributes must have at least one Attribute.');
         }
+        SetOfOrder::checkAttributeValues($sequence, 'the subjectDirectoryAttributes extension');
         return self::create($critical, ...$attribs->all());
     }
 

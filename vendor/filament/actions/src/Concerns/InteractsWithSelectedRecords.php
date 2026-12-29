@@ -71,7 +71,7 @@ trait InteractsWithSelectedRecords
             throw new LogicException("The action [{$this->getName()}] is attempting to access the selected records query from the table, but it is not using [accessSelectedRecords()], so they are not available.");
         }
 
-        return $this->getLivewire()->getSelectedTableRecordsQuery($this->shouldFetchSelectedRecords(), $this->getSelectedRecordsChunkSize());
+        return $this->getLivewire()->getSelectedTableRecordsQuery(shouldFetchSelectedRecords: false, chunkSize: $this->getSelectedRecordsChunkSize());
     }
 
     public function getIndividuallyAuthorizedSelectedRecords(): EloquentCollection | Collection | LazyCollection
@@ -87,7 +87,7 @@ trait InteractsWithSelectedRecords
         $failureCountWithoutAuthorizationResponse = 0;
 
         try {
-            return $this->getSelectedRecords()->filter(function ($record) use (&$authorizationResponses, &$failureCountsByAuthorizationResponse, &$failureCountWithoutAuthorizationResponse) {
+            return $this->getSelectedRecords()->filter(function ($record) use (&$authorizationResponses, &$failureCountsByAuthorizationResponse, &$failureCountWithoutAuthorizationResponse): bool {
                 $response = $this->getIndividualRecordAuthorizationResponse($record);
 
                 if ($response->allowed()) {

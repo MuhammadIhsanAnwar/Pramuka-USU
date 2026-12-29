@@ -2,28 +2,19 @@
 
 namespace Illuminate\Routing;
 
-use BackedEnum;
 use Illuminate\Contracts\Routing\UrlRoutable;
 use Illuminate\Routing\Exceptions\UrlGenerationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Stringable;
+
+use function count;
+use function Illuminate\Support\enum_value;
+use function is_null;
+use function is_string;
 
 class RouteUrlGenerator
 {
-    /**
-     * The URL generator instance.
-     *
-     * @var \Illuminate\Routing\UrlGenerator
-     */
-    protected $url;
-
-    /**
-     * The request instance.
-     *
-     * @var \Illuminate\Http\Request
-     */
-    protected $request;
-
     /**
      * The named parameter defaults.
      *
@@ -32,7 +23,7 @@ class RouteUrlGenerator
     public $defaultParameters = [];
 
     /**
-     * Characters that should not be URL encoded.
+     * Characters that should not be URL-encoded.
      *
      * @var array
      */
@@ -56,13 +47,13 @@ class RouteUrlGenerator
     /**
      * Create a new Route URL generator.
      *
-     * @param  \Illuminate\Routing\UrlGenerator  $url
-     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Routing\UrlGenerator  $url  The URL generator instance.
+     * @param  \Illuminate\Http\Request  $request  The request instance.
      */
-    public function __construct($url, $request)
-    {
-        $this->url = $url;
-        $this->request = $request;
+    public function __construct(
+        protected $url,
+        protected $request,
+    ) {
     }
 
     /**
@@ -103,7 +94,7 @@ class RouteUrlGenerator
             $uri = preg_replace('#^(//|[^/?])+#', '', $uri);
 
             if ($base = $this->request->getBaseUrl()) {
-                $uri = preg_replace('#^'.$base.'#i', '', $uri);
+                $uri = preg_replace('#^'.preg_quote($base, '#').'#i', '', $uri);
             }
 
             return '/'.ltrim($uri, '/');
@@ -175,7 +166,6 @@ class RouteUrlGenerator
     /**
      * Format the array of route parameters.
      *
-     * @param  \Illuminate\Routing\Route  $route
      * @param  mixed  $parameters
      * @return array
      */
@@ -220,7 +210,7 @@ class RouteUrlGenerator
         }
 
         // Match positional parameters to the route parameters that didn't have a value in order...
-        if (count($parameters) == count($requiredRouteParametersWithoutDefaultsOrNamedParameters)) {
+        if (count($parameters) === count($requiredRouteParametersWithoutDefaultsOrNamedParameters)) {
             foreach (array_reverse($requiredRouteParametersWithoutDefaultsOrNamedParameters) as $name) {
                 if (count($parameters) === 0) {
                     break;
@@ -231,7 +221,7 @@ class RouteUrlGenerator
         }
 
         $offset = 0;
-        $emptyParameters = array_filter($namedParameters, static fn ($val) => $val === '');
+        $emptyParameters = array_filter($namedParameters, static fn ($val): bool => $val === '');
 
         if ($requiredRouteParametersWithoutDefaultsOrNamedParameters !== [] &&
             count($parameters) !== count($emptyParameters)) {
@@ -298,10 +288,8 @@ class RouteUrlGenerator
                     : $value;
         })->all();
 
-        array_walk_recursive($parameters, function (&$item) {
-            if ($item instanceof BackedEnum) {
-                $item = $item->value;
-            }
+        array_walk_recursive($parameters, function (&$item): void {
+            $item = enum_value($item);
         });
 
         return $this->url->formatParameters($parameters);
@@ -328,7 +316,6 @@ class RouteUrlGenerator
      * Replace all of the wildcard parameters for a route path.
      *
      * @param  string  $path
-     * @param  array  $parameters
      * @return string
      */
     protected function replaceRouteParameters($path, array &$parameters)
@@ -341,7 +328,7 @@ class RouteUrlGenerator
 
             return (! isset($parameters[0]) && ! str_ends_with($match[0], '?}'))
                 ? $match[0]
-                : Arr::pull($parameters, 0);
+                : $this->encodeParameter(Arr::pull($parameters, 0));
         }, $path);
 
         return trim(preg_replace('/\{.*?\?\}/', '', $path), '/');
@@ -358,9 +345,9 @@ class RouteUrlGenerator
     {
         return preg_replace_callback('/\{(.*?)(\?)?\}/', function ($m) use (&$parameters) {
             if (isset($parameters[$m[1]]) && $parameters[$m[1]] !== '') {
-                return Arr::pull($parameters, $m[1]);
+                return $this->encodeParameter(Arr::pull($parameters, $m[1]));
             } elseif (isset($this->defaultParameters[$m[1]])) {
-                return $this->defaultParameters[$m[1]];
+                return $this->encodeParameter($this->defaultParameters[$m[1]]);
             } elseif (isset($parameters[$m[1]])) {
                 Arr::pull($parameters, $m[1]);
             }
@@ -370,10 +357,28 @@ class RouteUrlGenerator
     }
 
     /**
+     * Encode a parameter value that is being substituted into a route URI.
+     *
+     * Values wrapped in an EncodedParameter are already URL-encoded and are used as-is.
+     *
+     * @param  mixed  $value
+     * @return mixed
+     */
+    protected function encodeParameter($value)
+    {
+        if ($value instanceof EncodedParameter) {
+            return $value->value();
+        }
+
+        return is_string($value) || $value instanceof Stringable
+            ? strtr((string) $value, ['%' => '%25', '?' => '%3F', '#' => '%23'])
+            : $value;
+    }
+
+    /**
      * Add a query string to the URI.
      *
      * @param  string  $uri
-     * @param  array  $parameters
      * @return mixed
      */
     protected function addQueryString($uri, array $parameters)
@@ -393,7 +398,6 @@ class RouteUrlGenerator
     /**
      * Get the query string for a given route.
      *
-     * @param  array  $parameters
      * @return string
      */
     protected function getRouteQueryString(array $parameters)
@@ -414,7 +418,12 @@ class RouteUrlGenerator
         // will make the initial query string if it wasn't started with strings.
         if (count($keyed) < count($parameters)) {
             $query .= '&'.implode(
-                '&', $this->getNumericParameters($parameters)
+                '&', array_map(
+                    fn ($value) => $value instanceof EncodedParameter
+                        ? $value->value()
+                        : rawurlencode((string) $value),
+                    $this->getNumericParameters($parameters)
+                )
             );
         }
 
@@ -426,29 +435,26 @@ class RouteUrlGenerator
     /**
      * Get the string parameters from a given list.
      *
-     * @param  array  $parameters
      * @return array
      */
     protected function getStringParameters(array $parameters)
     {
-        return array_filter($parameters, 'is_string', ARRAY_FILTER_USE_KEY);
+        return array_filter($parameters, is_string(...), ARRAY_FILTER_USE_KEY);
     }
 
     /**
      * Get the numeric parameters from a given list.
      *
-     * @param  array  $parameters
      * @return array
      */
     protected function getNumericParameters(array $parameters)
     {
-        return array_filter($parameters, 'is_numeric', ARRAY_FILTER_USE_KEY);
+        return array_filter($parameters, is_numeric(...), ARRAY_FILTER_USE_KEY);
     }
 
     /**
      * Set the default named parameters used by the URL generator.
      *
-     * @param  array  $defaults
      * @return void
      */
     public function defaults(array $defaults)

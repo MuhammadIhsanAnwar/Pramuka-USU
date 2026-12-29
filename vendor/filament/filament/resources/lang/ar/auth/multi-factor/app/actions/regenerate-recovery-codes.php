@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'إعادة إنشاء رموز الاسترداد',
@@ -30,7 +32,7 @@ return [
 
             'password' => [
 
-                'label' => 'أو أدخل كلمة المرور الحالية',
+                'label' => 'أدخل كلمة المرور الحالية',
 
                 'validation_attribute' => 'كلمة المرور',
 

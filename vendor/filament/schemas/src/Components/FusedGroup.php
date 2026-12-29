@@ -21,6 +21,7 @@ use Filament\Support\Enums\VerticalAlignment;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\ComponentSlot;
@@ -35,25 +36,25 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
 
     protected ?string $publishedViewOverrideCheckPath = 'filament-schemas::components.fused-group';
 
-    const ABOVE_LABEL_SCHEMA_KEY = 'above_label';
+    public const ABOVE_LABEL_SCHEMA_KEY = 'above_label';
 
-    const BELOW_LABEL_SCHEMA_KEY = 'below_label';
+    public const BELOW_LABEL_SCHEMA_KEY = 'below_label';
 
-    const BEFORE_LABEL_SCHEMA_KEY = 'before_label';
+    public const BEFORE_LABEL_SCHEMA_KEY = 'before_label';
 
-    const AFTER_LABEL_SCHEMA_KEY = 'after_label';
+    public const AFTER_LABEL_SCHEMA_KEY = 'after_label';
 
-    const BEFORE_CONTENT_SCHEMA_KEY = 'before_content';
+    public const BEFORE_CONTENT_SCHEMA_KEY = 'before_content';
 
-    const AFTER_CONTENT_SCHEMA_KEY = 'after_content';
+    public const AFTER_CONTENT_SCHEMA_KEY = 'after_content';
 
-    const ABOVE_CONTENT_SCHEMA_KEY = 'above_content';
+    public const ABOVE_CONTENT_SCHEMA_KEY = 'above_content';
 
-    const BELOW_CONTENT_SCHEMA_KEY = 'below_content';
+    public const BELOW_CONTENT_SCHEMA_KEY = 'below_content';
 
-    const ABOVE_ERROR_MESSAGE_SCHEMA_KEY = 'above_error_message';
+    public const ABOVE_ERROR_MESSAGE_SCHEMA_KEY = 'above_error_message';
 
-    const BELOW_ERROR_MESSAGE_SCHEMA_KEY = 'below_error_message';
+    public const BELOW_ERROR_MESSAGE_SCHEMA_KEY = 'below_error_message';
 
     /**
      * @param  array<Component | Action | ActionGroup | string | Htmlable> | Closure  $schema
@@ -79,6 +80,11 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
         parent::setUp();
 
         $this->gap(false);
+    }
+
+    public function shouldRenderRequiredMarkDescription(): bool
+    {
+        return true;
     }
 
     /**
@@ -189,14 +195,14 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
             $schema->alignEnd();
         }
 
-        $schema->fieldWrapperView('filament-forms::plain-field-wrapper');
-
         return $schema;
     }
 
     protected function configureChildSchema(Schema $schema, string $key): Schema
     {
         $schema = parent::configureChildSchema($schema, $key);
+
+        $schema->fieldWrapperView('filament-forms::plain-field-wrapper');
 
         if (in_array($key, [
             static::BEFORE_LABEL_SCHEMA_KEY,
@@ -209,10 +215,10 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
             $schema
                 ->inline()
                 ->embeddedInParentComponent()
-                ->modifyActionsUsing(fn (Action $action) => $action
+                ->modifyActionsUsing(static fn (Action $action) => $action
                     ->defaultSize(Size::Small)
                     ->defaultView(Action::LINK_VIEW))
-                ->modifyActionGroupsUsing(fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
+                ->modifyActionGroupsUsing(static fn (ActionGroup $actionGroup) => $actionGroup->defaultSize(Size::Small));
         }
 
         return $schema;
@@ -230,7 +236,7 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
         $errorMessages = [];
         $areHtmlErrorMessagesAllowed = false;
 
-        foreach ($this->getChildComponentContainer()->getComponents() as $childComponent) {
+        foreach ($this->getChildSchema()->getComponents() as $childComponent) {
             if (! ($childComponent instanceof Field)) {
                 continue;
             }
@@ -259,7 +265,7 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
 
             if ($errors->has("{$statePath}.*")) {
                 if ($childComponent->shouldShowAllValidationMessages()) {
-                    $errorMessages = $errors->get("{$statePath}.*");
+                    $errorMessages = Arr::flatten($errors->get("{$statePath}.*"));
                 } else {
                     $errorMessage = $errors->first("{$statePath}.*");
                 }
@@ -283,16 +289,16 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
         $groupId = $this->getId();
         $groupLabelId = (filled($groupId) && filled($this->getLabel())) ? "{$groupId}-label" : null;
         $groupErrorId = (filled($groupId) && $hasError) ? "{$groupId}-error" : null;
+        $descriptionIds = array_filter([$this->getHelperTextId(), $groupErrorId]);
 
         $innerAttributes = (new FilamentComponentAttributeBag)
             ->merge([
                 'id' => $groupId,
                 'role' => 'group',
                 'aria-labelledby' => $groupLabelId,
-                'aria-describedby' => $groupErrorId,
-                'aria-invalid' => $hasError ? 'true' : null,
             ], escape: false)
             ->merge($this->getExtraAttributes(), escape: false)
+            ->merge(['aria-describedby' => $descriptionIds !== [] ? e(implode(' ', $descriptionIds)) : null], escape: false)
             ->class(['fi-sc-fused-group']);
 
         $innerHtml = '<div ' . $innerAttributes->toHtml() . '>' . $this->getChildSchema()->toHtml() . '</div>';
@@ -314,6 +320,7 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
                 return view($absoluteView, [
                     'field' => $this,
                     'slot' => new ComponentSlot($innerHtml),
+                    'labelTag' => 'div',
                     'errorMessage' => $errorMessage,
                     'errorMessages' => $errorMessages,
                     'areHtmlErrorMessagesAllowed' => $areHtmlErrorMessagesAllowed,
@@ -326,6 +333,7 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
                 new ComponentSlot($innerHtml),
                 new FilamentComponentAttributeBag([
                     'field' => $this,
+                    'label-tag' => 'div',
                     'error-message' => $errorMessage,
                     'error-messages' => $errorMessages,
                     'are-html-error-messages-allowed' => $areHtmlErrorMessagesAllowed,
@@ -346,10 +354,21 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
         $belowLabelSchema = $this->getChildSchema(static::BELOW_LABEL_SCHEMA_KEY)?->toHtmlString();
         $beforeLabelSchema = $this->getChildSchema(static::BEFORE_LABEL_SCHEMA_KEY)?->toHtmlString();
         $afterLabelSchema = $this->getChildSchema(static::AFTER_LABEL_SCHEMA_KEY)?->toHtmlString();
-        $aboveContentSchema = $this->getChildSchema(static::ABOVE_CONTENT_SCHEMA_KEY)?->toHtmlString();
+
+        $aboveContentSchema = $this->getChildSchema(static::ABOVE_CONTENT_SCHEMA_KEY);
+        $hasAboveContentSchema = $this->hasChildSchemaConfiguration(static::ABOVE_CONTENT_SCHEMA_KEY) || $aboveContentSchema instanceof Schema;
+        $aboveContentSchema = $aboveContentSchema?->toHtmlString();
+
         $belowContentSchema = $this->getChildSchema(static::BELOW_CONTENT_SCHEMA_KEY)?->toHtmlString();
-        $beforeContentSchema = $this->getChildSchema(static::BEFORE_CONTENT_SCHEMA_KEY)?->toHtmlString();
-        $afterContentSchema = $this->getChildSchema(static::AFTER_CONTENT_SCHEMA_KEY)?->toHtmlString();
+
+        $beforeContentSchema = $this->getChildSchema(static::BEFORE_CONTENT_SCHEMA_KEY);
+        $hasBeforeContentSchema = $this->hasChildSchemaConfiguration(static::BEFORE_CONTENT_SCHEMA_KEY) || $beforeContentSchema instanceof Schema;
+        $beforeContentSchema = $beforeContentSchema?->toHtmlString();
+
+        $afterContentSchema = $this->getChildSchema(static::AFTER_CONTENT_SCHEMA_KEY);
+        $hasAfterContentSchema = $this->hasChildSchemaConfiguration(static::AFTER_CONTENT_SCHEMA_KEY) || $afterContentSchema instanceof Schema;
+        $afterContentSchema = $afterContentSchema?->toHtmlString();
+
         $aboveErrorMessageSchema = $this->getChildSchema(static::ABOVE_ERROR_MESSAGE_SCHEMA_KEY)?->toHtmlString();
         $belowErrorMessageSchema = $this->getChildSchema(static::BELOW_ERROR_MESSAGE_SCHEMA_KEY)?->toHtmlString();
 
@@ -369,7 +388,7 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
                 <label <?php if (filled($id)) { ?>id="<?= e($id) ?>-label" <?php } ?>class="fi-fo-field-label fi-sr-only"><?= e($label) ?></label>
             <?php } ?>
 
-            <?php if ((filled($label) && (! $labelSrOnly)) || $hasInlineLabel || $aboveLabelSchema || $belowLabelSchema || $beforeLabelSchema || $afterLabelSchema) { ?>
+            <?php if ((filled($label) && (! $labelSrOnly)) || $hasInlineLabel || $aboveLabelSchema instanceof HtmlString || $belowLabelSchema instanceof HtmlString || $beforeLabelSchema instanceof HtmlString || $afterLabelSchema instanceof HtmlString) { ?>
                 <div
                     <?= (new FilamentComponentAttributeBag)->class([
                         'fi-fo-field-label-col',
@@ -387,7 +406,7 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
                         <?php if (filled($label) && (! $labelSrOnly)) { ?>
                             <label <?php if (filled($id)) { ?>id="<?= e($id) ?>-label" <?php } ?>class="fi-fo-field-label">
                                 <span class="fi-fo-field-label-content">
-                                    <?= e($label) ?><?php if ($required && (! $isDisabled)) { ?><sup class="fi-fo-field-label-required-mark">*</sup><?php } ?>
+                                    <?= e($label) ?><?php if ($required && (! $isDisabled)) { ?><sup aria-hidden="true" class="fi-fo-field-label-required-mark">*</sup><?php if ($this->shouldRenderRequiredMarkDescription()) { ?><span class="fi-sr-only"> <?= e(__('filament::components/required-mark.label')) ?></span><?php } ?><?php } ?>
                                 </span>
                             </label>
                         <?php } ?>
@@ -398,11 +417,24 @@ class FusedGroup extends Component implements CanEntangleWithSingularRelationshi
             <?php } ?>
 
             <div class="fi-fo-field-content-col">
-                <?= $aboveContentSchema?->toHtml() ?>
+                <?php if ($hasAboveContentSchema) { ?>
+                    <div class="fi-fo-field-content-slot">
+                        <?= $aboveContentSchema?->toHtml() ?>
+                    </div>
+                <?php } ?>
 
-                <?php if ($beforeContentSchema || $afterContentSchema) { ?>
-                    <div class="fi-fo-field-content-ctn">
-                        <?= $beforeContentSchema?->toHtml() ?>
+                <?php if ($hasBeforeContentSchema || $hasAfterContentSchema) { ?>
+                    <div
+                        <?= (new FilamentComponentAttributeBag)->class([
+                            'fi-fo-field-content-ctn',
+                            'fi-empty' => ! $beforeContentSchema instanceof HtmlString && ! $afterContentSchema instanceof HtmlString,
+                        ])->toHtml() ?>
+                    >
+                        <?php if ($hasBeforeContentSchema) { ?>
+                            <div class="fi-fo-field-content-slot">
+                                <?= $beforeContentSchema?->toHtml() ?>
+                            </div>
+                        <?php } ?>
                         <div class="fi-fo-field-content"><?= $innerHtml ?></div>
                         <?= $afterContentSchema?->toHtml() ?>
                     </div>

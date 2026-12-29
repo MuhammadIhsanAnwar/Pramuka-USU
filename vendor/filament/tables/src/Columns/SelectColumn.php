@@ -9,7 +9,7 @@ use Filament\Forms\Components\Concerns\CanSelectPlaceholder;
 use Filament\Forms\Components\Concerns\HasEnum;
 use Filament\Forms\Components\Concerns\HasExtraInputAttributes;
 use Filament\Forms\Components\Concerns\HasOptions;
-use Filament\Support\Components\Attributes\ExposedLivewireMethod;
+use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Services\RelationshipJoiner;
@@ -34,17 +34,18 @@ use LogicException;
 use Stringable;
 use Znck\Eloquent\Relations\BelongsToThrough;
 
-use function Filament\Support\generate_search_column_expression;
-use function Filament\Support\generate_search_term_expression;
+use function Filament\Support\apply_search_constraint;
+use function Filament\Support\generate_search_pattern;
+use function Filament\Support\get_query_orders;
+use function Filament\Support\is_database_driver_supported;
 
 class SelectColumn extends Column implements Editable, HasEmbeddedView
 {
-    // Security: This column saves directly without checking Laravel
-    // Model Policies. Use `disabled()` to restrict editing
-    // based on your own authorization logic.
+    // Security: Authorization is opt-in. Use `authorize()` to restrict editing.
 
     use CanDisableOptions;
     use CanSelectPlaceholder;
+    use Concerns\CanBeAuthorized;
     use Concerns\CanBeValidated {
         getRules as getBaseRules;
     }
@@ -109,9 +110,9 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
     protected bool | Closure | null $areOptionsRemembered = null;
 
     /**
-     * @var ?array<string | array<string>>
+     * @var array<string, array<string | array<string>>>
      */
-    protected ?array $rememberedOptions = null;
+    protected array $rememberedOptions = [];
 
     protected function setUp(): void
     {
@@ -144,11 +145,18 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
     }
 
     /**
-     * @return array<array-key>
+     * @return array<mixed>
      */
     public function getRules(): array
     {
         $state = $this->getState();
+
+        if (is_float($state) || is_bool($state) || is_array($state) || is_array($this->getStateUsingCallback())) {
+            return [
+                ...$this->getBaseRules(),
+                'string',
+            ];
+        }
 
         if (blank($state)) {
             return $this->getBaseRules();
@@ -165,6 +173,11 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
         if ($state instanceof BackedEnum) {
             $state = $state->value;
+        }
+
+        // Options are rendered with their array key, so the same key is checked here.
+        if (is_string($state)) {
+            $state = array_key_first([$state => null]);
         }
 
         if ($this->hasDisabledOptions() && $this->isOptionDisabled($state, $optionLabel)) {
@@ -261,14 +274,14 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
     public function searchOptionLabels(bool | Closure | null $condition = true): static
     {
-        $this->shouldSearchOptionLabels = $condition;
+        $this->shouldSearchOptionLabels = $condition ?? false;
 
         return $this;
     }
 
     public function searchOptionValues(bool | Closure | null $condition = true): static
     {
-        $this->shouldSearchOptionValues = $condition;
+        $this->shouldSearchOptionValues = $condition ?? false;
 
         return $this;
     }
@@ -371,9 +384,9 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
     }
 
     /**
-     * @return array<array{'label': string, 'value': string}>
+     * @return array<array<string, mixed>>
      */
-    #[ExposedLivewireMethod]
+    #[Exposed]
     #[Renderless]
     public function getOptionsForJs(): array
     {
@@ -387,17 +400,28 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
         return $this;
     }
 
-    #[ExposedLivewireMethod]
+    #[Exposed]
     #[Renderless]
     public function getOptionLabel(bool $withDefault = true): ?string
     {
-        if (! $this->getOptionLabelUsing) {
+        return $this->resolveOptionLabel($withDefault);
+    }
+
+    /**
+     * @param  array<string | array<string>> | null  $options  The options when they're already evaluated for this record, so they aren't evaluated again.
+     */
+    protected function resolveOptionLabel(bool $withDefault = true, ?array $options = null): ?string
+    {
+        if (! $this->getOptionLabelUsing instanceof Closure) {
             $state = $this->getState();
-            $options = $this->getOptions();
+            $options ??= $this->getOptions();
 
             if ($state instanceof BackedEnum) {
                 $state = $state->value;
             } elseif ($state instanceof Stringable) {
+                $state = (string) $state;
+            } elseif (is_float($state) && (! is_finite($state))) {
+                // Array keys cast `INF` and `NAN` to `0`, so they would match the wrong option.
                 $state = (string) $state;
             }
 
@@ -456,7 +480,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
      */
     public function getOptionsSearchResults(string $search): array
     {
-        if (! $this->getOptionsSearchResultsUsing) {
+        if (! $this->getOptionsSearchResultsUsing instanceof Closure) {
             return [];
         }
 
@@ -474,9 +498,9 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
     }
 
     /**
-     * @return array<array{'label': string, 'value': string}>
+     * @return array<array<string, mixed>>
      */
-    #[ExposedLivewireMethod]
+    #[Exposed]
     #[Renderless]
     public function getOptionsSearchResultsForJs(string $search): array
     {
@@ -489,7 +513,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
      */
     protected function transformOptionsForJs(array $options): array
     {
-        if (empty($options)) {
+        if ($options === []) {
             return [];
         }
 
@@ -531,7 +555,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
     public function hasOptionLabelFromRecordUsingCallback(): bool
     {
-        return $this->getOptionLabelFromRecordUsing !== null;
+        return $this->getOptionLabelFromRecordUsing instanceof Closure;
     }
 
     public function getOptionLabelFromRecord(Model $record): string
@@ -566,7 +590,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
     }
 
     /**
-     * @return array<string>
+     * @return array<string> | null
      */
     public function getOptionsSearchColumns(): ?array
     {
@@ -589,7 +613,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
         $this->options(static fn (SelectColumn $column): ?array => $column->getOptionsFromRelationship());
 
-        $this->getOptionLabelUsing(static fn (SelectColumn $column, Model $record, $state) => $column->getOptionLabelFromRelationship($record, $state));
+        $this->getOptionLabelUsing(static fn (SelectColumn $column, Model $record, $state): ?string => $column->getOptionLabelFromRelationship($record, $state));
 
         $this->rememberOptions();
 
@@ -601,11 +625,11 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
      */
     public function getOptionsSearchResultsFromRelationship(?string $search): array
     {
-        $relationship = Relation::noConstraints(fn () => $this->getOptionsRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getOptionsRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
-        if ($this->modifyOptionsRelationshipQueryUsing) {
+        if ($this->modifyOptionsRelationshipQueryUsing instanceof Closure) {
             $relationshipQuery = $this->evaluate($this->modifyOptionsRelationshipQueryUsing, [
                 'query' => $relationshipQuery,
                 'search' => $search,
@@ -614,7 +638,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
         $this->applyOptionsSearchConstraint(
             $relationshipQuery,
-            generate_search_term_expression($search, $this->isOptionsSearchForcedCaseInsensitive(), $relationshipQuery->getConnection()),
+            $search,
         );
 
         $baseRelationshipQuery = $relationshipQuery->getQuery();
@@ -630,7 +654,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
         if ($this->hasOptionLabelFromRecordUsingCallback()) {
             return $relationshipQuery
                 ->get()
-                ->mapWithKeys(fn (Model $record) => [
+                ->mapWithKeys(fn (Model $record): array => [
                     $record->{Str::afterLast($qualifiedRelatedKeyName, '.')} => $this->getOptionLabelFromRecord($record),
                 ])
                 ->toArray();
@@ -638,7 +662,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
         $relationshipTitleAttribute = $this->getOptionsRelationshipTitleAttribute();
 
-        if (empty($relationshipQuery->getQuery()->orders)) {
+        if (blank(get_query_orders($relationshipQuery))) {
             $relationshipOrderByAttribute = $relationshipTitleAttribute;
 
             if (str_contains($relationshipOrderByAttribute, ' as ')) {
@@ -670,11 +694,11 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
             return null;
         }
 
-        $relationship = Relation::noConstraints(fn () => $this->getOptionsRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getOptionsRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
-        if ($this->modifyOptionsRelationshipQueryUsing) {
+        if ($this->modifyOptionsRelationshipQueryUsing instanceof Closure) {
             $relationshipQuery = $this->evaluate($this->modifyOptionsRelationshipQueryUsing, [
                 'query' => $relationshipQuery,
                 'search' => null,
@@ -685,7 +709,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
         if (isset($baseRelationshipQuery->limit)) {
             $this->optionsLimit($baseRelationshipQuery->limit);
-        } elseif ($this->isSearchable() && filled($this->getOptionsSearchColumns())) {
+        } elseif ($this->areOptionsSearchable() && filled($this->getOptionsSearchColumns())) {
             $relationshipQuery->limit($this->getOptionsLimit());
         }
 
@@ -694,7 +718,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
         if ($this->hasOptionLabelFromRecordUsingCallback()) {
             return $relationshipQuery
                 ->get()
-                ->mapWithKeys(fn (Model $record) => [
+                ->mapWithKeys(fn (Model $record): array => [
                     $record->{Str::afterLast($qualifiedRelatedKeyName, '.')} => $this->getOptionLabelFromRecord($record),
                 ])
                 ->toArray();
@@ -702,7 +726,7 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
         $relationshipTitleAttribute = $this->getOptionsRelationshipTitleAttribute();
 
-        if (empty($relationshipQuery->getQuery()->orders)) {
+        if (blank(get_query_orders($relationshipQuery))) {
             $relationshipOrderByAttribute = $relationshipTitleAttribute;
 
             if (str_contains($relationshipOrderByAttribute, ' as ')) {
@@ -727,16 +751,24 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
 
     public function getOptionLabelFromRelationship(Model $record, mixed $state): ?string
     {
-        $relationship = Relation::noConstraints(fn () => $this->getOptionsRelationship());
+        if ($state instanceof BackedEnum) {
+            $state = $state->value;
+        }
 
-        $relatedRecord = $record->getRelationValue($this->getOptionsRelationshipName());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getOptionsRelationship());
 
-        if (strval($relatedRecord?->getAttribute($this->getRelatedKeyNameForOptionsRelationship($relationship))) !== strval($state)) {
+        $relatedRecord = $this->modifyOptionsRelationshipQueryUsing instanceof Closure
+            ? null
+            : $record->getRelationValue($this->getOptionsRelationshipName());
+
+        $relatedKey = $relatedRecord?->getAttribute($this->getRelatedKeyNameForOptionsRelationship($relationship));
+
+        if ((string) (($relatedKey instanceof BackedEnum) ? $relatedKey->value : $relatedKey) !== (string) $state) {
             $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
             $relationshipQuery->where($this->getQualifiedRelatedKeyNameForOptionsRelationship($relationship), $state);
 
-            if ($this->modifyOptionsRelationshipQueryUsing) {
+            if ($this->modifyOptionsRelationshipQueryUsing instanceof Closure) {
                 $relationshipQuery = $this->evaluate($this->modifyOptionsRelationshipQueryUsing, [
                     'query' => $relationshipQuery,
                     'search' => null,
@@ -746,7 +778,9 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
             $relatedRecord = $relationshipQuery->first();
         }
 
-        if (! $relatedRecord) {
+        $relatedKey = $relatedRecord?->getAttribute($this->getRelatedKeyNameForOptionsRelationship($relationship));
+
+        if ((! $relatedRecord) || ((string) (($relatedKey instanceof BackedEnum) ? $relatedKey->value : $relatedKey) !== (string) $state)) {
             return null;
         }
 
@@ -768,11 +802,30 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
      */
     public function getOptions(): array
     {
-        if ($this->areOptionsRemembered()) {
-            return $this->rememberedOptions ??= $this->getBaseOptions();
+        if (! $this->areOptionsRemembered()) {
+            return $this->getBaseOptions();
         }
 
-        return $this->getBaseOptions();
+        // A relationship may scope its query by the record in each row, so options are remembered
+        // separately for each distinct query. Rows that share a query still share their options.
+        $key = '';
+
+        if ($this->hasOptionsRelationship()) {
+            $relationshipQuery = app(RelationshipJoiner::class)
+                ->getRelationshipWithoutConstraints(fn () => $this->getOptionsRelationship())
+                ->getQuery();
+
+            // Other drivers may not support compiling the query to SQL for the cache key.
+            if (! is_database_driver_supported($relationshipQuery->getConnection())) {
+                return $this->getBaseOptions();
+            }
+
+            $relationshipQuery = $relationshipQuery->toBase();
+
+            $key = serialize([$relationshipQuery->toSql(), $relationshipQuery->getBindings()]);
+        }
+
+        return $this->rememberedOptions[$key] ??= $this->getBaseOptions();
     }
 
     public function forceOptionsSearchCaseInsensitive(bool | Closure | null $condition = true): static
@@ -796,17 +849,20 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
         $databaseConnection = $query->getConnection();
 
         $isForcedCaseInsensitive = $this->isOptionsSearchForcedCaseInsensitive();
+        $searchPattern = generate_search_pattern($search, hasLeadingWildcard: true, hasTrailingWildcard: true, databaseConnection: $databaseConnection);
 
-        $query->where(function (Builder $query) use ($databaseConnection, $isForcedCaseInsensitive, $search): Builder {
+        $query->where(function (Builder $query) use ($isForcedCaseInsensitive, $searchPattern): Builder {
             $isFirst = true;
 
             foreach ($this->getOptionsSearchColumns() ?? [] as $searchColumn) {
                 $whereClause = $isFirst ? 'where' : 'orWhere';
 
-                $query->{$whereClause}(
-                    generate_search_column_expression($searchColumn, $isForcedCaseInsensitive, $databaseConnection),
-                    'like',
-                    "%{$search}%",
+                apply_search_constraint(
+                    $query,
+                    $searchColumn,
+                    $searchPattern,
+                    ($whereClause === 'where') ? 'and' : 'or',
+                    isSearchForcedCaseInsensitive: $isForcedCaseInsensitive,
                 );
 
                 $isFirst = false;
@@ -921,11 +977,27 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
             $relationshipName = $this->getOptionsRelationshipName();
 
             if (! array_key_exists($relationshipName, $query->getEagerLoads())) {
-                $query = $query->with($this->modifyOptionsRelationshipQueryUsing ? [$relationshipName => $this->modifyOptionsRelationshipQueryUsing] : [$relationshipName]);
+                $query = $query->with($this->modifyOptionsRelationshipQueryUsing instanceof Closure ? [$relationshipName => $this->modifyOptionsRelationshipQueryUsing] : [$relationshipName]);
             }
         }
 
         return parent::applyEagerLoading($query);
+    }
+
+    /**
+     * @param  array<array<string, mixed>>  $options
+     */
+    protected function getOptionLabelFromOptionsForJs(string $value, array $options): ?string
+    {
+        foreach ($options as $option) {
+            foreach (($option['options'] ?? [$option]) as $groupedOption) {
+                if (((string) $groupedOption['value'] === $value) && filled($groupedOption['label'])) {
+                    return $groupedOption['label'];
+                }
+            }
+        }
+
+        return null;
     }
 
     public function toEmbeddedHtml(): string
@@ -938,46 +1010,46 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
         $placeholder = $this->getPlaceholder();
         $recordKey = $this->getRecordKey();
         $state = $this->getState();
+        $relatedRecord = $this->getRelatedRecord();
+        // Reuse the options evaluated above: a closure, such as a query, would otherwise run 2 or 3 times for every cell.
+        $optionLabel = $this->resolveOptionLabel(withDefault: $isNative, options: $options);
+        $optionsForJs = $isNative ? [] : $this->transformOptionsForJs($options);
+
+        if ((! $isNative) && filled($state)) {
+            $value = (string) (($state instanceof BackedEnum) ? $state->value : $state);
+            $optionLabel = $this->getOptionLabelFromOptionsForJs($value, $optionsForJs)
+                ?? (($optionLabel !== null) ? $this->getOptionLabelFromOptionsForJs($value, $this->transformOptionsForJs([$value => $optionLabel])) : null)
+                ?? $optionLabel;
+        }
+
+        // JSON cannot encode `INF` or `NAN`, so they are passed to JavaScript as text.
+        $stateJs = Js::from((is_float($state) && (! is_finite($state))) ? (string) $state : $state);
 
         $attributes = $this->getExtraAttributeBag()
             ->merge([
                 'x-load' => true,
                 'x-load-src' => FilamentAsset::getAlpineComponentSrc('columns/select', 'filament/tables'),
                 'x-data' => 'selectTableColumn({
-                    ariaLabel: ' . Js::from(trim(strip_tags((string) $this->getLabel()))) . ',
+                    accessibilityAttributes: ' . Js::from($this->getExtraInputAttributeBag()->only(['aria-label', 'aria-labelledby', 'aria-describedby', 'aria-invalid', 'aria-busy', 'aria-required'])->getAttributes()) . ',
+                    ariaLabel: ' . Js::from(trim(strip_tags(($ariaLabel = $this->getLabel()) instanceof Htmlable ? $ariaLabel->toHtml() : $ariaLabel))) . ',
                     canOptionLabelsWrap: ' . Js::from($this->canOptionLabelsWrap()) . ',
                     canSelectPlaceholder: ' . Js::from($canSelectPlaceholder) . ',
-                    getOptionLabelUsing: async () => {
-                        return await $wire.callTableColumnMethod(' . Js::from($name) . ', ' . Js::from($recordKey) . ', \'getOptionLabel\')
-                    },
-                    getOptionsUsing: async () => {
-                        return await $wire.callTableColumnMethod(
-                            ' . Js::from($name) . ',
-                            ' . Js::from($recordKey) . ',
-                            \'getOptionsForJs\',
-                        )
-                    },
-                    getSearchResultsUsing: async (search) => {
-                        return await $wire.callTableColumnMethod(
-                            ' . Js::from($name) . ',
-                            ' . Js::from($recordKey) . ',
-                            \'getOptionsSearchResultsForJs\',
-                            { search },
-                        )
-                    },
+                    clearButtonLabel: ' . Js::from(__('filament-forms::components.select.actions.clear.label')) . ',
+                    errorMessage: ' . Js::from(__('filament-forms::components.select.error_message')) . ',
                     hasDynamicOptions: ' . Js::from($this->hasDynamicOptions()) . ',
                     hasDynamicSearchResults: ' . Js::from($this->hasDynamicOptionsSearchResults()) . ',
                     hasInitialNoOptionsMessage: ' . Js::from($this->hasInitialNoOptionsMessage()) . ',
-                    initialOptionLabel: ' . Js::from($this->getOptionLabel()) . ',
+                    initialOptionLabel: ' . Js::from($optionLabel) . ',
                     isDisabled: ' . Js::from($isDisabled) . ',
                     isHtmlAllowed: ' . Js::from($this->isOptionsHtmlAllowed()) . ',
                     isNative: ' . Js::from($isNative) . ',
                     isSearchable: ' . Js::from($this->areOptionsSearchable()) . ',
                     loadingMessage: ' . Js::from($this->getOptionsLoadingMessage()) . ',
+                    messages: ' . Js::from($this->getUpdateStateMessages()) . ',
                     name: ' . Js::from($name) . ',
                     noOptionsMessage: ' . Js::from($this->getNoOptionsMessage()) . ',
                     noSearchResultsMessage: ' . Js::from($this->getNoOptionsSearchResultsMessage()) . ',
-                    options: ' . Js::from($isNative ? [] : $this->getOptionsForJs()) . ',
+                    options: ' . Js::from($optionsForJs) . ',
                     optionsLimit: ' . Js::from($this->getOptionsLimit()) . ',
                     placeholder: ' . Js::from($placeholder) . ',
                     position: ' . Js::from($this->getPosition()) . ',
@@ -985,9 +1057,13 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
                     searchableOptionFields: ' . Js::from($this->getSearchableOptionFields()) . ',
                     searchDebounce: ' . Js::from($this->getOptionsSearchDebounce()) . ',
                     searchingMessage: ' . Js::from($this->getOptionsSearchingMessage()) . ',
+                    searchLabel: ' . Js::from(__('filament-forms::components.select.search_label')) . ',
                     searchPrompt: ' . Js::from($this->getOptionsSearchPrompt()) . ',
-                    state: ' . Js::from($state) . ',
+                    state: ' . $stateJs . ',
                 })',
+                'x-id' => "['table-column-error']",
+                'x-on:click.capture' => 'preventEdit($event)',
+                'x-on:keydown.capture' => 'preventEdit($event)',
             ], escape: false)
             ->class([
                 'fi-ta-select',
@@ -997,17 +1073,29 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
         $inputAttributes = $this->getExtraInputAttributeBag()
             ->merge([
                 'aria-label' => e(trim(strip_tags(($ariaLabel = $this->getLabel()) instanceof Htmlable ? $ariaLabel->toHtml() : $ariaLabel)), doubleEncode: false),
-                'disabled' => $isDisabled,
+                'disabled' => true,
                 'wire:loading.attr' => 'disabled',
                 'wire:target' => implode(',', Table::LOADING_TARGETS),
+                'x-bind:aria-invalid' => "error ? 'true' : " . Js::from($this->getExtraInputAttributeBag()->get('aria-invalid')),
+                'x-bind:aria-busy' => "isLoading ? 'true' : " . Js::from($this->getExtraInputAttributeBag()->get('aria-busy')),
+                'x-bind:aria-describedby' => 'getAccessibilityAttributes(' . Js::from($this->getExtraInputAttributeBag()->only('aria-describedby')->getAttributes()) . ")[ 'aria-describedby' ]",
                 'x-bind:disabled' => $isDisabled ? null : 'isLoading',
-                'x-tooltip' => filled($tooltip = $this->getTooltip($state))
+                'x-on:change' => 'clearError()',
+                'x-tooltip' => 'error === undefined ? ' . (filled($tooltip = $this->getTooltip($state, $relatedRecord))
                     ? '{
                         content: ' . Js::from($tooltip) . ',
                         theme: $store.theme,
                         allowHTML: ' . Js::from($tooltip instanceof Htmlable) . ',
+                        aria: { content: \'auto\' },
+                        ' . ($isNative ? '' : 'triggerTarget: $el.isConnected && select ? select.selectButton : null,') . '
                     }'
-                    : null,
+                    : 'false') . ' : {
+                        content: error,
+                        theme: $store.theme,
+                        allowHTML: false,
+                        aria: { content: null },
+                        ' . ($isNative ? '' : 'triggerTarget: $el.isConnected && select ? select.selectButton : null,') . '
+                    }',
             ], escape: false)
             ->class([
                 'fi-select-input',
@@ -1019,25 +1107,16 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
             wire:ignore.self
             <?= $attributes->toHtml() ?>
         >
-            <input type="hidden" value="<?= e(($state instanceof BackedEnum) ? $state->value : $state) ?>" x-ref="serverState" />
+            <input type="hidden" value="<?= e(($state instanceof BackedEnum) ? $state->value : $state) ?>" data-option-label="<?= e($optionLabel) ?>" data-disabled="<?= $isDisabled ? 'true' : 'false' ?>" x-ref="serverState" />
 
             <div
                 x-bind:class="{
                     'fi-disabled': isLoading || <?= Js::from($isDisabled) ?>,
                     'fi-invalid': error !== undefined,
                 }"
-                x-tooltip="
-                    error === undefined
-                        ? false
-                        : {
-                            content: error,
-                            theme: $store.theme,
-                        }
-                "
                 x-on:click.prevent.stop
                 <?php if (! $isNative) { ?>
-                    wire:ignore
-                    x-on:keydown.esc="select.dropdown.isActive && $event.stopPropagation()"
+                    <?= $inputAttributes->only(['x-tooltip'])->toHtml() ?>
                 <?php } ?>
                 class="fi-input-wrp"
             >
@@ -1060,11 +1139,28 @@ class SelectColumn extends Column implements Editable, HasEmbeddedView
                         <?php } ?>
                     </select>
                 <?php } else { ?>
-                    <div class="fi-select-input">
+                    <div wire:ignore class="fi-select-input">
                         <div x-ref="select"></div>
                     </div>
                 <?php } ?>
             </div>
+
+            <p
+                x-cloak
+                x-show="error"
+                x-bind:id="$id('table-column-error')"
+                x-ref="error"
+                x-text="error"
+                class="fi-sr-only"
+            ></p>
+
+            <p
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                x-text="status"
+                class="fi-sr-only"
+            ></p>
         </div>
 
         <?php return ob_get_clean();

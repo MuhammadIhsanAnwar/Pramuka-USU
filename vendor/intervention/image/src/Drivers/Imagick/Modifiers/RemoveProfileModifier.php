@@ -17,20 +17,20 @@ class RemoveProfileModifier extends GenericRemoveProfileModifier implements Spec
      */
     public function apply(ImageInterface $image): ImageInterface
     {
-        $imagick = $image->core()->native();
-
-        try {
-            $result = $imagick->profileImage('icc', null);
-            if ($result === false) {
+        foreach ($image as $frame) {
+            try {
+                $result = $frame->native()->profileImage('icc', null);
+                if ($result === false) {
+                    throw new ModifierException(
+                        'Failed to apply ' . self::class . ', unable to remove ICC color profile',
+                    );
+                }
+            } catch (ImagickException $e) {
                 throw new ModifierException(
                     'Failed to apply ' . self::class . ', unable to remove ICC color profile',
+                    previous: $e,
                 );
             }
-        } catch (ImagickException $e) {
-            throw new ModifierException(
-                'Failed to apply ' . self::class . ', unable to remove ICC color profile',
-                previous: $e,
-            );
         }
 
         return $image;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Instellen',
@@ -41,6 +43,11 @@ return [
         ],
 
         'form' => [
+
+            'password' => [
+                'label' => 'Huidig wachtwoord',
+                'validation_attribute' => 'huidig wachtwoord',
+            ],
 
             'code' => [
 

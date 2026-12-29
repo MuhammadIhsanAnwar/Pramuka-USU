@@ -10,7 +10,9 @@ use Filament\Schemas\Components\Component;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Expression;
-use Illuminate\Support\Str;
+
+use function Filament\Support\apply_search_constraint;
+use function Filament\Support\generate_search_pattern;
 
 class EqualsOperator extends Operator
 {
@@ -66,32 +68,25 @@ class EqualsOperator extends Operator
         /** @var Connection $databaseConnection */
         $databaseConnection = $query->getConnection();
 
-        $isPostgres = $databaseConnection->getDriverName() === 'pgsql';
-
-        if ($isPostgres) {
-            $parts = explode('.', $qualifiedColumn);
-
-            if (count($parts) === 3) {
-                [$schema, $table, $column] = $parts;
-                $table = "{$schema}.{$table}";
+        if ($databaseConnection->getDriverName() === 'pgsql') {
+            if (preg_match("/->\s*(?:>|')/", $qualifiedColumn)) {
+                // Preserve explicit PostgreSQL JSON paths instead of interpreting them as Laravel selectors.
+                $jsonPath = '->' . str($qualifiedColumn)->after('->');
+                $qualifiedColumn = $query->getQuery()->getGrammar()->wrap((string) str($qualifiedColumn)->before('->')) . $jsonPath;
             } else {
-                [$table, $column] = $parts;
+                $qualifiedColumn = $query->getQuery()->getGrammar()->wrap($qualifiedColumn);
             }
 
-            if (Str::lower($table) !== $table) {
-                $table = collect(explode('.', $table))
-                    ->map(fn (string $segment): string => "\"{$segment}\"")
-                    ->implode('.');
-            }
-
-            if (Str::lower($column) !== $column) {
-                $column = "\"{$column}\"";
-            }
-
-            $qualifiedColumn = new Expression("lower({$table}.{$column}::text)");
-            $text = Str::lower($text);
+            $qualifiedColumn = new Expression("({$qualifiedColumn})::text");
         }
 
-        return $query->{$this->isInverse() ? 'whereNot' : 'where'}($qualifiedColumn, 'like', $text);
+        return apply_search_constraint(
+            $query,
+            $qualifiedColumn,
+            generate_search_pattern($text, hasLeadingWildcard: false, hasTrailingWildcard: false, databaseConnection: $databaseConnection),
+            isInverse: $this->isInverse(),
+            isSearchForcedCaseInsensitive: $databaseConnection->getDriverName() === 'pgsql',
+            shouldApplySearchCollation: false,
+        );
     }
 }

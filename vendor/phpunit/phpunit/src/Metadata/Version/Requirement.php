@@ -28,6 +28,8 @@ abstract readonly class Requirement
     /**
      * @throws InvalidVersionOperatorException
      * @throws InvalidVersionRequirementException
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function from(string $versionRequirement): self
     {
@@ -39,11 +41,15 @@ abstract readonly class Requirement
             );
         } catch (UnsupportedVersionConstraintException) {
             if (preg_match(self::VERSION_COMPARISON, $versionRequirement, $matches) > 0) {
+                $operator = '>=';
+
+                if ($matches['operator'] !== '') {
+                    $operator = $matches['operator'];
+                }
+
                 return new ComparisonRequirement(
                     $matches['version'],
-                    new VersionComparisonOperator(
-                        $matches['operator'] !== '' ? $matches['operator'] : '>=',
-                    ),
+                    new VersionComparisonOperator($operator),
                 );
             }
         }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Kreator zapytań',
@@ -20,6 +22,7 @@ return [
 
             'block' => [
                 'label' => 'Alternatywa (OR)',
+                'picker_group' => 'Logiczne',
                 'or' => 'OR',
             ],
 

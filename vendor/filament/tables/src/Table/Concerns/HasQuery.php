@@ -3,6 +3,7 @@
 namespace Filament\Tables\Table\Concerns;
 
 use Closure;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -74,7 +75,7 @@ trait HasQuery
             return $this->applyQueryScopes($query->clone(), $isResolvingRecord);
         }
 
-        if ($query = $this->getRelationshipQuery()) {
+        if (($query = $this->getRelationshipQuery()) instanceof Builder) {
             return $this->applyQueryScopes($query->clone(), $isResolvingRecord);
         }
 
@@ -105,9 +106,18 @@ trait HasQuery
             }
 
             // https://github.com/filamentphp/filament/issues/2079
-            $query->withCasts(
-                app($relationship->getPivotClass())->getCasts(),
-            );
+            $pivot = app($relationship->getPivotClass());
+            $pivotCasts = $pivot->getCasts();
+
+            if ($this->allowsDuplicates()) {
+                if (array_key_exists($pivot->getKeyName(), $pivotCasts)) {
+                    $pivotCasts['filament_pivot_key'] = $pivotCasts[$pivot->getKeyName()];
+                }
+
+                unset($pivotCasts[$query->getModel()->getKeyName()]);
+            }
+
+            $query->withCasts($pivotCasts);
         }
 
         return $query;
@@ -121,19 +131,13 @@ trait HasQuery
         $columns = [
             $relationship->getTable() . '.*',
             $query->getModel()->getTable() . '.*',
+            ...invade($relationship)->aliasedPivotColumns(),
         ];
-
-        if (! $this->allowsDuplicates()) {
-            $columns = [
-                ...invade($relationship)->aliasedPivotColumns(),
-                ...$columns,
-            ];
-        }
 
         $baseQuery = $query instanceof Relation ? $query->getQuery()->getQuery() : $query->getQuery();
         $baseQuery->columns = array_values(array_filter(
             $baseQuery->columns ?? [],
-            fn ($column): bool => ! in_array($column, $columns, true),
+            fn (string | Expression $column): bool => ! in_array($column, $columns, true),
         ));
 
         $query->addSelect($columns);
@@ -146,7 +150,15 @@ trait HasQuery
         return $this->evaluate($this->getRelationshipUsing);
     }
 
+    /**
+     * @deprecated Use `getInverseRelationshipName()` instead.
+     */
     public function getInverseRelationship(): ?string
+    {
+        return $this->getInverseRelationshipName();
+    }
+
+    public function getInverseRelationshipName(): ?string
     {
         $relationship = $this->getRelationship();
 
@@ -171,6 +183,6 @@ trait HasQuery
 
     public function getInverseRelationshipFor(Model $record): Relation | Builder
     {
-        return $record->{$this->getInverseRelationship()}();
+        return $record->{$this->getInverseRelationshipName()}();
     }
 }

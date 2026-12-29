@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'title' => 'Ověřte svou e-mailovou adresu',
@@ -16,7 +18,7 @@ return [
 
     'messages' => [
         'notification_not_received' => 'Neobdrželi jste e-mail, který jsme poslali?',
-        'notification_sent' => 'Na Vaši e-mailovou adresu :email jsme zaslali zprávu s pokyny pro ověření této adresy.',
+        'notification_sent' => 'Na vaši e-mailovou adresu :email jsme zaslali zprávu s pokyny pro ověření této adresy.',
     ],
 
     'notifications' => [
@@ -27,7 +29,7 @@ return [
 
         'notification_resend_throttled' => [
             'title' => 'Příliš mnoho požadavků',
-            'body' => 'Zkuste to prosím znovu za :seconds sekund.',
+            'body' => 'Zkuste to prosím znovu za :seconds s.',
         ],
 
     ],

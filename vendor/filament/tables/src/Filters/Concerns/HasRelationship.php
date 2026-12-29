@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
 use Znck\Eloquent\Relations\BelongsToThrough;
 
+use function Filament\Support\get_query_orders;
+
 trait HasRelationship
 {
     protected ?Closure $modifyRelationshipQueryUsing = null;
@@ -48,9 +50,17 @@ trait HasRelationship
         return (bool) $this->evaluate($this->isPreloaded);
     }
 
-    public function queriesRelationships(): bool
+    public function hasRelationship(): bool
     {
         return filled($this->getRelationshipName());
+    }
+
+    /**
+     * @deprecated Use `hasRelationship()` instead.
+     */
+    public function queriesRelationships(): bool
+    {
+        return $this->hasRelationship();
     }
 
     public function getRelationship(): Relation | Builder
@@ -104,24 +114,24 @@ trait HasRelationship
 
     public function getRelationshipQuery(): ?Builder
     {
-        $relationship = Relation::noConstraints(fn () => $this->getRelationship());
+        $relationship = app(RelationshipJoiner::class)->getRelationshipWithoutConstraints(fn () => $this->getRelationship());
 
         $relationshipQuery = app(RelationshipJoiner::class)->prepareQueryForNoConstraints($relationship);
 
-        if ($this->getModifyRelationshipQueryUsing()) {
+        if ($this->getModifyRelationshipQueryUsing() instanceof Closure) {
             $relationshipQuery = $this->evaluate($this->modifyRelationshipQueryUsing, [
                 'query' => $relationshipQuery,
             ]) ?? $relationshipQuery;
         }
 
-        if (empty($relationshipQuery->getQuery()->orders)) {
+        if (blank(get_query_orders($relationshipQuery))) {
             $relationshipQuery->orderBy($relationshipQuery->qualifyColumn($this->getRelationshipTitleAttribute()));
         }
 
         return $relationshipQuery;
     }
 
-    public function getRelationshipKey(?Builder $query = null): ?string
+    public function getQualifiedRelatedKeyNameForRelationship(?Builder $query = null): ?string
     {
         $relationship = $this->getRelationship();
 
@@ -145,6 +155,14 @@ trait HasRelationship
         }
 
         return null;
+    }
+
+    /**
+     * @deprecated Use `getQualifiedRelatedKeyNameForRelationship()` instead.
+     */
+    public function getRelationshipKey(?Builder $query = null): ?string
+    {
+        return $this->getQualifiedRelatedKeyNameForRelationship($query);
     }
 
     public function hasEmptyRelationshipOption(): bool

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'Рекреирај кодови за обновување',
@@ -28,7 +30,7 @@ return [
 
             'password' => [
 
-                'label' => 'Или, внесете ја вашата тековна лозинка',
+                'label' => 'Внесете ја вашата тековна лозинка',
 
                 'validation_attribute' => 'лозинка',
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'label' => 'زانیاری کەسیی',
@@ -53,6 +55,11 @@ return [
 
         'saved' => [
             'title' => 'پاشەکەوتکرا',
+        ],
+
+        'throttled' => [
+            'title' => 'داواکاری زۆر کراوە. تکایە دوای :seconds چرکە هەوڵ بدەرەوە.',
+            'body' => 'تکایە دوای :seconds چرکە هەوڵ بدەرەوە.',
         ],
 
     ],

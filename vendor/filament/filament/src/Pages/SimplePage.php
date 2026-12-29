@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Filament\Pages;
+
+use Filament\Support\Components\Attributes\Unexposed;
 
 abstract class SimplePage extends BasePage
 {
@@ -20,6 +24,7 @@ abstract class SimplePage extends BasePage
         ];
     }
 
+    #[Unexposed]
     public function hasLogo(): bool
     {
         return true;

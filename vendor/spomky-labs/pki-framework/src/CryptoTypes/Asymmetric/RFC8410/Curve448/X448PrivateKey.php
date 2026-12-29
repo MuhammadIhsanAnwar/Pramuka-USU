@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace SpomkyLabs\Pki\CryptoTypes\Asymmetric\RFC8410\Curve448;
 
 use LogicException;
+use function mb_strlen;
 use SpomkyLabs\Pki\ASN1\Type\Primitive\OctetString;
 use SpomkyLabs\Pki\CryptoTypes\AlgorithmIdentifier\Asymmetric\X448AlgorithmIdentifier;
 use SpomkyLabs\Pki\CryptoTypes\AlgorithmIdentifier\Feature\AlgorithmIdentifierType;
 use SpomkyLabs\Pki\CryptoTypes\Asymmetric\PublicKey;
 use SpomkyLabs\Pki\CryptoTypes\Asymmetric\RFC8410\RFC8410PrivateKey;
 use UnexpectedValueException;
-use function mb_strlen;
 
 /**
  * Implements an intermediary class to store X448 private key.
@@ -56,11 +56,13 @@ final class X448PrivateKey extends RFC8410PrivateKey
         return X448AlgorithmIdentifier::create();
     }
 
+    /**
+     * Get the public key, derived from the private key when the structure does not embed it.
+     *
+     * @throws LogicException If the public key is not embedded and this runtime cannot derive it
+     */
     public function publicKey(): PublicKey
     {
-        if (! $this->hasPublicKey()) {
-            throw new LogicException('Public key not set.');
-        }
-        return X448PublicKey::create($this->_publicKeyData);
+        return X448PublicKey::create($this->publicKeyBytes());
     }
 }

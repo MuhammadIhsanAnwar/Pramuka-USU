@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     'entries' => [
@@ -13,6 +15,11 @@ return [
 
             'more_list_items' => '多 :count 筆',
 
+        ],
+
+        'icon' => [
+            'true' => '是',
+            'false' => '否',
         ],
 
         'key_value' => [

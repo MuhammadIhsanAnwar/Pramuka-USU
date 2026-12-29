@@ -16,6 +16,7 @@ namespace League\Csv;
 use Deprecated;
 use RuntimeException;
 use SeekableIterator;
+use SplFileInfo;
 use SplFileObject;
 use Stringable;
 use TypeError;
@@ -26,19 +27,24 @@ use function fclose;
 use function feof;
 use function fflush;
 use function fgetcsv;
+use function fgets;
 use function fopen;
 use function fpassthru;
 use function fputcsv;
 use function fread;
 use function fseek;
+use function fstat;
+use function ftell;
 use function fwrite;
+use function get_debug_type;
 use function get_resource_type;
-use function gettype;
 use function is_array;
 use function is_resource;
 use function is_string;
 use function rewind;
+use function rtrim;
 use function stream_filter_remove;
+use function stream_get_contents;
 use function stream_get_meta_data;
 use function strlen;
 
@@ -101,11 +107,11 @@ final class Stream implements SeekableIterator
     public function __debugInfo(): array
     {
         return stream_get_meta_data($this->stream) + [
-            'delimiter' => $this->delimiter,
-            'enclosure' => $this->enclosure,
-            'escape' => $this->escape,
-            'stream_filters' => array_keys($this->filters),
-        ];
+                'delimiter' => $this->delimiter,
+                'enclosure' => $this->enclosure,
+                'escape' => $this->escape,
+                'stream_filters' => array_keys($this->filters),
+            ];
     }
 
     /**
@@ -124,7 +130,7 @@ final class Stream implements SeekableIterator
     /**
      * Returns a new instance from a file path.
      *
-     * @param resource|string $filename
+     * @param resource|string|SplFileInfo $filename
      * @param resource|null $context
      *
      * @throws UnavailableStream if the stream resource cannot be created
@@ -132,6 +138,10 @@ final class Stream implements SeekableIterator
     public static function from($filename, string $mode = 'r', $context = null): self
     {
         $should_close_stream = false;
+        if ($filename instanceof SplFileInfo) {
+            $filename = $filename->getPathname();
+        }
+
         if (is_string($filename)) {
             $should_close_stream = true;
             /** @var resource|false $resource */
@@ -141,7 +151,7 @@ final class Stream implements SeekableIterator
             $filename = $resource;
         }
 
-        is_resource($filename) || throw new TypeError('Argument passed must be a stream resource or a string, '.gettype($filename).' given.');
+        is_resource($filename) || throw new TypeError('Argument passed must be a stream resource or a string, '.get_debug_type($filename).' given.');
         'stream' === ($type = get_resource_type($filename)) || throw new TypeError('Argument passed must be a stream resource, '.$type.' resource given');
 
         return new self($filename, stream_get_meta_data($filename)['seekable'], $should_close_stream);
@@ -165,7 +175,7 @@ final class Stream implements SeekableIterator
      */
     public function getPathname(): string
     {
-        return stream_get_meta_data($this->stream)['uri'];
+        return stream_get_meta_data($this->stream)['uri'] ?? '';
     }
 
     /**
@@ -209,24 +219,23 @@ final class Stream implements SeekableIterator
      */
     public function setCsvControl(string $delimiter = ',', string $enclosure = '"', string $escape = '\\'): void
     {
-        [$this->delimiter, $this->enclosure, $this->escape] = $this->filterControl($delimiter, $enclosure, $escape, __METHOD__);
+        self::validateCsvControl($delimiter, $enclosure, $escape, __METHOD__);
+
+        $this->delimiter = $delimiter;
+        $this->enclosure = $enclosure;
+        $this->escape = $escape;
     }
 
     /**
-     * Filters CSV control characters.
+     * Validates CSV control characters.
      *
-     * @throws InvalidArgument If the CSV control character is not exactly one character.
-     *
-     * @return array{0:string, 1:string, 2:string}
+     * @throws InvalidArgument If a CSV control character is not exactly one character.
      */
-    private function filterControl(string $delimiter, string $enclosure, string $escape, string $caller): array
+    private static function validateCsvControl(string $delimiter, string $enclosure, string $escape, string $caller): void
     {
-        return match (true) {
-            1 !== strlen($delimiter) => throw InvalidArgument::dueToInvalidDelimiterCharacter($delimiter, $caller),
-            1 !== strlen($enclosure) => throw InvalidArgument::dueToInvalidEnclosureCharacter($enclosure, $caller),
-            1 !== strlen($escape) && '' !== $escape => throw InvalidArgument::dueToInvalidEscapeCharacter($escape, $caller),
-            default => [$delimiter, $enclosure, $escape],
-        };
+        1 === strlen($delimiter) || throw InvalidArgument::dueToInvalidDelimiterCharacter($delimiter, $caller);
+        1 === strlen($enclosure) || throw InvalidArgument::dueToInvalidEnclosureCharacter($enclosure, $caller);
+        1 === strlen($escape) || '' === $escape || throw InvalidArgument::dueToInvalidEscapeCharacter($escape, $caller);
     }
 
     /**
@@ -234,7 +243,7 @@ final class Stream implements SeekableIterator
      *
      * @see https://www.php.net/manual/en/splfileobject.getcsvcontrol.php
      *
-     * @return array<string>
+     * @return array{0: string, 1: string, 2: string}
      */
     public function getCsvControl(): array
     {
@@ -260,11 +269,9 @@ final class Stream implements SeekableIterator
      */
     public function fputcsv(array $fields, string $delimiter = ',', string $enclosure = '"', string $escape = '\\', string $eol = "\n"): int|false
     {
-        return fputcsv(
-            $this->stream,
-            $fields,
-            ...[...$this->filterControl($delimiter, $enclosure, $escape, __METHOD__), $eol]
-        );
+        self::validateCsvControl($delimiter, $enclosure, $escape, __METHOD__);
+
+        return fputcsv($this->stream, $fields, $delimiter, $enclosure, $escape, $eol);
     }
 
     /**
@@ -332,10 +339,9 @@ final class Stream implements SeekableIterator
             return $this->value;
         }
 
-        $this->value = match (true) {
-            SplFileObject::READ_CSV === ($this->flags & SplFileObject::READ_CSV) => $this->getCurrentRecord(),
-            default => $this->getCurrentLine(),
-        };
+        $this->value = SplFileObject::READ_CSV === ($this->flags & SplFileObject::READ_CSV)
+            ? $this->getCurrentRecord()
+            : $this->getCurrentLine();
 
         return $this->value;
     }
@@ -448,7 +454,7 @@ final class Stream implements SeekableIterator
      *
      * @see https://www.php.net/manual/en/splfileobject.fpassthru.php
      */
-    public function fpassthru(): int|false
+    public function fpassthru(): int
     {
         return fpassthru($this->stream);
     }
@@ -522,7 +528,7 @@ final class Stream implements SeekableIterator
 
     /**
      * DEPRECATION WARNING! This method will be removed in the next major point release.
-     * @deprecated since version 9.27.0
+     * @deprecated since version 9.27.0, use League\Csv\Stream::from() instead
      * @codeCoverageIgnore
      *
      * @param resource $stream
@@ -534,14 +540,14 @@ final class Stream implements SeekableIterator
     #[Deprecated(message:'use League\Csv\Stream::from() instead', since:'league/csv:9.27.0')]
     public static function createFromResource(mixed $stream): self
     {
-        is_resource($stream) || throw new TypeError('Argument passed must be a stream resource or a string, '.gettype($stream).' given.');
+        is_resource($stream) || throw new TypeError('Argument passed must be a stream resource or a string, '.get_debug_type($stream).' given.');
 
         return self::from($stream);
     }
 
     /**
      * DEPRECATION WARNING! This method will be removed in the next major point release.
-     * @deprecated since version 9.27.0
+     * @deprecated since version 9.27.0, use League\Csv\Stream::from() instead
      * @codeCoverageIgnore
      *
      * @param resource|null $context
@@ -558,7 +564,7 @@ final class Stream implements SeekableIterator
 
     /**
      * DEPRECATION WARNING! This method will be removed in the next major point release.
-     * @deprecated since version 9.27.0
+     * @deprecated since version 9.27.0, use League\Csv\Stream::fromString() instead
      * @codeCoverageIgnore
      *
      * Returns a new instance from a string.

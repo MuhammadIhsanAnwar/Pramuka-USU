@@ -1,7 +1,6 @@
 ---
 title: Summaries
 ---
-import AutoScreenshot from "@components/AutoScreenshot.astro"
 
 ## Introduction
 
@@ -36,7 +35,7 @@ TextColumn::make('rating')
 
 > The first column in a table may not use summarizers. That column is used to render the heading and subheading/s of the summary section.
 
-<AutoScreenshot name="tables/summaries" alt="Table with summaries" version="5.x" />
+<AutoScreenshot name="tables/summaries" alt="Table with summaries" />
 
 ## Available summarizers
 
@@ -63,7 +62,10 @@ TextColumn::make('rating')
 
 In this example, all ratings in the table will be added together and divided by the number of ratings.
 
-<AutoScreenshot name="tables/summaries/average" alt="Table with average summary" version="5.x" />
+<AutoScreenshot name="tables/summaries/average" alt="Table with average summary" />
+
+> [!NOTE]
+> On SQL Server, an average summary's custom [`query()`](#scoping-the-dataset) cannot combine `distinct()` with `union()`, `unionAll()`, or `having()` on the same summary query. These combinations throw a `LogicException`. You may use these operations separately, or combine them within the table's source query before Filament builds the summary query.
 
 ## Count
 
@@ -97,7 +99,7 @@ IconColumn::make('is_published')
     ->summarize(Count::make()->icons()),
 ```
 
-<AutoScreenshot name="tables/summaries/count" alt="Table with icon count summary" version="5.x" />
+<AutoScreenshot name="tables/summaries/count" alt="Table with icon count summary" />
 
 ## Range
 
@@ -113,7 +115,7 @@ TextColumn::make('price')
 
 In this example, the minimum and maximum price in the table will be found.
 
-<AutoScreenshot name="tables/summaries/range" alt="Table with range summary" version="5.x" />
+<AutoScreenshot name="tables/summaries/range" alt="Table with range summary" />
 
 ### Date range
 
@@ -133,6 +135,21 @@ This method will present the minimal difference between the minimum and maximum 
 - If the minimum and maximum dates are different days, only the dates will be displayed.
 - If the minimum and maximum dates are on the same day at different times, both the date and time will be displayed.
 - If the minimum and maximum dates and times are identical, they will only appear once.
+
+For a date-time column, the range uses [Filament's default timezone](columns/text#setting-the-timezone-for-date-formatting). Date-only columns do not use this default, to avoid shifting calendar dates.
+
+You may pass a `timezone` to `minimalDateTimeDifference()` to override the summary's timezone. If you set a timezone on the column using `timezone()` or a date formatting method's `timezone` argument, pass the same timezone to the summarizer:
+
+```php
+use Filament\Tables\Columns\Summarizers\Range;
+use Filament\Tables\Columns\TextColumn;
+
+TextColumn::make('created_at')
+    ->dateTime(timezone: 'America/New_York')
+    ->summarize(Range::make()->minimalDateTimeDifference(timezone: 'America/New_York'))
+```
+
+The summarizer's `timezone` also accepts a function. It is evaluated for the whole range, without a row record. Column timezone functions are not used to format summaries, since individual rows may use different timezones.
 
 ### Text range
 
@@ -178,7 +195,7 @@ TextColumn::make('price')
 
 In this example, all prices in the table will be added together.
 
-<AutoScreenshot name="tables/summaries/sum" alt="Table with sum summary" version="5.x" />
+<AutoScreenshot name="tables/summaries/sum" alt="Table with sum summary" />
 
 ## Setting a label
 
@@ -310,7 +327,7 @@ TextColumn::make('price')
 By default, your app's locale will be used to format the money suitably. If you would like to customize the locale used, you can pass it to the `locale` argument:
 
 ```php
-use Filament\Tables\Columns\Summarizers\Average;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 
 TextColumn::make('price')
@@ -320,6 +337,7 @@ TextColumn::make('price')
 If you would like to customize the number of decimal places used to format the number with, you can use the `decimalPlaces` argument:
 
 ```php
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 
 TextColumn::make('price')
@@ -396,6 +414,9 @@ TextColumn::make('sku')
     ->summarize(Summarizer::make()
         ->visible(fn (Builder $query): bool => $query->exists()))
 ```
+
+> [!NOTE]
+> On a [custom-data table](custom-data) without an Eloquent query, a summary is hidden if its `hidden()` or `visible()` callback requires a non-nullable `$query`. To evaluate visibility on these tables, omit the `$query` parameter or allow `null` and handle it in your callback.
 
 ## Summarising groups of rows
 
