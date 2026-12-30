@@ -17,6 +17,15 @@
 })();
 </script>
 
+@once
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-o9N1j2n1+cp231vPJv9CEwywzjpn3pWBXLE9m+dwYyM="
+        crossorigin=""
+    ></script>
+    <script src="{{ asset('js/presensi-location-map.js') }}" defer></script>
+@endonce
+
 <script>
 // Ensure active/open sidebar items always get dark-brown color, including when Filament toggles classes dynamically
 (function(){

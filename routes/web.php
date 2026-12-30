@@ -108,12 +108,16 @@ Route::middleware(['auth', ValidateSignature::relative()])->group(function (): v
     Route::post('/presensi/{eventAgenda}/{token}', [AttendanceController::class, 'submit'])
         ->name('attendance.submit');
 
-    // GPS-based attendance (from user dashboard modal)
+    Route::post('/presensi/session/{presensiSession}/{token}', [PresensiController::class, 'submit'])
+        ->name('presensi.submit');
+});
+
+Route::middleware('auth')->group(function (): void {
     Route::post('/user/presensi/gps', [AttendanceController::class, 'createViaGps'])
         ->name('user.presensi.gps');
 
-    Route::post('/presensi/session/{presensiSession}/{token}', [PresensiController::class, 'submit'])
-        ->name('presensi.submit');
+    Route::post('/user/presensi/session/gps', [PresensiController::class, 'createViaGps'])
+        ->name('user.presensi.session.gps');
 });
 
 Route::middleware(['auth', 'role:Admin'])->group(function (): void {

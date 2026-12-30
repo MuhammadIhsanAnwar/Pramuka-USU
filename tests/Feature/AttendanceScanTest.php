@@ -41,6 +41,7 @@ class AttendanceScanTest extends TestCase
                 'eventAgenda' => $agenda->slug,
                 'token' => $agenda->qr_token,
             ],
+            false,
         );
 
         $response = $this->actingAs($user)->get($scanUrl);
@@ -49,6 +50,8 @@ class AttendanceScanTest extends TestCase
         $response->assertViewIs('presensi.scan');
         $response->assertSee('Foto Bukti');
         $response->assertSee('Lokasi Presensi');
+        $response->assertSee('OpenStreetMap');
+        $response->assertSee('presensi-location-map.js');
 
         $submitUrl = URL::temporarySignedRoute(
             'attendance.submit',
@@ -57,6 +60,7 @@ class AttendanceScanTest extends TestCase
                 'eventAgenda' => $agenda->slug,
                 'token' => $agenda->qr_token,
             ],
+            false,
         );
 
         $postResponse = $this->actingAs($user)
@@ -107,6 +111,7 @@ class AttendanceScanTest extends TestCase
                 'eventAgenda' => $agenda->slug,
                 'token' => $agenda->qr_token,
             ],
+            false,
         );
 
         $postResponse = $this->actingAs($user)

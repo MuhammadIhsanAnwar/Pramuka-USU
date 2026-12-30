@@ -23,6 +23,10 @@ class PresensiService
 
     public function isWithinRadius(PresensiSession $session, float $latitude, float $longitude): bool
     {
+        if ($session->latitude === null || $session->longitude === null) {
+            return false;
+        }
+
         return $this->getDistance($session, $latitude, $longitude) <= ($session->radius ?? 500);
     }
 

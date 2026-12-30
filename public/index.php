@@ -3,6 +3,13 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+if ($requestPath === '/artisan') {
+    require __DIR__.'/artisan/index.php';
+
+    return;
+}
+
 define('LARAVEL_START', microtime(true));
 
 // Determine if the application is in maintenance mode...

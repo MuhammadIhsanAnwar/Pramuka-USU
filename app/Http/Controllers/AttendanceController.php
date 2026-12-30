@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\AttendanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
 class AttendanceController extends Controller
@@ -32,7 +32,7 @@ class AttendanceController extends Controller
             false,
         );
 
-        $signedSubmitUrl = rtrim(config('app.url'), '/') . $relative;
+        $signedSubmitUrl = rtrim(config('app.url'), '/').$relative;
 
         return view('presensi.scan', [
             'eventAgenda' => $eventAgenda,
@@ -46,8 +46,8 @@ class AttendanceController extends Controller
 
         $validated = $request->validate([
             'photo' => ['required', 'image', 'max:5120'],
-            'latitude' => ['required', 'numeric'],
-            'longitude' => ['required', 'numeric'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -145,12 +145,20 @@ class AttendanceController extends Controller
 
     public function createViaGps(Request $request, AttendanceService $attendanceService)
     {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'event_agenda_id' => ['required', 'uuid'],
-            'latitude' => ['required', 'numeric'],
-            'longitude' => ['required', 'numeric'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
         ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
         $eventAgenda = EventAgenda::where('id', $validated['event_agenda_id'])->firstOrFail();
 
         if ($eventAgenda->ends_at !== null && now()->greaterThan($eventAgenda->ends_at)) {

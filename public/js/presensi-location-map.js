@@ -1,0 +1,392 @@
+(function () {
+    'use strict';
+
+    const defaultCenter = [3.5617, 98.6561];
+
+    const parseCoordinate = (value) => {
+        if (value === undefined || value === null || value.trim() === '') {
+            return Number.NaN;
+        }
+
+        return Number(value);
+    };
+
+    const initializeMap = (root) => {
+        if (root.dataset.mapReady) {
+            return;
+        }
+
+        const canvas = root.querySelector('[data-presensi-map-canvas]');
+        const status = document.getElementById(root.dataset.statusId);
+        const locateButton = document.getElementById(root.dataset.locateButtonId);
+
+        if (!canvas || !status) {
+            return;
+        }
+
+        if (!window.L) {
+            status.textContent = 'Peta tidak dapat dimuat. Muat ulang halaman; koordinat tetap dapat diatur.';
+            return;
+        }
+
+        const isPicker = root.dataset.mapMode === 'picker';
+        const form = root.closest('form') || document;
+        const latitudeInput = isPicker
+            ? form.querySelector('[data-presensi-location-latitude]')
+            : document.getElementById(root.dataset.latitudeInputId);
+        const longitudeInput = isPicker
+            ? form.querySelector('[data-presensi-location-longitude]')
+            : document.getElementById(root.dataset.longitudeInputId);
+        const radiusInput = isPicker
+            ? form.querySelector('[data-presensi-location-radius]')
+            : null;
+        const submitButton = isPicker
+            ? null
+            : document.getElementById(root.dataset.submitButtonId);
+
+        if (!latitudeInput || !longitudeInput) {
+            status.textContent = 'Input koordinat tidak ditemukan pada formulir.';
+            return;
+        }
+
+        root.dataset.mapReady = 'true';
+
+        const targetLatitude = isPicker
+            ? parseCoordinate(latitudeInput.value)
+            : parseCoordinate(root.dataset.targetLatitude);
+        const targetLongitude = isPicker
+            ? parseCoordinate(longitudeInput.value)
+            : parseCoordinate(root.dataset.targetLongitude);
+        const hasTarget = Number.isFinite(targetLatitude)
+            && Number.isFinite(targetLongitude)
+            && targetLatitude >= -90
+            && targetLatitude <= 90
+            && targetLongitude >= -180
+            && targetLongitude <= 180;
+        const radiusMeters = isPicker
+            ? Math.max(0, Number(radiusInput?.value || 0))
+            : Math.max(0, Number(root.dataset.radiusMeters || 0));
+        const center = hasTarget ? [targetLatitude, targetLongitude] : defaultCenter;
+        const map = L.map(canvas, { scrollWheelZoom: false }).setView(center, hasTarget ? 17 : 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(map);
+
+        let targetMarker = null;
+        let targetCircle = null;
+        let userMarker = null;
+        let accuracyCircle = null;
+
+        const updateCoordinates = (latitude, longitude) => {
+            latitudeInput.value = latitude.toFixed(7);
+            longitudeInput.value = longitude.toFixed(7);
+            latitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            latitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
+            longitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            longitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+
+        const updateRadius = () => {
+            if (!isPicker || !targetMarker) {
+                return;
+            }
+
+            const radius = Math.max(0, Number(radiusInput?.value || 0));
+            if (radius === 0) {
+                if (targetCircle) {
+                    map.removeLayer(targetCircle);
+                    targetCircle = null;
+                }
+
+                return;
+            }
+
+            if (targetCircle) {
+                targetCircle.setRadius(radius);
+            } else {
+                targetCircle = L.circle(targetMarker.getLatLng(), {
+                    radius,
+                    color: '#059669',
+                    fillColor: '#10b981',
+                    fillOpacity: 0.12,
+                }).addTo(map);
+            }
+        };
+
+        const setPickerLocation = (latitude, longitude, accuracy = null) => {
+            const position = L.latLng(latitude, longitude);
+            if (!targetMarker) {
+                targetMarker = L.marker(position, { draggable: true }).addTo(map);
+                targetMarker.on('dragend', () => {
+                    const moved = targetMarker.getLatLng();
+                    updateCoordinates(moved.lat, moved.lng);
+                    updateRadius();
+                    status.textContent = 'Titik lokasi presensi diperbarui.';
+                });
+            } else {
+                targetMarker.setLatLng(position);
+            }
+
+            if (targetCircle) {
+                targetCircle.setLatLng(position);
+            }
+
+            updateCoordinates(latitude, longitude);
+            updateRadius();
+            map.setView(position, 17);
+            status.textContent = accuracy === null
+                ? 'Titik lokasi presensi diperbarui.'
+                : `Lokasi perangkat dipilih. Perkiraan akurasi GPS ±${Math.round(accuracy)} meter.`;
+        };
+
+        if (hasTarget) {
+            if (isPicker) {
+                setPickerLocation(targetLatitude, targetLongitude);
+            } else {
+                targetMarker = L.marker(center).addTo(map).bindPopup('Lokasi kegiatan');
+                if (radiusMeters > 0) {
+                    targetCircle = L.circle(center, {
+                        radius: radiusMeters,
+                        color: '#059669',
+                        fillColor: '#10b981',
+                        fillOpacity: 0.12,
+                    }).addTo(map);
+                }
+            }
+        }
+
+        if (isPicker) {
+            map.on('click', (event) => {
+                setPickerLocation(event.latlng.lat, event.latlng.lng);
+            });
+            radiusInput?.addEventListener('input', updateRadius);
+            status.textContent = hasTarget
+                ? 'Geser penanda atau klik peta untuk memperbarui titik presensi.'
+                : 'Klik peta atau gunakan GPS perangkat untuk menetapkan koordinat presensi.';
+
+            if (!locateButton) {
+                return;
+            }
+
+            locateButton.addEventListener('click', () => {
+                if (!navigator.geolocation) {
+                    status.textContent = 'Browser ini tidak mendukung GPS.';
+                    return;
+                }
+
+                locateButton.disabled = true;
+                status.textContent = 'Meminta izin lokasi dan membaca GPS dengan akurasi tinggi...';
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        setPickerLocation(
+                            position.coords.latitude,
+                            position.coords.longitude,
+                            position.coords.accuracy,
+                        );
+                        locateButton.disabled = false;
+                    },
+                    (error) => {
+                        const messages = {
+                            1: 'Izin lokasi ditolak. Izinkan akses lokasi di pengaturan browser.',
+                            2: 'Lokasi tidak tersedia. Pastikan GPS atau layanan lokasi perangkat aktif.',
+                            3: 'Pencarian GPS melewati batas waktu. Coba lagi di area dengan sinyal lebih baik.',
+                        };
+                        status.textContent = messages[error.code] || 'GPS gagal dibaca.';
+                        locateButton.disabled = false;
+                    },
+                    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+                );
+            });
+
+            return;
+        }
+
+        if (!locateButton) {
+            return;
+        }
+
+        let watchId = null;
+        let settleTimer = null;
+        let bestAccuracy = Number.POSITIVE_INFINITY;
+        let bestPosition = null;
+
+        const stopWatching = () => {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            if (settleTimer !== null) {
+                window.clearTimeout(settleTimer);
+                settleTimer = null;
+            }
+
+            locateButton.disabled = false;
+            locateButton.textContent = 'Ambil GPS Perangkat';
+        };
+
+        const showPosition = (position) => {
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy = Math.max(1, position.coords.accuracy || 1);
+            const point = [latitude, longitude];
+
+            updateCoordinates(latitude, longitude);
+            if (submitButton) {
+                submitButton.disabled = false;
+            }
+
+            if (userMarker) {
+                userMarker.setLatLng(point);
+                accuracyCircle.setLatLng(point).setRadius(accuracy);
+            } else {
+                userMarker = L.circleMarker(point, {
+                    radius: 8,
+                    color: '#1d4ed8',
+                    fillColor: '#3b82f6',
+                    fillOpacity: 1,
+                    weight: 3,
+                }).addTo(map).bindPopup('Lokasi GPS perangkat');
+                accuracyCircle = L.circle(point, {
+                    radius: accuracy,
+                    color: '#2563eb',
+                    fillColor: '#60a5fa',
+                    fillOpacity: 0.16,
+                    weight: 2,
+                }).addTo(map);
+            }
+
+            map.setView(point, 18);
+            status.textContent = `GPS diperbarui. Perkiraan akurasi ±${Math.round(accuracy)} meter.`;
+        };
+
+        locateButton.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                status.textContent = 'Browser ini tidak mendukung GPS. Aktifkan layanan lokasi perangkat dan gunakan browser yang mendukung geolokasi.';
+                return;
+            }
+
+            stopWatching();
+            bestAccuracy = Number.POSITIVE_INFINITY;
+            bestPosition = null;
+            locateButton.disabled = true;
+            locateButton.textContent = 'Mencari GPS...';
+            status.textContent = 'Meminta izin lokasi. Pastikan GPS perangkat aktif; halaman harus dibuka melalui HTTPS.';
+
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const accuracy = position.coords.accuracy;
+                    if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy >= bestAccuracy) {
+                        return;
+                    }
+
+                    bestAccuracy = accuracy;
+                    bestPosition = position;
+                    showPosition(position);
+
+                    if (accuracy <= 20) {
+                        stopWatching();
+                        status.textContent = `GPS siap dengan perkiraan akurasi ±${Math.round(accuracy)} meter.`;
+                    }
+                },
+                (error) => {
+                    stopWatching();
+                    const messages = {
+                        1: 'Izin lokasi ditolak. Izinkan akses lokasi di pengaturan browser lalu coba lagi.',
+                        2: 'Lokasi belum tersedia. Pastikan GPS atau layanan lokasi perangkat aktif.',
+                        3: 'Pencarian GPS melewati batas waktu. Coba lagi di area dengan sinyal GPS lebih baik.',
+                    };
+                    status.textContent = bestPosition
+                        ? `Menggunakan lokasi terbaik dengan akurasi ±${Math.round(bestAccuracy)} meter.`
+                        : (messages[error.code] || 'GPS gagal dibaca. Coba lagi.');
+                },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+            );
+
+            settleTimer = window.setTimeout(() => {
+                stopWatching();
+                status.textContent = bestPosition
+                    ? `Menggunakan lokasi terbaik dengan akurasi ±${Math.round(bestAccuracy)} meter.`
+                    : 'GPS belum mengirimkan lokasi. Pastikan izin lokasi diberikan dan coba lagi.';
+            }, 20000);
+        });
+    };
+
+    const initializeGpsForm = (form) => {
+        if (form.dataset.gpsFormReady) {
+            return;
+        }
+
+        const submitButton = form.querySelector('[data-presensi-submit]');
+        const message = document.getElementById(form.dataset.messageId);
+        if (!submitButton || !message) {
+            return;
+        }
+
+        form.dataset.gpsFormReady = 'true';
+        submitButton.addEventListener('click', async () => {
+            const latitude = form.querySelector('[name="latitude"]');
+            const longitude = form.querySelector('[name="longitude"]');
+            if (!latitude?.value || !longitude?.value) {
+                message.textContent = 'Ambil dan pastikan lokasi GPS lebih dahulu.';
+                return;
+            }
+
+            submitButton.disabled = true;
+            message.textContent = 'Mengirim presensi...';
+
+            try {
+                const response = await fetch(form.dataset.endpoint, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json' },
+                    body: new FormData(form),
+                });
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    message.textContent = result.message || 'Presensi gagal dikirim.';
+                    submitButton.disabled = false;
+                    return;
+                }
+
+                message.textContent = result.message || 'Presensi berhasil dicatat.';
+                window.setTimeout(() => window.location.reload(), 800);
+            } catch (error) {
+                message.textContent = 'Terjadi kesalahan jaringan saat mengirim presensi.';
+                submitButton.disabled = false;
+            }
+        });
+    };
+
+    const initializeWithin = (node) => {
+        if (!(node instanceof Element)) {
+            return;
+        }
+
+        if (node.matches('[data-presensi-map]')) {
+            initializeMap(node);
+        }
+        node.querySelectorAll('[data-presensi-map]').forEach(initializeMap);
+
+        if (node.matches('[data-presensi-gps-form]')) {
+            initializeGpsForm(node);
+        }
+        node.querySelectorAll('[data-presensi-gps-form]').forEach(initializeGpsForm);
+    };
+
+    const initialize = () => {
+        initializeWithin(document.documentElement);
+        new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                mutation.addedNodes.forEach(initializeWithin);
+            });
+        }).observe(document.body, { childList: true, subtree: true });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initialize, { once: true });
+    } else {
+        initialize();
+    }
+})();

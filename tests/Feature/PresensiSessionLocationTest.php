@@ -1,0 +1,69 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EventAgenda;
+use App\Models\PresensiSession;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PresensiSessionLocationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_qr_scan_page_renders_openstreetmap_and_gps_accuracy_controls(): void
+    {
+        $user = User::factory()->create();
+        $agenda = EventAgenda::query()->create([
+            'name' => 'Latihan Rutin',
+            'location' => 'Sekretariat',
+            'description' => 'Latihan mingguan',
+            'starts_at' => now()->addDay(),
+            'status' => 'published',
+        ]);
+        $session = PresensiSession::query()->create([
+            'event_agenda_id' => $agenda->id,
+            'name' => 'Presensi Latihan',
+            'location' => 'Sekretariat',
+            'latitude' => 3.5617,
+            'longitude' => 98.6561,
+            'radius' => 100,
+            'starts_at' => now()->addHour(),
+            'ends_at' => now()->addHours(2),
+            'status' => 'published',
+            'qr_token' => (string) Str::uuid(),
+        ]);
+        $scanUrl = URL::temporarySignedRoute(
+            'presensi.scan',
+            now()->addHours(6),
+            [
+                'presensiSession' => $session->id,
+                'token' => $session->qr_token,
+            ],
+            false,
+        );
+
+        $response = $this->actingAs($user)->get($scanUrl);
+
+        $response->assertOk()
+            ->assertViewIs('presensi.session-scan')
+            ->assertSee('OpenStreetMap')
+            ->assertSee('presensi-location-map.js');
+    }
+
+    public function test_session_gps_endpoint_rejects_coordinates_outside_geographic_bounds(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('user.presensi.session.gps'), [
+                'presensi_session_id' => (string) Str::uuid(),
+                'latitude' => 91,
+                'longitude' => 0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['success', 'message'])
+            ->assertJsonPath('success', false);
+    }
+}

@@ -54,6 +54,18 @@
                         </div>
                     </div>
 
+                    @include('presensi.partials.location-map', [
+                        'mapId' => 'attendance-location-map',
+                        'latitudeInputId' => 'latitude',
+                        'longitudeInputId' => 'longitude',
+                        'buttonId' => 'getLocation',
+                        'statusId' => 'attendance-location-status',
+                        'submitButtonId' => 'attendance-submit',
+                        'targetLatitude' => $eventAgenda->latitude,
+                        'targetLongitude' => $eventAgenda->longitude,
+                        'radiusMeters' => $eventAgenda->radius ?? 500,
+                    ])
+
                     <div>
                         <label class="mb-2 block text-sm font-medium text-slate-700" for="notes">Catatan</label>
                         <textarea id="notes" name="notes" rows="4" class="block w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">{{ old('notes') }}</textarea>
@@ -66,30 +78,11 @@
                     </div>
 
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <button type="button" id="getLocation" class="inline-flex items-center justify-center rounded-2xl bg-slate-800 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-slate-700">Ambil Lokasi Sekarang</button>
-                        <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500">Kirim Presensi</button>
+                        <button id="attendance-submit" type="submit" disabled class="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">Kirim Presensi</button>
                     </div>
                 </form>
             @endguest
         </article>
     </section>
 
-    <script>
-        document.getElementById('getLocation').addEventListener('click', function () {
-            if (! navigator.geolocation) {
-                alert('Geolocation tidak didukung di browser Anda.');
-                return;
-            }
-
-            navigator.geolocation.getCurrentPosition(function (position) {
-                document.getElementById('latitude').value = position.coords.latitude.toFixed(7);
-                document.getElementById('longitude').value = position.coords.longitude.toFixed(7);
-            }, function () {
-                alert('Tidak dapat mengambil lokasi. Pastikan Anda memperbolehkan akses lokasi.');
-            }, {
-                enableHighAccuracy: true,
-                timeout: 15000,
-            });
-        });
-    </script>
 @endsection

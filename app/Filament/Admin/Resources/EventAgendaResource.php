@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\EventAgendaResource\Pages;
 use App\Models\EventAgenda;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,7 +17,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use BackedEnum;
 use UnitEnum;
 
 class EventAgendaResource extends Resource
@@ -119,6 +119,7 @@ class EventAgendaResource extends Resource
                     ->sortable(),
             ])
             ->actions([
+                ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
@@ -133,6 +134,7 @@ class EventAgendaResource extends Resource
             'index' => Pages\ListEventAgendas::route('/'),
             'create' => Pages\CreateEventAgenda::route('/create'),
             'edit' => Pages\EditEventAgenda::route('/{record}/edit'),
+            'view' => Pages\ViewEventAgenda::route('/{record}'),
         ];
     }
 }

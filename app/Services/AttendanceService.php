@@ -6,7 +6,6 @@ use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AttendanceService
@@ -23,6 +22,10 @@ class AttendanceService
 
     public function isWithinRadius(EventAgenda $eventAgenda, float $latitude, float $longitude): bool
     {
+        if ($eventAgenda->latitude === null || $eventAgenda->longitude === null) {
+            return false;
+        }
+
         return $this->getDistance($eventAgenda, $latitude, $longitude) <= ($eventAgenda->radius ?? 500);
     }
 

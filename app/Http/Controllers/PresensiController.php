@@ -8,9 +8,7 @@ use App\Models\User;
 use App\Services\PresensiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Routing\Middleware\ValidateSignature;
-use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
 class PresensiController extends Controller
@@ -34,7 +32,7 @@ class PresensiController extends Controller
             false,
         );
 
-        $signedSubmitUrl = rtrim(config('app.url'), '/') . $relative;
+        $signedSubmitUrl = rtrim(config('app.url'), '/').$relative;
 
         return view('presensi.session-scan', [
             'session' => $presensiSession,
@@ -48,8 +46,8 @@ class PresensiController extends Controller
 
         $validated = $request->validate([
             'photo' => ['required', 'image', 'max:5120'],
-            'latitude' => ['required', 'numeric'],
-            'longitude' => ['required', 'numeric'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -147,12 +145,20 @@ class PresensiController extends Controller
 
     public function createViaGps(Request $request)
     {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'presensi_session_id' => ['required', 'uuid'],
-            'latitude' => ['required', 'numeric'],
-            'longitude' => ['required', 'numeric'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
         ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
         $presensiSession = PresensiSession::where('id', $validated['presensi_session_id'])->firstOrFail();
 
         $latitude = (float) $validated['latitude'];

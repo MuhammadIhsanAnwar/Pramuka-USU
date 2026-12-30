@@ -54,6 +54,15 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
   fill: #000000 !important;
 }
 </style>
+
+@once
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-sA+e2THo0XJTTQaUakHj2yP5Q0X0w/2RwV+6E1v7kDU="
+        crossorigin=""
+    />
+@endonce
 <style>
 /* Sidebar: dark brown background, white text/icons */
 .fi-main-sidebar,

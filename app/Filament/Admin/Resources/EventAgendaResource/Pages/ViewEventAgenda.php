@@ -6,18 +6,18 @@ use App\Filament\Admin\Resources\EventAgendaResource;
 use App\Models\User;
 use App\Services\QrCodeService;
 use Filament\Actions\Action;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 class ViewEventAgenda extends ViewRecord
 {
     protected static string $resource = EventAgendaResource::class;
+
     protected static ?string $title = 'Detail Agenda';
 
     protected function getHeaderActions(): array
@@ -29,16 +29,26 @@ class ViewEventAgenda extends ViewRecord
                     TextInput::make('latitude')
                         ->label('Latitude Presensi')
                         ->numeric()
+                        ->minValue(-90)
+                        ->maxValue(90)
+                        ->extraInputAttributes(['data-presensi-location-latitude' => 'true'])
                         ->required()
                         ->default(fn (): ?float => $this->getRecord()->latitude),
                     TextInput::make('longitude')
                         ->label('Longitude Presensi')
                         ->numeric()
+                        ->minValue(-180)
+                        ->maxValue(180)
+                        ->extraInputAttributes(['data-presensi-location-longitude' => 'true'])
                         ->required()
                         ->default(fn (): ?float => $this->getRecord()->longitude),
+                    Html::make(fn (): string => view('filament.admin.components.presensi-location-picker')->render())
+                        ->columnSpanFull(),
                     TextInput::make('radius')
                         ->label('Radius Presensi (meter)')
                         ->numeric()
+                        ->minValue(1)
+                        ->extraInputAttributes(['data-presensi-location-radius' => 'true'])
                         ->required()
                         ->default(fn (): int => $this->getRecord()->radius ?? 500),
                 ])
@@ -62,7 +72,7 @@ class ViewEventAgenda extends ViewRecord
                         false,
                     );
 
-                    $signedUrl = rtrim(config('app.url'), '/') . $relative;
+                    $signedUrl = rtrim(config('app.url'), '/').$relative;
 
                     $qrPath = 'agendas/qr/'.$eventAgenda->slug.'.svg';
                     $qrCodeService = app(QrCodeService::class);
@@ -73,7 +83,7 @@ class ViewEventAgenda extends ViewRecord
                 }),
             Action::make('scanUser')
                 ->label('Scan QR User')
-                ->url(fn (): string => rtrim(config('app.url'), '/') . route('admin.attendance.scan-user', $this->getRecord(), false))
+                ->url(fn (): string => rtrim(config('app.url'), '/').route('admin.attendance.scan-user', $this->getRecord(), false))
                 ->openUrlInNewTab(),
             Action::make('refreshQr')
                 ->label('Segarkan Token Presensi')
@@ -156,7 +166,7 @@ class ViewEventAgenda extends ViewRecord
 
     private function getAttendanceScanSignedUrl($eventAgenda): string
     {
-        return rtrim(config('app.url'), '/') . URL::temporarySignedRoute(
+        return rtrim(config('app.url'), '/').URL::temporarySignedRoute(
             'attendance.scan',
             now()->addHours(6),
             [

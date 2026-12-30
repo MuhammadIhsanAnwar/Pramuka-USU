@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\PresensiSessionResource\Pages;
 use App\Models\PresensiSession;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -19,7 +20,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use BackedEnum;
 use UnitEnum;
 
 class PresensiSessionResource extends Resource
@@ -72,11 +72,6 @@ class PresensiSessionResource extends Resource
                     DateTimePicker::make('ends_at')
                         ->label('Batas Presensi')
                         ->required(),
-                    TextInput::make('radius')
-                        ->label('Radius (meter)')
-                        ->numeric()
-                        ->default(500)
-                        ->required(),
                     Select::make('status')
                         ->label('Status')
                         ->options([
@@ -86,6 +81,31 @@ class PresensiSessionResource extends Resource
                         ])
                         ->default('draft')
                         ->required(),
+                ])->columnSpan(2),
+                Section::make('Lokasi GPS dan Radius Presensi')->schema([
+                    TextInput::make('latitude')
+                        ->label('Latitude')
+                        ->numeric()
+                        ->minValue(-90)
+                        ->maxValue(90)
+                        ->extraInputAttributes(['data-presensi-location-latitude' => 'true'])
+                        ->required(),
+                    TextInput::make('longitude')
+                        ->label('Longitude')
+                        ->numeric()
+                        ->minValue(-180)
+                        ->maxValue(180)
+                        ->extraInputAttributes(['data-presensi-location-longitude' => 'true'])
+                        ->required(),
+                    TextInput::make('radius')
+                        ->label('Radius (meter)')
+                        ->numeric()
+                        ->minValue(1)
+                        ->extraInputAttributes(['data-presensi-location-radius' => 'true'])
+                        ->default(500)
+                        ->required(),
+                    Html::make(fn (): string => view('filament.admin.components.presensi-location-picker')->render())
+                        ->columnSpanFull(),
                 ])->columnSpan(2),
                 Section::make('Token QR Presensi')->schema([
                     TextInput::make('qr_token')

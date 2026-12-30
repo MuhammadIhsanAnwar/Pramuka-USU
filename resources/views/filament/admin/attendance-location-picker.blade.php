@@ -50,8 +50,8 @@
 
             window.attendanceLocationPickerInitialized = true;
 
-            const initialLat = parseFloat(latitudeInput.value) || -0.5100;
-            const initialLng = parseFloat(longitudeInput.value) || 98.6626;
+            const initialLat = latitudeInput.value === '' ? 3.5617 : parseFloat(latitudeInput.value);
+            const initialLng = longitudeInput.value === '' ? 98.6561 : parseFloat(longitudeInput.value);
             const initialZoom = 6;
 
             try {
@@ -71,11 +71,14 @@
                     longitudeInput.value = lng.toFixed(7);
                 };
 
-                const setMarkerPosition = (lat, lng) => {
+                const setMarkerPosition = (lat, lng, accuracy = null) => {
                     const position = L.latLng(lat, lng);
                     marker.setLatLng(position);
                     map.setView(position, 15);
                     updateInputs(lat, lng);
+                    statusText.textContent = accuracy === null
+                        ? 'Lokasi presensi diperbarui.'
+                        : `Lokasi perangkat berhasil diambil. Perkiraan akurasi GPS ±${Math.round(accuracy)} meter.`;
                 };
 
                 marker.on('dragend', (event) => {
@@ -99,14 +102,18 @@
 
                         navigator.geolocation.getCurrentPosition(
                             function (position) {
-                                setMarkerPosition(position.coords.latitude, position.coords.longitude);
-                                statusText.textContent = 'Lokasi perangkat berhasil diambil.';
+                                setMarkerPosition(
+                                    position.coords.latitude,
+                                    position.coords.longitude,
+                                    position.coords.accuracy,
+                                );
                             },
                             function () {
                                 statusText.textContent = 'Tidak dapat mengambil lokasi. Pastikan izin lokasi diberikan.';
                             },
                             {
                                 enableHighAccuracy: true,
+                                maximumAge: 0,
                                 timeout: 15000,
                             }
                         );
