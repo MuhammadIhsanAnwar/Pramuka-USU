@@ -36,7 +36,7 @@ class ArtisanRunnerTest extends TestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('<title>Artisan Console - Pramuka USU</title>', $process->getOutput());
         $this->assertStringContainsString('Akses dengan PIN', $process->getOutput());
-        $this->assertStringContainsString('action="/artisan"', $process->getOutput());
+        $this->assertStringContainsString('action="/artisan/index.php"', $process->getOutput());
     }
 
     public function test_artisan_url_rewrites_to_the_standalone_runner_without_redirecting_post_requests(): void

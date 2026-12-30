@@ -449,14 +449,110 @@ html.fi .fi-page-content .fi-fo-file-upload span {
   color: #ffffff !important;
 }
 
-html.fi .fi-page-content .fi-tabs-item,
-html.fi .fi-page-content .fi-tabs-item-label,
-html.fi .fi-page-content .fi-tabs-item svg,
-html.fi .fi-page-content .fi-tabs-item svg path,
-html.fi .fi-page-content .fi-tabs-item svg circle {
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  gap: 0.5rem !important;
+  overflow-x: auto !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: max-content;
+  padding: 0.65rem 1rem !important;
+  border: 1px solid rgba(62, 39, 26, 0.18) !important;
+  border-radius: 9999px !important;
+  background-color: #FAF3EB !important;
+  color: #3E271A !important;
+  box-shadow: none !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item:hover {
+  border-color: rgba(62, 39, 26, 0.35) !important;
+  background-color: #efe4d4 !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item.fi-active {
+  border-color: #3E271A !important;
+  background-color: #3E271A !important;
+  color: #ffffff !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item-label {
+  color: #3E271A !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item.fi-active .fi-tabs-item-label {
+  color: #ffffff !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item svg,
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item svg path,
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item svg circle {
+  color: #3E271A !important;
+  fill: #3E271A !important;
+  stroke: #3E271A !important;
+}
+
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item.fi-active svg,
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item.fi-active svg path,
+html.fi .fi-page-content .fi-tabs:not(.fi-vertical) .fi-tabs-item.fi-active svg circle {
   color: #ffffff !important;
   fill: #ffffff !important;
   stroke: #ffffff !important;
+}
+
+html.fi .fi-resource-users .fi-header-actions-ctn {
+  flex: 1 1 30rem !important;
+  min-width: 0 !important;
+  gap: 0.5rem !important;
+}
+
+html.fi .fi-resource-users .fi-header-actions-ctn > .fi-ac {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  justify-content: flex-end !important;
+  gap: 0.5rem !important;
+}
+
+html.fi .fi-resource-users .fi-header-actions-ctn .fi-btn {
+  max-width: 100%;
+  white-space: normal !important;
+}
+
+@media (max-width: 767px) {
+  html.fi .fi-resource-users .fi-header-actions-ctn {
+    flex-basis: 100% !important;
+    justify-content: flex-start !important;
+  }
+
+  html.fi .fi-resource-users .fi-header-actions-ctn > .fi-ac {
+    justify-content: flex-start !important;
+  }
+}
+
+html.fi .fi-page-content .fi-ta-ctn,
+html.fi .fi-page-content .fi-ta-content-ctn {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+html.fi .fi-page-content .fi-ta-content-ctn {
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+html.fi .fi-page-content .fi-ta-content-ctn::-webkit-scrollbar {
+  height: 0.65rem;
 }
 </style>
 <style>

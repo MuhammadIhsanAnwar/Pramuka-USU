@@ -16,20 +16,25 @@ class ListUsers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Buat Pengguna'),
+            CreateAction::make()
+                ->label('Buat Pengguna')
+                ->size('sm'),
             Action::make('exportPdf')
                 ->label('PDF Pengguna')
                 ->icon('heroicon-o-document-text')
                 ->url(fn (): string => route('reports.user.pdf'))
+                ->size('sm')
                 ->openUrlInNewTab(),
             Action::make('exportExcel')
                 ->label('Excel Pengguna')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->url(fn (): string => route('reports.user.excel'))
+                ->size('sm')
                 ->openUrlInNewTab(),
             Action::make('generateMassQr')
                 ->label('Generate Massal QR')
                 ->color('success')
+                ->size('sm')
                 ->requiresConfirmation()
                 ->modalHeading('Generate QR Code untuk akun yang belum punya QR')
                 ->action(static function (): void {
@@ -39,6 +44,7 @@ class ListUsers extends ListRecords
             Action::make('regenerateMassQr')
                 ->label('Regenerate QR Massal')
                 ->color('danger')
+                ->size('sm')
                 ->requiresConfirmation()
                 ->modalHeading('Regenerate QR Code untuk akun dengan QR lama')
                 ->action(static function (): void {

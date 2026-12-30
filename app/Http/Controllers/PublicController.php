@@ -2,20 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserKind;
 use App\Models\Attendance;
-use App\Models\NewsCategory;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
+use App\Models\HistoryPage;
+use App\Models\NewsCategory;
 use App\Models\NewsPost;
-use App\Enums\UserKind;
-use App\Models\AboutGroup;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\MemberQrCodeService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class PublicController extends Controller
@@ -145,7 +146,7 @@ class PublicController extends Controller
         }
 
         if (Str::startsWith($normalizedPath, ['home_brand_logo/', 'home_brand_logos/', 'beranda/', 'intro_video/', 'logo/', 'sdgs/'])) {
-            return asset('storage/' . $normalizedPath);
+            return asset('storage/'.$normalizedPath);
         }
 
         return asset($normalizedPath);
@@ -182,13 +183,37 @@ class PublicController extends Controller
         ];
     }
 
-    public function about(): View
+    public function about(MemberQrCodeService $memberQrCodeService): View
     {
-        $groups = AboutGroup::query()
+        $unitCategories = [
+            'Majelis Pembimbing Gugus Depan' => 'Majelis Pembimbing Gugus Depan',
+            'Gugus Depan' => 'Gugus Depan',
+            'Ambalan' => 'Ambalan',
+            'Racana' => 'Racana',
+        ];
+
+        $teamMembers = User::query()
             ->active()
-            ->orderBy('order')
-            ->with(['members' => fn ($query) => $query->active()->orderBy('order')->orderBy('name')])
-            ->get();
+            ->whereNotNull('satuan')
+            ->where('satuan', '!=', '')
+            ->where(function (Builder $query) use ($unitCategories): void {
+                foreach ($unitCategories as $prefix) {
+                    $query->orWhere('satuan', 'like', $prefix.'%');
+                }
+            })
+            ->orderBy('satuan')
+            ->orderBy('name')
+            ->get(['id', 'name', 'satuan', 'jabatan', 'avatar_path', 'uuid', 'qr_code_path']);
+
+        $teamMembers->each(
+            fn (User $member) => $memberQrCodeService->generateFor($member),
+        );
+
+        $teamGroups = collect($unitCategories)->map(
+            fn (string $prefix) => $teamMembers
+                ->filter(fn (User $member): bool => Str::startsWith((string) $member->satuan, $prefix))
+                ->groupBy('satuan'),
+        );
 
         $memberStats = [
             'purna' => User::query()->where('jenis_user', UserKind::Purna->value)->count(),
@@ -215,7 +240,7 @@ class PublicController extends Controller
 
         return view('public.about', [
             'siteName' => $this->siteName(),
-            'groups' => $groups,
+            'teamGroups' => $teamGroups,
             'memberStats' => $memberStats,
             'aboutVision' => $this->settingValue('about_vision', 'Menjadi wadah Pramuka kampus yang unggul, beretika, dan berpengaruh dalam pembangunan karakter bangsa.'),
             'aboutMission' => $this->settingValue('about_mission', 'Membina kader berjiwa luhur, disiplin, mandiri, dan berbakti kepada masyarakat.'),
@@ -224,7 +249,7 @@ class PublicController extends Controller
 
     public function history(): View
     {
-        $historyPage = \App\Models\HistoryPage::query()
+        $historyPage = HistoryPage::query()
             ->active()
             ->orderBy('updated_at', 'desc')
             ->first();

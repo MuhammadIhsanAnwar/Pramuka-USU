@@ -105,85 +105,45 @@
         <div>
             <span class="section-kicker">Struktur Tim</span>
             <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">Tim Pengurus dan Pembina</h2>
+            <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Data tim diperbarui otomatis dari profil pengguna berdasarkan satuannya.</p>
         </div>
     </div>
 
-    <div class="mt-8 overflow-hidden rounded-4xl border border-[#5D4037]/10 bg-white shadow-[0_24px_80px_rgba(93,64,55,0.08)]">
-        <div class="space-y-1 border-b border-[#5D4037]/10 bg-[#F5F5DC]/80 px-4 py-4 sm:px-6">
-            <nav class="flex flex-wrap gap-3" aria-label="Grup tim">
-                @foreach ($groups as $group)
-                    <button type="button" class="group-tab inline-flex items-center rounded-full border border-transparent bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-[#5D4037]/30 hover:bg-[#F5F5DC]" data-group="group-{{ $group->slug }}">{{ $group->name }}</button>
-                @endforeach
-            </nav>
-        </div>
+    <div class="mt-8 space-y-8">
+        @foreach ($teamGroups as $category => $units)
+            <section class="rounded-4xl border border-[#5D4037]/10 bg-white p-6 shadow-[0_24px_80px_rgba(93,64,55,0.08)] sm:p-8">
+                <h3 class="text-2xl font-bold text-[#5D4037]">{{ $category }}</h3>
 
-        @foreach ($groups as $group)
-        <div class="group-panel hidden p-8" id="group-{{ $group->slug }}">
-            <div class="grid gap-10 lg:grid-cols-[minmax(240px,280px)_1fr] lg:items-start">
-                <div class="rounded-4xl bg-[#F9F4E5] p-8">
-                    <div class="text-sm font-semibold uppercase tracking-[0.24em] text-[#5D4037]">{{ $group->name }}</div>
-                    <p class="mt-4 text-sm leading-7 text-slate-700">{{ $group->description ?: 'Tim ini bertanggung jawab menjaga semangat, disiplin, dan koordinasi kegiatan Pramuka USU.' }}</p>
-                    <div class="mt-8 grid gap-3">
-                        @foreach ($group->members->take(3) as $member)
-                        <div class="rounded-3xl bg-white p-4 shadow-sm">
-                            <div class="text-sm font-bold text-[#5D4037]">{{ $member->position ?: 'Anggota' }}</div>
-                            <div class="mt-2 text-base font-semibold text-slate-900">{{ $member->name }}</div>
+                @forelse ($units as $satuan => $members)
+                    <div class="mt-7">
+                        <h4 class="mb-4 border-b border-[#5D4037]/10 pb-3 text-lg font-semibold text-slate-800">{{ $satuan }}</h4>
+                        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($members as $member)
+                                <article class="overflow-hidden rounded-3xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
+                                    <div class="aspect-[4/3] overflow-hidden bg-[#F5F5DC]">
+                                        <img src="{{ $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover">
+                                    </div>
+                                    <div class="p-5">
+                                        <p class="text-sm font-semibold uppercase tracking-[0.14em] text-[#5D4037]">{{ $member->jabatan ?: 'Anggota' }}</p>
+                                        <h5 class="mt-2 text-lg font-bold text-slate-900">{{ $member->name }}</h5>
+                                        <div class="mt-5 flex items-center gap-4 border-t border-[#5D4037]/10 pt-4">
+                                            @if (filled($member->qr_code_url))
+                                                <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-24 w-24 rounded-xl border border-[#5D4037]/10 bg-white p-2">
+                                                <span class="text-xs leading-5 text-slate-600">QR profil anggota</span>
+                                            @else
+                                                <p class="text-sm text-slate-500">QR profil belum tersedia.</p>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </article>
+                            @endforeach
                         </div>
-                        @endforeach
                     </div>
-                </div>
-
-                <div class="grid gap-6 lg:grid-cols-2">
-                    @forelse ($group->members as $member)
-                    <article class="overflow-hidden rounded-4xl border border-[#5D4037]/10 bg-white shadow-sm">
-                        <div class="aspect-[3/4] overflow-hidden">
-                            <img src="{{ $member->photo_url }}" alt="{{ $member->name }}" class="h-full w-full object-cover">
-                        </div>
-                        <div class="p-6">
-                            <div class="text-sm font-semibold uppercase tracking-[0.2em] text-[#5D4037]">{{ $member->position ?: 'Anggota' }}</div>
-                            <h3 class="mt-3 text-xl font-bold text-slate-900">{{ $member->name }}</h3>
-                        </div>
-                    </article>
-                    @empty
-                    <div class="rounded-4xl bg-[#F5F5DC] p-8 text-slate-700">Belum ada anggota tim yang aktif di grup ini.</div>
-                    @endforelse
-                </div>
-            </div>
-        </div>
+                @empty
+                    <p class="mt-5 rounded-2xl bg-[#F5F5DC] p-5 text-sm text-slate-700">Belum ada pengguna aktif pada satuan ini.</p>
+                @endforelse
+            </section>
         @endforeach
     </div>
 </section>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const tabs = document.querySelectorAll('.group-tab');
-        const panels = document.querySelectorAll('.group-panel');
-
-        function activateTab(targetId) {
-            panels.forEach(panel => {
-                const isActive = panel.id === targetId;
-                panel.classList.toggle('hidden', !isActive);
-            });
-
-            tabs.forEach(tab => {
-                const isSelected = tab.dataset.group === targetId;
-                tab.classList.toggle('bg-[#5D4037]', isSelected);
-                tab.classList.toggle('text-white', isSelected);
-                tab.classList.toggle('border-[#5D4037]', isSelected);
-                tab.classList.toggle('bg-white', !isSelected);
-            });
-        }
-
-        if (tabs.length > 0) {
-            const firstTab = tabs[0];
-            activateTab(firstTab.dataset.group);
-
-            tabs.forEach(tab => {
-                tab.addEventListener('click', function () {
-                    activateTab(this.dataset.group);
-                });
-            });
-        }
-    });
-</script>
 @endsection
