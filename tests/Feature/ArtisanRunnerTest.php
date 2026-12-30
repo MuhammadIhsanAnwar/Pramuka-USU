@@ -18,7 +18,7 @@ class ArtisanRunnerTest extends TestCase
         $process->run();
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertStringContainsString('<title>Artisan Runner</title>', $process->getOutput());
+        $this->assertStringContainsString('<title>Artisan Console - Pramuka USU</title>', $process->getOutput());
         $this->assertStringContainsString('Akses dengan PIN', $process->getOutput());
         $this->assertStringNotContainsString('SQLSTATE', $process->getOutput());
     }
@@ -34,21 +34,22 @@ class ArtisanRunnerTest extends TestCase
         $process->run();
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertStringContainsString('<title>Artisan Runner</title>', $process->getOutput());
+        $this->assertStringContainsString('<title>Artisan Console - Pramuka USU</title>', $process->getOutput());
         $this->assertStringContainsString('Akses dengan PIN', $process->getOutput());
+        $this->assertStringContainsString('action="/artisan"', $process->getOutput());
     }
 
-    public function test_artisan_url_rewrites_directly_to_the_standalone_runner(): void
+    public function test_artisan_url_rewrites_to_the_standalone_runner_without_redirecting_post_requests(): void
     {
         $htaccess = file_get_contents(base_path('public/.htaccess'));
 
         $this->assertIsString($htaccess);
         $this->assertMatchesRegularExpression(
-            '/RewriteRule\s+\^artisan\$\s+\/artisan\/\s+\[R=302,L\]/',
+            '/RewriteRule\s+\^artisan\/\?\$\s+artisan\/index\.php\s+\[L\]/',
             $htaccess,
         );
-        $this->assertMatchesRegularExpression(
-            '/RewriteRule\s+\^artisan\/\?\$\s+artisan-runner\.php\s+\[L\]/',
+        $this->assertDoesNotMatchRegularExpression(
+            '/RewriteRule\s+\^artisan\$\s+\/artisan\/\s+\[R=302,L\]/',
             $htaccess,
         );
     }

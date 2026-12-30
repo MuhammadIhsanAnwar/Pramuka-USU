@@ -4,7 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-if ($requestPath === '/artisan') {
+if (in_array($requestPath, ['/artisan', '/artisan/'], true)) {
     require __DIR__.'/artisan/index.php';
 
     return;

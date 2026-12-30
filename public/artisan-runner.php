@@ -147,6 +147,8 @@ if (! $isAuthenticated) {
 
 $pageError = null;
 $result = null;
+$flashMessage = $_SESSION['flash_message'] ?? null;
+unset($_SESSION['flash_message']);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method !== 'GET' && $method !== 'POST') {
@@ -189,6 +191,7 @@ if ($method !== 'GET' && $method !== 'POST') {
                     session_regenerate_id(true);
                     $_SESSION['authenticated_at'] = time();
                     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                    $_SESSION['flash_message'] = 'PIN benar. Akses Artisan berhasil dibuka.';
                     header('Location: '.$runnerUrl, true, 303);
                     exit;
                 } else {
@@ -294,60 +297,90 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Artisan Runner</title>
+    <meta name="theme-color" content="#061b4c">
+    <title>Artisan Console - Pramuka USU</title>
     <style>
-        :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f1f5f9; color: #0f172a; }
+        :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #041844; color: #dbeafe; }
         * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; padding: 2rem 1rem; }
-        main { width: min(100%, 960px); margin: 0 auto; }
-        header, section, article { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; }
-        header { margin-bottom: 1rem; }
+        body { position: relative; display: grid; min-height: 100vh; margin: 0; padding: 24px; place-items: center; overflow-x: hidden; background: radial-gradient(ellipse at 15% 15%, rgb(37 99 235 / 20%), transparent 34%), radial-gradient(ellipse at 88% 82%, rgb(37 99 235 / 14%), transparent 35%), #041844; }
+        main { position: relative; width: min(100%, 960px); margin: auto; }
+        .panel-header, section, article { border: 1px solid #1a3e85; border-radius: 16px; background: #0b255f; }
+        .panel-header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; padding: 22px 26px; }
+        .brand { display: grid; width: 52px; height: 52px; flex: 0 0 auto; place-items: center; border-radius: 13px; color: #fff; background: #2563eb; box-shadow: 0 8px 26px rgb(37 99 235 / 25%); font-family: Consolas, monospace; font-size: 19px; font-weight: 800; }
+        .panel-header h1 { margin: 0 0 4px; font-size: clamp(1.4rem, 4vw, 1.85rem); font-style: italic; letter-spacing: -.04em; }
+        .panel-header p, .muted { margin: 0; color: #9bb4dc; font-size: .92rem; line-height: 1.6; }
+        section { padding: 24px; }
+        .login-panel { width: min(100%, 420px); margin: 0 auto; padding: 34px; text-align: center; }
+        .login-panel .brand { margin: 0 auto 18px; }
         h1, h2, h3, p { margin-top: 0; }
-        h1 { margin-bottom: .5rem; font-size: clamp(1.7rem, 5vw, 2.25rem); }
-        h2 { font-size: 1.25rem; }
-        .muted { color: #475569; line-height: 1.6; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
-        article { display: flex; flex-direction: column; }
-        article p { flex: 1; }
+        h2 { margin-bottom: 10px; font-size: 1.2rem; }
+        .login-panel p { margin-bottom: 22px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
+        article { display: flex; flex-direction: column; padding: 18px; background: #0d2b6b; }
+        article h3 { margin-bottom: 10px; font-size: .98rem; }
+        article p { flex: 1; margin-bottom: 18px; }
         code, pre { font-family: ui-monospace, monospace; }
-        code { overflow-wrap: anywhere; }
-        pre { max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #0f172a; color: #f8fafc; border-radius: .75rem; padding: 1rem; }
-        label { display: block; margin: .75rem 0; }
-        input[type="password"] { width: 100%; max-width: 24rem; padding: .75rem; border: 1px solid #94a3b8; border-radius: .5rem; }
-        button { border: 0; border-radius: .5rem; background: #1d4ed8; color: #fff; cursor: pointer; font: inherit; font-weight: 600; padding: .7rem 1rem; }
+        code { overflow-wrap: anywhere; color: #c7d9ff; }
+        pre { max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #1a3e85; border-radius: 10px; background: #041235; color: #e2e8f0; padding: 16px; }
+        label { display: block; margin: 14px 0 8px; text-align: left; font-size: .88rem; font-weight: 700; }
+        input[type="password"] { width: 100%; padding: 14px; border: 1px solid #20478d; border-radius: 8px; outline: none; color: #fff; background: #061a4b; font: inherit; }
+        input[type="password"]:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgb(96 165 250 / 18%); }
+        button { min-height: 42px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; font: inherit; font-weight: 750; padding: 10px 16px; transition: background .15s ease, transform .15s ease; }
+        button:hover { transform: translateY(-1px); background: #3b82f6; }
         button.warning { background: #b45309; }
+        .login-panel button { width: 100%; margin-top: 16px; }
         .topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-        .error { border-color: #fecaca; background: #fef2f2; color: #991b1b; margin-bottom: 1rem; }
-        .result { margin-top: 1rem; }
+        .error, .notice { margin-bottom: 14px; border: 1px solid; border-radius: 10px; padding: 12px 14px; }
+        .error { border-color: #7f1d3d; background: #47152b; color: #fecdd3; }
+        .notice { border-color: #166534; background: #123b36; color: #bbf7d0; }
+        .result { margin-top: 18px; }
         .status { font-weight: 700; }
+        @media (max-width: 560px) {
+            body { padding: 14px; }
+            .panel-header { align-items: flex-start; padding: 18px; }
+            .login-panel { padding: 25px 20px; }
+            section { padding: 18px; }
+        }
     </style>
 </head>
 <body>
 <main>
-    <header>
-        <h1>Artisan Runner</h1>
-        <p class="muted">Halaman terpisah dari panel admin. Halaman ini tidak memuat Laravel atau middleware web; setiap perintah dijalankan sebagai proses PHP CLI.</p>
+    <header class="panel-header">
+        <span class="brand" aria-hidden="true">&gt;_</span>
+        <div>
+            <h1>Artisan Console</h1>
+            <p>Pramuka Universitas Sumatera Utara</p>
+        </div>
     </header>
+
+    <?php if (is_string($flashMessage) && $flashMessage !== '') { ?>
+        <section class="notice" role="status"><?= $escape($flashMessage) ?></section>
+    <?php } ?>
 
     <?php if ($pageError !== null) { ?>
         <section class="error" role="alert"><?= $escape($pageError) ?></section>
     <?php } ?>
 
     <?php if (! $isAuthenticated) { ?>
-        <section>
+        <section class="login-panel">
+            <span class="brand" aria-hidden="true">&gt;_</span>
             <h2>Akses dengan PIN</h2>
+            <p class="muted">Masukkan PIN untuk membuka konsol perintah. Halaman ini berjalan terpisah dari Laravel.</p>
             <form method="post" action="<?= $escape($runnerUrl) ?>">
                 <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="action" value="login">
                 <label for="pin">PIN</label>
                 <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="8" maxlength="32" required>
-                <p><button type="submit">Masuk</button></p>
+                <button type="submit">Buka Konsol</button>
             </form>
         </section>
     <?php } else { ?>
-        <section>
+        <section class="console-panel">
             <div class="topline">
-                <h2>Perintah yang tersedia</h2>
+                <div>
+                    <h2>Perintah yang tersedia</h2>
+                    <p class="muted">Pilih operasi terbatas di bawah untuk menjaga keamanan server.</p>
+                </div>
                 <form method="post" action="<?= $escape($runnerUrl) ?>">
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                     <input type="hidden" name="action" value="logout">
