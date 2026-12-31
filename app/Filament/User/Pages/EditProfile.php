@@ -414,6 +414,7 @@ class EditProfile extends BaseEditProfile
                 Action::make('lookupPostalCode')
                     ->label('Cari wilayah')
                     ->icon('heroicon-m-magnifying-glass')
+                    ->extraAttributes(['style' => 'color: #fff;'])
                     ->tooltip('Cari wilayah berdasarkan kode pos')
                     ->action(fn (Get $get, Set $set) => $this->lookupPostalCode($prefix, $get("data.{$prefix}_postal_code"), $set, $get)),
             )

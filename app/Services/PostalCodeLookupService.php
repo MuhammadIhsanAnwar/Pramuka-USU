@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class PostalCodeLookupService
@@ -22,17 +23,25 @@ class PostalCodeLookupService
         try {
             return Cache::remember('postal-code.lookup.'.$postalCode, now()->addDays(7), function () use ($postalCode): ?array {
                 $response = Http::acceptJson()
-                    ->connectTimeout(2)
-                    ->timeout(5)
+                    ->withUserAgent(config('app.name').' postal-code-lookup')
+                    ->connectTimeout(5)
+                    ->timeout(10)
+                    ->retry(2, 250, throw: false)
                     ->get(self::ENDPOINT.$postalCode);
 
                 if (! $response->successful()) {
+                    Log::warning('Postal code API returned an unsuccessful response.', [
+                        'status' => $response->status(),
+                    ]);
+
                     return null;
                 }
 
                 $rows = $response->json('data');
 
                 if (! is_array($rows)) {
+                    Log::warning('Postal code API returned an unexpected response shape.');
+
                     return null;
                 }
 
@@ -52,7 +61,12 @@ class PostalCodeLookupService
                     ->values()
                     ->all();
             });
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::warning('Postal code API request failed.', [
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
             return null;
         }
     }
