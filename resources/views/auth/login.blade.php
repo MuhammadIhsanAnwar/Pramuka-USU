@@ -39,7 +39,21 @@
 
                 <div>
                     <label for="password" class="text-sm font-semibold text-slate-700">Password</label>
-                    <input id="password" name="password" type="password" required placeholder="Masukkan password" class="mt-2 w-full rounded-3xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-[#5D4037] focus:bg-white focus:ring-2 focus:ring-[#5D4037]/20" />
+                    <div class="relative mt-2">
+                        <input id="password" name="password" type="password" required placeholder="Masukkan password" class="w-full rounded-3xl border border-slate-200 bg-slate-50 px-5 py-3 pr-12 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-[#5D4037] focus:bg-white focus:ring-2 focus:ring-[#5D4037]/20" />
+                        <button type="button" data-password-toggle aria-controls="password" aria-label="Tampilkan password" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-slate-500 transition hover:bg-slate-100 hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
+                            <svg data-password-eye viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+                                <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg data-password-eye-off viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-4 w-4">
+                                <path d="m3 3 18 18"></path>
+                                <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+                                <path d="M9.9 5.1A10.9 10.9 0 0 1 12 5c6 0 9.5 7 9.5 7a16.7 16.7 0 0 1-3.1 4.1"></path>
+                                <path d="M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.5 7 9.5 7a10 10 0 0 0 3.1-.5"></path>
+                            </svg>
+                        </button>
+                    </div>
                     @error('password')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -59,4 +73,26 @@
             </form>
         </div>
     </section>
+
+    <script>
+        (() => {
+            const passwordInput = document.querySelector('#password');
+            const toggleButton = document.querySelector('[data-password-toggle]');
+
+            if (!passwordInput || !toggleButton) {
+                return;
+            }
+
+            toggleButton.addEventListener('click', () => {
+                const isVisible = passwordInput.type === 'text';
+                const showPassword = !isVisible;
+
+                passwordInput.type = showPassword ? 'text' : 'password';
+                toggleButton.setAttribute('aria-label', showPassword ? 'Sembunyikan password' : 'Tampilkan password');
+                toggleButton.setAttribute('aria-pressed', String(showPassword));
+                toggleButton.querySelector('[data-password-eye]').classList.toggle('hidden', showPassword);
+                toggleButton.querySelector('[data-password-eye-off]').classList.toggle('hidden', !showPassword);
+            });
+        })();
+    </script>
 @endsection

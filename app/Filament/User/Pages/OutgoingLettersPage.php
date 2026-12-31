@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Filament\Concerns\YearFilterable;
 use App\Models\OutgoingLetter;
 use App\Models\User;
 use BackedEnum;
@@ -18,10 +19,11 @@ use UnitEnum;
 class OutgoingLettersPage extends Page implements HasTable
 {
     use InteractsWithTable;
+    use YearFilterable;
 
     protected function getTableHeader(): View|Htmlable|null
     {
-        return null;
+        return $this->getYearFilterHeader();
     }
 
     protected function getTableQuery(): Builder|Relation
@@ -29,10 +31,13 @@ class OutgoingLettersPage extends Page implements HasTable
         $user = auth()->user();
         abort_unless($user instanceof User, 403);
 
-        return OutgoingLetter::query()
-            ->accessibleBy($user)
-            ->orderByDesc('issued_at')
-            ->orderByDesc('id');
+        return $this->applyYearFilter(
+            OutgoingLetter::query()
+                ->accessibleBy($user)
+                ->orderByDesc('issued_at')
+                ->orderByDesc('id'),
+            'issued_at',
+        );
     }
 
     protected function getTableColumns(): array

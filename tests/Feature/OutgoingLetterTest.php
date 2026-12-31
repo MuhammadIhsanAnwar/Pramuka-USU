@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\UserKind;
 use App\Filament\Admin\Resources\OutgoingLetterResource\Pages\CreateOutgoingLetter;
 use App\Filament\Admin\Resources\OutgoingLetterResource\Pages\EditOutgoingLetter;
+use App\Filament\Admin\Resources\OutgoingLetterResource\Pages\ListOutgoingLetters;
 use App\Filament\User\Pages\OutgoingLettersPage;
 use App\Models\OutgoingLetter;
 use App\Models\User;
@@ -211,6 +212,39 @@ class OutgoingLetterTest extends TestCase
         );
     }
 
+    public function test_admin_and_user_can_filter_outgoing_letters_by_year(): void
+    {
+        $letter2025 = $this->createStoredLetter('SD/2025/001', 'all', [], '2025-12-15');
+        $letter2026 = $this->createStoredLetter('SD/2026/001', 'all', [], '2026-12-15');
+
+        Livewire::test(ListOutgoingLetters::class)
+            ->assertSee('id="year-filter"', false)
+            ->assertCanSeeTableRecords([$letter2025, $letter2026])
+            ->set('year', 2025)
+            ->assertCanSeeTableRecords([$letter2025])
+            ->assertCanNotSeeTableRecords([$letter2026]);
+
+        $userRole = Role::query()->firstOrCreate([
+            'name' => RoleName::User->value,
+            'guard_name' => 'web',
+        ]);
+        $user = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+        $user->assignRole($userRole);
+
+        $this->actingAs($user);
+        Filament::setCurrentPanel(Filament::getPanel('user'));
+
+        Livewire::test(OutgoingLettersPage::class)
+            ->assertSee('id="year-filter"', false)
+            ->assertCanSeeTableRecords([$letter2025, $letter2026])
+            ->set('year', 2025)
+            ->assertCanSeeTableRecords([$letter2025])
+            ->assertCanNotSeeTableRecords([$letter2026]);
+    }
+
     public function test_authenticated_public_navigation_does_not_show_letter_links(): void
     {
         $this->get(route('home'))
@@ -254,10 +288,14 @@ class OutgoingLetterTest extends TestCase
     /**
      * @param  array<int, int|string>  $recipientIds
      */
-    private function createStoredLetter(string $number, string $audience, array $recipientIds = []): OutgoingLetter
-    {
+    private function createStoredLetter(
+        string $number,
+        string $audience,
+        array $recipientIds = [],
+        string $issuedAt = '2026-12-15',
+    ): OutgoingLetter {
         return OutgoingLetter::create([
-            'issued_at' => '2026-12-15',
+            'issued_at' => $issuedAt,
             'letter_type' => 'surat_dinas',
             'number' => $number,
             'classification' => 'Penting',

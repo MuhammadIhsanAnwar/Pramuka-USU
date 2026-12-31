@@ -33,6 +33,16 @@ class AuthenticationRoutingTest extends TestCase
             ->assertRedirect(route('filament.user.pages.dashboard'));
     }
 
+    public function test_login_page_has_an_accessible_password_visibility_toggle(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('data-password-toggle', false)
+            ->assertSee('aria-label="Tampilkan password"', false)
+            ->assertSee("passwordInput.type = showPassword ? 'text' : 'password';", false)
+            ->assertSee("toggleButton.setAttribute('aria-pressed', String(showPassword));", false);
+    }
+
     public function test_forgot_password_sends_a_reset_link_to_a_registered_user(): void
     {
         Notification::fake();
