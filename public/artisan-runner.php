@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use Symfony\Component\Process\Exception\LogicException as ProcessLogicException;
-use Symfony\Component\Process\Exception\ProcessStartFailedException;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
-use Symfony\Component\Process\Process;
+use Illuminate\Contracts\Console\Kernel;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 $projectRoot = dirname(__DIR__);
 $runnerPin = getenv('ARTISAN_RUNNER_PIN');
@@ -207,79 +205,116 @@ if ($method !== 'GET' && $method !== 'POST') {
             exit;
         } elseif ($action === 'run' && $isAuthenticated) {
             $commands = [
-                'migrate-status' => [
+                'route:list' => [
+                    'label' => 'php artisan route:list',
+                    'command' => 'route:list',
+                    'parameters' => [],
+                    'description' => 'Tampilkan daftar route aplikasi.',
+                ],
+                'migrate:status' => [
                     'label' => 'php artisan migrate:status',
-                    'arguments' => ['migrate:status'],
+                    'command' => 'migrate:status',
+                    'parameters' => [],
                     'description' => 'Periksa status migration pada database.',
                 ],
-                'clear-cache' => [
+                'optimize:clear' => [
                     'label' => 'php artisan optimize:clear',
-                    'arguments' => ['optimize:clear'],
-                    'description' => 'Bersihkan cache Laravel yang dioptimalkan.',
+                    'command' => 'optimize:clear',
+                    'parameters' => [],
+                    'description' => 'Bersihkan cache aplikasi dan framework.',
                 ],
-                'clear-config' => [
+                'cache:clear' => [
+                    'label' => 'php artisan cache:clear',
+                    'command' => 'cache:clear',
+                    'parameters' => [],
+                    'description' => 'Bersihkan cache aplikasi.',
+                ],
+                'config:clear' => [
                     'label' => 'php artisan config:clear',
-                    'arguments' => ['config:clear'],
-                    'description' => 'Hapus cache konfigurasi Laravel.',
+                    'command' => 'config:clear',
+                    'parameters' => [],
+                    'description' => 'Bersihkan cache konfigurasi.',
                 ],
-                'migrate' => [
+                'route:clear' => [
+                    'label' => 'php artisan route:clear',
+                    'command' => 'route:clear',
+                    'parameters' => [],
+                    'description' => 'Bersihkan cache route.',
+                ],
+                'view:clear' => [
+                    'label' => 'php artisan view:clear',
+                    'command' => 'view:clear',
+                    'parameters' => [],
+                    'description' => 'Bersihkan cache view.',
+                ],
+                'migrate --force' => [
                     'label' => 'php artisan migrate --force',
-                    'arguments' => ['migrate', '--force'],
+                    'command' => 'migrate',
+                    'parameters' => ['--force' => true],
                     'description' => 'Terapkan migration database.',
+                    'requires_confirmation' => true,
                 ],
             ];
 
-            $commandKey = $_POST['command'] ?? '';
-            if (! is_string($commandKey) || ! isset($commands[$commandKey])) {
+            $submittedCommand = $_POST['command'] ?? '';
+            if (! is_string($submittedCommand) || strlen($submittedCommand) > 120) {
                 http_response_code(400);
-                $pageError = 'Perintah tidak tersedia.';
-            } elseif ($commandKey === 'migrate' && ($_POST['confirm_migrate'] ?? '') !== 'yes') {
-                http_response_code(400);
-                $pageError = 'Konfirmasi diperlukan untuk menjalankan migration.';
+                $pageError = 'Masukkan satu perintah Artisan yang didukung.';
             } else {
-                $command = $commands[$commandKey];
-                $autoloadPath = $projectRoot.'/vendor/autoload.php';
-                $artisanPath = $projectRoot.'/artisan';
-                $exitCode = -1;
-                $output = '';
+                $commandKey = trim($submittedCommand);
+                if (preg_match('/\Aphp\s+artisan\s+/i', $commandKey) === 1) {
+                    $commandKey = preg_replace('/\Aphp\s+artisan\s+/i', '', $commandKey) ?? '';
+                }
+                $commandKey = strtolower(trim($commandKey));
 
-                if (! is_file($autoloadPath) || ! is_file($artisanPath)) {
-                    $output = 'Composer autoload or the Artisan entry point is missing.';
+                if (! isset($commands[$commandKey])) {
+                    http_response_code(400);
+                    $pageError = 'Perintah tidak diizinkan. Gunakan salah satu perintah yang didukung.';
+                } elseif (($commands[$commandKey]['requires_confirmation'] ?? false) && ($_POST['confirm_migrate'] ?? '') !== 'yes') {
+                    http_response_code(400);
+                    $pageError = 'Konfirmasi backup diperlukan untuk menjalankan migration.';
                 } else {
-                    require_once $autoloadPath;
+                    $command = $commands[$commandKey];
+                    $autoloadPath = $projectRoot.'/vendor/autoload.php';
+                    $bootstrapPath = $projectRoot.'/bootstrap/app.php';
+                    $exitCode = 1;
+                    $output = '';
 
-                    try {
-                        if (function_exists('set_time_limit')) {
-                            set_time_limit(185);
+                    if (! is_file($autoloadPath) || ! is_file($bootstrapPath)) {
+                        $output = 'Composer autoload or the Laravel bootstrap file is missing.';
+                    } else {
+                        $outputBuffer = null;
+
+                        try {
+                            require_once $autoloadPath;
+                            $outputBuffer = new BufferedOutput();
+                            if (function_exists('set_time_limit')) {
+                                set_time_limit(185);
+                            }
+
+                            $app = require $bootstrapPath;
+                            $kernel = $app->make(Kernel::class);
+                            $exitCode = $kernel->call($command['command'], $command['parameters'], $outputBuffer);
+                            $output = trim($outputBuffer->fetch());
+                        } catch (\Throwable $exception) {
+                            $exitCode = 1;
+                            $output = $exception::class.': '.$exception->getMessage();
                         }
-
-                        $process = new Process(
-                            array_merge([PHP_BINARY, $artisanPath], $command['arguments']),
-                            $projectRoot,
-                        );
-                        $process->setTimeout(180);
-                        $exitCode = $process->run();
-                        $output = trim($process->getOutput()."\n".$process->getErrorOutput());
-                    } catch (ProcessLogicException|ProcessStartFailedException|ProcessTimedOutException $exception) {
-                        $processOutput = isset($process)
-                            ? "\n".$process->getOutput()."\n".$process->getErrorOutput()
-                            : '';
-                        $output = trim($exception->getMessage().$processOutput);
                     }
-                }
 
-                if (strlen($output) > 100000) {
-                    $output = substr($output, 0, 100000)."\n[Output dipotong.]";
-                }
+                    if (strlen($output) > 100000) {
+                        $output = substr($output, 0, 100000)."\n[Output dipotong.]";
+                    }
 
-                $_SESSION['command_result'] = [
-                    'label' => $command['label'],
-                    'description' => $command['description'],
-                    'exit_code' => $exitCode,
-                    'output' => $output,
-                ];
-                header('Location: '.$runnerUrl, true, 303);
-                exit;
+                    $_SESSION['command_result'] = [
+                        'label' => $command['label'],
+                        'description' => $command['description'],
+                        'exit_code' => $exitCode,
+                        'output' => $output,
+                    ];
+                    header('Location: '.$runnerUrl, true, 303);
+                    exit;
+                }
             }
         } else {
             http_response_code(403);
@@ -315,10 +350,14 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
         h1, h2, h3, p { margin-top: 0; }
         h2 { margin-bottom: 10px; font-size: 1.2rem; }
         .login-panel p { margin-bottom: 22px; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
-        article { display: flex; flex-direction: column; padding: 18px; background: #0d2b6b; }
-        article h3 { margin-bottom: 10px; font-size: .98rem; }
-        article p { flex: 1; margin-bottom: 18px; }
+        .command-form { margin-top: 20px; }
+        .command-form input[type="text"] { width: 100%; padding: 14px; border: 1px solid #20478d; border-radius: 8px; outline: none; color: #fff; background: #061a4b; font: inherit; }
+        .command-form input[type="text"]:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgb(96 165 250 / 18%); }
+        .command-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .command-examples code { border: 1px solid #1a3e85; border-radius: 6px; background: #061a4b; padding: 5px 8px; }
+        .confirmation { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; font-weight: 500; }
+        .confirmation input { flex: 0 0 auto; margin: 3px 0 0; }
+        .command-form button { margin-top: 16px; }
         code, pre { font-family: ui-monospace, monospace; }
         code { overflow-wrap: anywhere; color: #c7d9ff; }
         pre { max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #1a3e85; border-radius: 10px; background: #041235; color: #e2e8f0; padding: 16px; }
@@ -378,8 +417,8 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
         <section class="console-panel">
             <div class="topline">
                 <div>
-                    <h2>Perintah yang tersedia</h2>
-                    <p class="muted">Pilih operasi terbatas di bawah untuk menjaga keamanan server.</p>
+                    <h2>Jalankan Perintah Artisan</h2>
+                    <p class="muted">Ketik perintah Artisan yang ingin dijalankan.</p>
                 </div>
                 <form method="post" action="<?= $escape($runnerUrl) ?>">
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
@@ -387,30 +426,23 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
                     <button type="submit">Keluar</button>
                 </form>
             </div>
-            <div class="grid">
-                <?php foreach ([
-                    'migrate-status' => ['php artisan migrate:status', 'Periksa migration yang sudah dan belum diterapkan.'],
-                    'clear-cache' => ['php artisan optimize:clear', 'Bersihkan cache aplikasi dan framework.'],
-                    'clear-config' => ['php artisan config:clear', 'Bersihkan cache konfigurasi tanpa membuka halaman Laravel.'],
-                    'migrate' => ['php artisan migrate --force', 'Terapkan perubahan skema database. Pastikan backup tersedia.'],
-                ] as $commandKey => [$commandLabel, $description]) { ?>
-                    <article>
-                        <h3><code><?= $escape($commandLabel) ?></code></h3>
-                        <p class="muted"><?= $escape($description) ?></p>
-                        <form method="post" action="<?= $escape($runnerUrl) ?>">
-                            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
-                            <input type="hidden" name="action" value="run">
-                            <input type="hidden" name="command" value="<?= $escape($commandKey) ?>">
-                            <?php if ($commandKey === 'migrate') { ?>
-                                <label><input type="checkbox" name="confirm_migrate" value="yes" required> Saya sudah menyiapkan backup dan menyetujui migration.</label>
-                                <button class="warning" type="submit">Jalankan migration</button>
-                            <?php } else { ?>
-                                <button type="submit">Jalankan</button>
-                            <?php } ?>
-                        </form>
-                    </article>
-                <?php } ?>
-            </div>
+            <form class="command-form" method="post" action="<?= $escape($runnerUrl) ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                <input type="hidden" name="action" value="run">
+                <label for="command">Perintah Artisan</label>
+                <input id="command" name="command" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="php artisan route:list" required>
+                <p class="muted">Gunakan salah satu perintah yang didukung. Perintah shell dan opsi tambahan ditolak demi keamanan.</p>
+                <div class="command-examples" aria-label="Perintah yang didukung">
+                    <?php foreach (['route:list', 'migrate:status', 'optimize:clear', 'cache:clear', 'config:clear', 'route:clear', 'view:clear', 'migrate --force'] as $example) { ?>
+                        <code><?= $escape($example) ?></code>
+                    <?php } ?>
+                </div>
+                <label class="confirmation">
+                    <input type="checkbox" name="confirm_migrate" value="yes">
+                    <span>Saya sudah menyiapkan backup dan menyetujui perubahan database (wajib untuk <code>migrate --force</code>).</span>
+                </label>
+                <button class="warning" type="submit">Jalankan Perintah</button>
+            </form>
         </section>
 
         <?php if (is_array($result) && isset($result['label'], $result['exit_code'], $result['output'])) { ?>

@@ -2,6 +2,9 @@
     'use strict';
 
     const defaultCenter = [3.5617, 98.6561];
+    const mapSelector = '[data-presensi-map]';
+    const gpsFormSelector = '[data-presensi-gps-form]';
+    const widgetSelector = `${mapSelector}, ${gpsFormSelector}`;
 
     const parseCoordinate = (value) => {
         if (value === undefined || value === null || value.trim() === '') {
@@ -360,22 +363,29 @@
     };
 
     const initializeWithin = (node) => {
-        if (!(node instanceof Element)) {
+        if (
+            !(node instanceof Element) ||
+            (!node.matches(widgetSelector) && !node.querySelector(widgetSelector))
+        ) {
             return;
         }
 
-        if (node.matches('[data-presensi-map]')) {
+        if (node.matches(mapSelector)) {
             initializeMap(node);
         }
-        node.querySelectorAll('[data-presensi-map]').forEach(initializeMap);
+        node.querySelectorAll(mapSelector).forEach(initializeMap);
 
-        if (node.matches('[data-presensi-gps-form]')) {
+        if (node.matches(gpsFormSelector)) {
             initializeGpsForm(node);
         }
-        node.querySelectorAll('[data-presensi-gps-form]').forEach(initializeGpsForm);
+        node.querySelectorAll(gpsFormSelector).forEach(initializeGpsForm);
     };
 
     const initialize = () => {
+        if (!document.querySelector(widgetSelector)) {
+            return;
+        }
+
         initializeWithin(document.documentElement);
         new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {

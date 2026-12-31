@@ -14,6 +14,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class AdminStatsOverview extends StatsOverviewWidget
 {
+    protected ?string $heading = 'Ringkasan Anggota';
+
     protected function getStats(): array
     {
         $counts = [
@@ -44,15 +46,15 @@ class AdminStatsOverview extends StatsOverviewWidget
         ];
 
         return [
-            Stat::make('Jumlah User Aktif', $counts['users']),
-            Stat::make('Jumlah Purna', $counts['purna']),
-            Stat::make('Jumlah Pembina 08-137', $counts['pembina_08_137']),
-            Stat::make('Jumlah Pembina 08-138', $counts['pembina_08_138']),
-            Stat::make('Jumlah Anggota Racana Soetan Koemala Pontas', $counts['anggota_racana_soetan']),
-            Stat::make('Jumlah Anggota Racana Rasuna Said', $counts['anggota_racana_rasuna']),
-            Stat::make('Jumlah Anggota Ambalan Soetan Koemala Pontas', $counts['anggota_ambalan_soetan']),
-            Stat::make('Jumlah Anggota Ambalan Rasuna Said', $counts['anggota_ambalan_rasuna']),
-            Stat::make('Jumlah Tamu', $counts['tamu']),
+            Stat::make('User Aktif', $counts['users']),
+            Stat::make('Pembina 08-137', $counts['pembina_08_137']),
+            Stat::make('Pembina 08-138', $counts['pembina_08_138']),
+            Stat::make('Racana Soetan Koemala Pontas', $counts['anggota_racana_soetan']),
+            Stat::make('Racana Rasuna Said', $counts['anggota_racana_rasuna']),
+            Stat::make('Ambalan Soetan Koemala Pontas', $counts['anggota_ambalan_soetan']),
+            Stat::make('Ambalan Rasuna Said', $counts['anggota_ambalan_rasuna']),
+            Stat::make('Tamu', $counts['tamu']),
+            Stat::make('Purna', $counts['purna']),
         ];
     }
 }

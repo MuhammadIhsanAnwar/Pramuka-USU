@@ -7,6 +7,7 @@ use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RouteController;
+use App\Http\Middleware\TrackWebsiteVisit;
 use App\Models\EventAgenda;
 use App\Models\PresensiSession;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 Route::redirect('/user/login', '/login')->name('user.login.redirect');
 Route::redirect('/admin/login', '/login')->name('admin.login.redirect');
 
-Route::middleware(['maintenance'])->group(function (): void {
+Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function (): void {
     Route::get('/', [PublicController::class, 'home'])->name('home');
     Route::redirect('/home', '/');
     Route::get('/tentang-kami', [PublicController::class, 'about'])->name('about');

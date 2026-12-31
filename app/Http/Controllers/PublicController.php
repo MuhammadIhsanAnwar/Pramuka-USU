@@ -194,6 +194,10 @@ class PublicController extends Controller
 
         $teamMembers = User::query()
             ->active()
+            ->where(function (Builder $query): void {
+                $query->whereNull('jenis_user')
+                    ->orWhere('jenis_user', '!=', UserKind::Tamu->value);
+            })
             ->whereNotNull('satuan')
             ->where('satuan', '!=', '')
             ->where(function (Builder $query) use ($unitCategories): void {
@@ -213,6 +217,24 @@ class PublicController extends Controller
             fn (string $prefix) => $teamMembers
                 ->filter(fn (User $member): bool => Str::startsWith((string) $member->satuan, $prefix))
                 ->groupBy('satuan'),
+        );
+
+        $tamuMembers = User::query()
+            ->active()
+            ->where('jenis_user', UserKind::Tamu->value)
+            ->orderBy('satuan')
+            ->orderBy('name')
+            ->get(['id', 'name', 'satuan', 'jabatan', 'avatar_path', 'uuid', 'qr_code_path']);
+
+        $tamuMembers->each(
+            fn (User $member) => $memberQrCodeService->generateFor($member),
+        );
+
+        $teamGroups->put(
+            'Tamu',
+            $tamuMembers->groupBy(
+                fn (User $member): string => filled($member->satuan) ? (string) $member->satuan : 'Anggota Tamu',
+            ),
         );
 
         $memberStats = [
