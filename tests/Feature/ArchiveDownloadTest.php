@@ -30,6 +30,7 @@ class ArchiveDownloadTest extends TestCase
             ->assertOk()
             ->assertSee('Pedoman')
             ->assertSee('pedoman.pdf')
+            ->assertDontSee('Unduh berkas arsip atau buka tautan dokumen yang tersedia.')
             ->assertSee(route('archive.download', [$folder, 0]), false);
 
         $this->get(route('archive.download', [$folder, 0]))

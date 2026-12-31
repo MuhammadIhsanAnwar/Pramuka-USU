@@ -147,6 +147,7 @@ class GoogleFormsFeatureTest extends TestCase
             ->assertDontSee('Belum dimulai')
             ->assertDontSee('Sudah berakhir')
             ->assertDontSee('Dinonaktifkan manual')
+            ->assertDontSee('Daftar formulir yang sedang dibuka untuk anggota dan masyarakat.')
             ->assertSee('Waktu Forms')
             ->assertDontSee('Periode pendaftaran')
             ->assertSee('Buka Forms')

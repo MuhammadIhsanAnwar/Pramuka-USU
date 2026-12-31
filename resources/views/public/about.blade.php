@@ -23,6 +23,10 @@
                     <div class="text-sm font-semibold uppercase tracking-[0.24em] text-[#5D4037]">Anggota</div>
                     <div class="mt-5 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-3xl bg-white p-4 shadow-sm">
+                            <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Anggota Mabigus dan LPK</div>
+                            <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['mabigus_lpk']) }}</div>
+                        </div>
+                        <div class="rounded-3xl bg-white p-4 shadow-sm">
                             <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Pembina 08-137</div>
                             <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['pembina_08_137']) }}</div>
                         </div>
@@ -147,7 +151,7 @@
                                         </div>
                                         <div class="flex flex-1 flex-col p-4">
                                             <p class="min-h-8 text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : ($member->jabatan ?: 'Anggota') }}</p>
-                                            <h5 class="mt-1 min-h-20 text-base font-bold text-slate-900">{{ $member->name }}</h5>
+                                            <h5 class="mt-1 min-h-24 text-base font-bold text-slate-900">{{ $member->name }}</h5>
                                             @if ($isManualMabigus)
                                                 <p class="mt-1 min-h-5 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
                                                 @if (filled($member->qr_code_url))

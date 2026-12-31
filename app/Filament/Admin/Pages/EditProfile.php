@@ -50,6 +50,7 @@ class EditProfile extends BaseEditProfile
                             ->schema([
                                 FileUpload::make('avatar_path')
                                     ->label('Foto Profil')
+                                    ->extraInputAttributes(['data-background-removal' => 'true'])
                                     ->image()
                                     ->disk('public_storage')
                                     ->directory('foto_profil')

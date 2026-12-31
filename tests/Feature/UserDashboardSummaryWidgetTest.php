@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Filament\User\Widgets\UserStatsOverviewWidget;
+use App\Models\MabigusMember;
 use App\Models\User;
 use App\Services\MemberQrCodeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Livewire;
 use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -34,6 +38,15 @@ class UserDashboardSummaryWidgetTest extends TestCase
         ]);
         $user->assignRole(RoleName::User->value);
 
+        foreach (range(1, 2) as $index) {
+            MabigusMember::query()->create([
+                'name' => 'Anggota Mabigus '.$index,
+                'jabatan' => 'Anggota',
+                'nta' => '08-137-00'.$index,
+            ]);
+        }
+        Cache::forget('dashboard.user.stats.'.$user->id);
+
         $qrCodeService = Mockery::mock(MemberQrCodeService::class);
         $qrCodeService->shouldReceive('generateFor')
             ->once()
@@ -52,6 +65,7 @@ class UserDashboardSummaryWidgetTest extends TestCase
             ->assertDontSee('Jumlah Purna')
             ->assertSee('Ringkasan Profil Anda')
             ->assertSee('Nomor Tanda Anggota')
+            ->assertSee('--cols-lg: repeat(1, minmax(0, 1fr));', false)
             ->assertSee('--col-span-lg: 1 / -1;', false)
             ->assertSee('grid-template-columns: minmax(0, 1fr) 128px;', false)
             ->assertSee('width: 4.125rem;', false)
@@ -63,5 +77,27 @@ class UserDashboardSummaryWidgetTest extends TestCase
             ->assertSee('Pradana')
             ->assertSee('Racana Soetan Koemala Pontas')
             ->assertSee('Bantara');
+    }
+
+    public function test_user_dashboard_stats_show_mabigus_and_lpk_member_count(): void
+    {
+        $user = User::factory()->create();
+
+        MabigusMember::query()->create([
+            'name' => 'Anggota Mabigus 1',
+            'jabatan' => 'Anggota',
+            'nta' => '08-137-001',
+        ]);
+        MabigusMember::query()->create([
+            'name' => 'Anggota Mabigus 2',
+            'jabatan' => 'Anggota',
+            'nta' => '08-137-002',
+        ]);
+        Cache::forget('dashboard.user.stats.'.$user->id);
+
+        Livewire::actingAs($user)
+            ->test(UserStatsOverviewWidget::class)
+            ->assertSee('Jumlah Anggota Mabigus dan LPK')
+            ->assertSee('2');
     }
 }

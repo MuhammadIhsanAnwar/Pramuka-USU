@@ -63,6 +63,7 @@ class MabigusMemberResource extends Resource
                     ->maxLength(50),
                 FileUpload::make('photo_path')
                     ->label('Foto Profil')
+                    ->extraInputAttributes(['data-background-removal' => 'true'])
                     ->image()
                     ->directory('foto_profil')
                     ->disk('public_storage')

@@ -27,8 +27,21 @@
     "file": "assets/instrument-sans-600-normal-B9e8oLYv.woff",
     "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
   },
+  "node_modules/@huggingface/transformers/dist/transformers.web.js": {
+    "file": "assets/transformers.web-By4EnRDI.js",
+    "name": "transformers.web",
+    "src": "node_modules/@huggingface/transformers/dist/transformers.web.js",
+    "isDynamicEntry": true,
+    "assets": [
+      "assets/ort-wasm-simd-threaded.asyncify-AkdHdxrx.wasm"
+    ]
+  },
+  "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm": {
+    "file": "assets/ort-wasm-simd-threaded.asyncify-AkdHdxrx.wasm",
+    "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-BFnsN5jJ.css",
+    "file": "assets/app-Dq4jUgtu.css",
     "name": "app",
     "names": [
       "app.css"
@@ -50,5 +63,14 @@
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
+  },
+  "resources/js/background-removal.js": {
+    "file": "assets/background-removal-Cz6TGRjL.js",
+    "name": "background-removal",
+    "src": "resources/js/background-removal.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "node_modules/@huggingface/transformers/dist/transformers.web.js"
+    ]
   }
 }

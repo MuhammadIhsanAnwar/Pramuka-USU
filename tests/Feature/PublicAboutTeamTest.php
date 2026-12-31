@@ -103,7 +103,7 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('NTA: 08-137-003')
             ->assertSee('flex h-full w-full max-w-64 flex-col', false)
             ->assertSee('min-h-8', false)
-            ->assertSee('min-h-20', false)
+            ->assertSee('min-h-24', false)
             ->assertSee('mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Gugus Depan Gerakan Pramuka Kota Medan 08-137</p>', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Ambalan Soetan Koemala Pontas</p>', false)
@@ -111,6 +111,7 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee($mabigusMember->name)
             ->assertSee($mabigusMember->jabatan)
             ->assertSee('NTA: '.$mabigusMember->nta)
+            ->assertSeeInOrder(['Anggota Mabigus dan LPK', '1'])
             ->assertSee(asset('storage/'.$mabigusMember->photo_path))
             ->assertSee(asset('storage/qr_profil/mabigus-'.$mabigusMember->id.'.svg'))
             ->assertSee('href="'.route('mabigus.show', ['uuid' => $mabigusMember->uuid]).'"', false)
@@ -172,6 +173,7 @@ class PublicAboutTeamTest extends TestCase
             'Ambalan' => [
                 'Anggota' => 'Anggota',
                 'Bendahara' => 'Bendahara',
+                'Ketua Bidang' => 'Ketua Bidang',
                 'Kerani' => 'Kerani',
                 'Pemangku' => 'Pemangku Adat',
                 'Pradana' => 'Pradana',
@@ -179,6 +181,7 @@ class PublicAboutTeamTest extends TestCase
             'Racana' => [
                 'Anggota' => 'Anggota',
                 'Bendahara' => 'Bendahara',
+                'Ketua Bidang' => 'Ketua Bidang',
                 'Ketua' => 'Ketua Racana',
                 'Pemangku' => 'Pemangku Adat',
                 'Sekretaris' => 'Sekretaris',
@@ -215,11 +218,11 @@ class PublicAboutTeamTest extends TestCase
         foreach ([
             'Ambalan' => [
                 'units' => ['Ambalan Soetan', 'Ambalan Rasuna'],
-                'positions' => ['Pradana', 'Pemangku', 'Kerani', 'Bendahara', 'Anggota'],
+                'positions' => ['Pradana', 'Pemangku', 'Kerani', 'Bendahara', 'Ketua Bidang', 'Anggota'],
             ],
             'Racana' => [
                 'units' => ['Racana Soetan', 'Racana Rasuna'],
-                'positions' => ['Ketua', 'Pemangku', 'Sekretaris', 'Bendahara', 'Anggota'],
+                'positions' => ['Ketua', 'Pemangku', 'Sekretaris', 'Bendahara', 'Ketua Bidang', 'Anggota'],
             ],
         ] as $category => $unitLabels) {
             $html = $this->get(route('about', ['kategori' => $category]))
@@ -237,7 +240,7 @@ class PublicAboutTeamTest extends TestCase
             $previousPosition = -1;
 
             foreach ($expectedOrder as $name) {
-                $position = strpos($html, $name);
+                $position = strpos($html, '>'.$name.'</h5>');
 
                 $this->assertNotFalse($position, "Expected member {$name} to be displayed.");
                 $this->assertGreaterThan($previousPosition, $position, "Expected member {$name} in the requested order.");

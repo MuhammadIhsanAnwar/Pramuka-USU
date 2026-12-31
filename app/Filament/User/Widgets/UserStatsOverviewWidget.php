@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\UserKind;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
+use App\Models\MabigusMember;
 use App\Models\NewsPost;
 use App\Models\User;
 use Filament\Widgets\StatsOverviewWidget;
@@ -26,6 +27,7 @@ class UserStatsOverviewWidget extends StatsOverviewWidget
     {
         $user = Auth::user();
         $counts = Cache::remember('dashboard.user.stats.'.($user?->id ?? 'guest'), now()->addMinutes(2), fn (): array => [
+            'mabigus_lpk' => MabigusMember::query()->count(),
             'active_users' => User::query()->where('is_active', true)->whereHas('roles', fn ($query) => $query->where('name', RoleName::User->value))->count(),
             'pembina_08_137' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count(),
             'pembina_08_138' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count(),
@@ -40,6 +42,8 @@ class UserStatsOverviewWidget extends StatsOverviewWidget
         ]);
 
         return [
+            Stat::make('Jumlah Anggota Mabigus dan LPK', $counts['mabigus_lpk'])
+                ->color('primary'),
             Stat::make('Jumlah User Aktif', $counts['active_users'])
                 ->color('success'),
             Stat::make('Jumlah Pembina 08-137', $counts['pembina_08_137'])

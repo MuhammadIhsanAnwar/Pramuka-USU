@@ -20,9 +20,6 @@ class Dashboard extends BaseDashboard
 
     public function getColumns(): int|array
     {
-        return [
-            'default' => 1,
-            'xl' => 2,
-        ];
+        return 1;
     }
 }

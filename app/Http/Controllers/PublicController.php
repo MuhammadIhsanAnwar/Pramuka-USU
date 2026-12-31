@@ -276,14 +276,16 @@ class PublicController extends Controller
                 'pemangku adat' => 1,
                 'kerani' => 2,
                 'bendahara' => 3,
-                'anggota' => 4,
+                'ketua bidang' => 4,
+                'anggota' => 5,
             ],
             'Racana' => [
+                'ketua bidang' => 4,
                 'ketua' => 0,
                 'pemangku adat' => 1,
                 'sekretaris' => 2,
                 'bendahara' => 3,
-                'anggota' => 4,
+                'anggota' => 5,
             ],
         ];
         $positionRank = static function (User $member, string $category) use ($positionOrder): int {
@@ -296,7 +298,7 @@ class PublicController extends Controller
                 }
             }
 
-            return 5;
+            return 6;
         };
 
         $teamGroups->put(
@@ -364,6 +366,7 @@ class PublicController extends Controller
         }
 
         $memberStats = [
+            'mabigus_lpk' => $mabigusMembers->count(),
             'pembina_08_137' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count(),
             'pembina_08_138' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count(),
             'anggota_racana_soetan' => User::query()

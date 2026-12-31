@@ -126,6 +126,7 @@ class EditProfile extends BaseEditProfile
                                                     ->label('Upload Pas Foto')
                                                     ->helperText('Unggah pas foto ukuran 3x4 dengan latar putih, mengenakan seragam Pramuka lengkap tanpa tutup kepala. Maksimal ukuran file 5MB.')
                                                     ->image()
+                                                    ->extraInputAttributes(['data-background-removal' => 'true'])
                                                     ->directory('foto_profil')
                                                     ->disk('public_storage')
                                                     ->visibility('public')
@@ -773,7 +774,19 @@ class EditProfile extends BaseEditProfile
             ])
             ->columns(2)
             ->defaultItems(0)
-            ->addActionLabel('Tambah Riwayat '.$level);
+            ->addActionLabel('Tambah Riwayat '.$level)
+            ->reorderAction(function (Action $action): Action {
+                return $action
+                    ->label('Pindahkan riwayat pendidikan')
+                    ->icon('heroicon-o-arrows-up-down')
+                    ->color('gray');
+            })
+            ->deleteAction(function (Action $action): Action {
+                return $action
+                    ->label('Hapus riwayat pendidikan')
+                    ->icon('heroicon-o-x-mark')
+                    ->color('danger');
+            });
     }
 
     protected function saveGuardians(User $user, array $data): void

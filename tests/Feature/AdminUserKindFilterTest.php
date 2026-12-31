@@ -14,6 +14,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -89,9 +90,20 @@ class AdminUserKindFilterTest extends TestCase
         $this->assertStringContainsString('object-fit: cover', $html);
     }
 
-    public function test_admin_stats_do_not_show_a_purna_count(): void
+    public function test_admin_stats_show_the_mabigus_lpk_count_without_a_purna_count(): void
     {
+        foreach (range(1, 2) as $index) {
+            MabigusMember::query()->create([
+                'name' => 'Anggota Mabigus '.$index,
+                'jabatan' => 'Anggota',
+                'nta' => '08-137-00'.$index,
+            ]);
+        }
+        Cache::forget('dashboard.admin.stats');
+
         Livewire::test(AdminStatsOverview::class)
+            ->assertSee('Anggota Mabigus dan LPK')
+            ->assertSee('2')
             ->assertDontSee('Purna');
     }
 

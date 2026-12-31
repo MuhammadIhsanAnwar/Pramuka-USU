@@ -244,6 +244,34 @@ class ProfileWorkAndEducationTest extends TestCase
             ->assertDontSee('Jenjang Pendidikan');
     }
 
+    public function test_education_history_repeater_displays_move_and_remove_actions(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        $profileHtml = Livewire::test(EditProfile::class)
+            ->fillForm([
+                'data' => [
+                    'education_sarjana' => [
+                        [
+                            'nim' => '251402044',
+                            'kampus' => 'Universitas Sumatera Utara',
+                            'fakultas' => 'Ilmu Komputer',
+                            'program_studi' => 'Teknologi Informasi',
+                        ],
+                    ],
+                ],
+            ], 'form')
+            ->set('activeProfileTab', 'riwayat-pendidikan')
+            ->html();
+
+        $this->assertStringContainsString('Pindahkan riwayat pendidikan', $profileHtml);
+        $this->assertStringContainsString('Hapus riwayat pendidikan', $profileHtml);
+        $this->assertStringContainsString('M3 7.5 7.5 3', $profileHtml);
+        $this->assertStringContainsString('M6 18 18 6M6 6l12 12', $profileHtml);
+    }
+
     public function test_legacy_education_data_is_backfilled_into_education_histories(): void
     {
         $user = User::factory()->create();

@@ -5,7 +5,6 @@
         <div class="max-w-3xl">
             <span class="section-kicker">Formulir Online</span>
             <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Forms Pramuka USU</h1>
-            <p class="mt-4 text-base leading-7 text-slate-600">Daftar formulir yang sedang dibuka untuk anggota dan masyarakat.</p>
         </div>
 
         @if ($googleForms->isEmpty())

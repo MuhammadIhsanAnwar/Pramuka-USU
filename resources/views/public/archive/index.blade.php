@@ -5,7 +5,6 @@
         <div class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
             <span class="inline-flex rounded-full bg-[#F5F5DC] px-3 py-1 text-sm font-semibold text-[#5D4037]">Dokumen</span>
             <h1 class="mt-4 text-3xl font-bold text-slate-900">Arsip Pramuka USU</h1>
-            <p class="mt-4 max-w-3xl text-base leading-7 text-slate-600">Unduh berkas arsip atau buka tautan dokumen yang tersedia.</p>
 
             @forelse ($folders as $folder)
                 <section class="mt-8 rounded-2xl border border-slate-200 p-6">

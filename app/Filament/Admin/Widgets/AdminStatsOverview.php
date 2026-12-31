@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Widgets;
 
 use App\Enums\RoleName;
 use App\Enums\UserKind;
+use App\Models\MabigusMember;
 use App\Models\User;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -16,6 +17,7 @@ class AdminStatsOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         $counts = Cache::remember('dashboard.admin.stats', now()->addMinutes(2), fn (): array => [
+            'mabigus_lpk' => MabigusMember::query()->count(),
             'users' => User::query()
                 ->where('is_active', true)
                 ->whereDoesntHave('roles', fn ($query) => $query->where('name', RoleName::Admin->value))
@@ -42,6 +44,7 @@ class AdminStatsOverview extends StatsOverviewWidget
         ]);
 
         return [
+            Stat::make('Anggota Mabigus dan LPK', $counts['mabigus_lpk']),
             Stat::make('User Aktif', $counts['users']),
             Stat::make('Pembina 08-137', $counts['pembina_08_137']),
             Stat::make('Pembina 08-138', $counts['pembina_08_138']),
