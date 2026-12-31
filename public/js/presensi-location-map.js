@@ -22,6 +22,7 @@
         const canvas = root.querySelector('[data-presensi-map-canvas]');
         const status = document.getElementById(root.dataset.statusId);
         const locateButton = document.getElementById(root.dataset.locateButtonId);
+        const selectButton = document.getElementById(root.dataset.selectButtonId);
 
         if (!canvas || !status) {
             return;
@@ -81,6 +82,7 @@
         let targetCircle = null;
         let userMarker = null;
         let accuracyCircle = null;
+        let isSelectingLocation = false;
 
         const updateCoordinates = (latitude, longitude) => {
             latitudeInput.value = latitude.toFixed(7);
@@ -148,7 +150,13 @@
             if (isPicker) {
                 setPickerLocation(targetLatitude, targetLongitude);
             } else {
-                targetMarker = L.marker(center).addTo(map).bindPopup('Lokasi kegiatan');
+                targetMarker = L.circleMarker(center, {
+                    radius: 8,
+                    color: '#047857',
+                    fillColor: '#10b981',
+                    fillOpacity: 1,
+                    weight: 3,
+                }).addTo(map).bindPopup('Lokasi presensi');
                 if (radiusMeters > 0) {
                     targetCircle = L.circle(center, {
                         radius: radiusMeters,
@@ -162,18 +170,56 @@
 
         if (isPicker) {
             map.on('click', (event) => {
+                if (!isSelectingLocation) {
+                    status.textContent = 'Tekan “Pilih pada Peta” sebelum menentukan titik lokasi.';
+                    return;
+                }
+
                 setPickerLocation(event.latlng.lat, event.latlng.lng);
+                isSelectingLocation = false;
+                if (selectButton) {
+                    selectButton.setAttribute('aria-pressed', 'false');
+                    selectButton.textContent = 'Pilih pada Peta';
+                    selectButton.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
+                    selectButton.classList.add('bg-amber-500', 'hover:bg-amber-600');
+                }
             });
             radiusInput?.addEventListener('input', updateRadius);
             status.textContent = hasTarget
-                ? 'Geser penanda atau klik peta untuk memperbarui titik presensi.'
-                : 'Klik peta atau gunakan GPS perangkat untuk menetapkan koordinat presensi.';
+                ? 'Tekan “Pilih pada Peta” untuk menentukan titik baru, atau geser penanda yang ada.'
+                : 'Tekan “Pilih pada Peta” untuk menentukan titik, atau gunakan GPS perangkat.';
+
+            selectButton?.addEventListener('click', () => {
+                isSelectingLocation = !isSelectingLocation;
+                selectButton.setAttribute('aria-pressed', String(isSelectingLocation));
+
+                if (isSelectingLocation) {
+                    selectButton.textContent = 'Klik titik di Peta…';
+                    selectButton.classList.remove('bg-amber-500', 'hover:bg-amber-600');
+                    selectButton.classList.add('bg-emerald-700', 'hover:bg-emerald-800');
+                    status.textContent = 'Klik titik yang akan menjadi lokasi presensi.';
+                    canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } else {
+                    selectButton.textContent = 'Pilih pada Peta';
+                    selectButton.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
+                    selectButton.classList.add('bg-amber-500', 'hover:bg-amber-600');
+                    status.textContent = 'Pemilihan titik dibatalkan.';
+                }
+            });
 
             if (!locateButton) {
                 return;
             }
 
             locateButton.addEventListener('click', () => {
+                isSelectingLocation = false;
+                if (selectButton) {
+                    selectButton.setAttribute('aria-pressed', 'false');
+                    selectButton.textContent = 'Pilih pada Peta';
+                    selectButton.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
+                    selectButton.classList.add('bg-amber-500', 'hover:bg-amber-600');
+                }
+
                 if (!navigator.geolocation) {
                     status.textContent = 'Browser ini tidak mendukung GPS.';
                     return;

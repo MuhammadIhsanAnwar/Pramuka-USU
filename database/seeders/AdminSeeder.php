@@ -3,21 +3,20 @@
 namespace Database\Seeders;
 
 use App\Enums\RoleName;
-use App\Enums\UserKind;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
-class UserSeeder extends Seeder
+class AdminSeeder extends Seeder
 {
     public function run(): void
     {
         $pramukaAdmin = User::query()->firstOrCreate(
             ['email' => 'pramuka@usu.ac.id'],
             [
-                'name' => 'Admin Pramuka USU',
+                'name' => 'Administrator Pramuka USU',
                 'password' => Hash::make('webpramukausu1'),
-                'jenis_user' => null,
+                'jenis_user' => 'admin',
                 'is_active' => true,
             ],
         );
