@@ -37,6 +37,7 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
     Route::get('/visi-misi', [PublicController::class, 'visionMission'])->name('vision-mission');
     Route::get('/struktur-organisasi', [PublicController::class, 'structure'])->name('structure');
     Route::get('/berita', [PublicController::class, 'newsIndex'])->name('news.index');
+    Route::get('/forms', [PublicController::class, 'formsIndex'])->name('forms.index');
     Route::get('/berita/{slug}', [PublicController::class, 'newsShow'])->name('news.show');
     Route::get('/agenda', [PublicController::class, 'agendaIndex'])->name('agenda.index');
     Route::get('/agenda/{eventAgenda}', [PublicController::class, 'agendaShow'])->name('agenda.show');

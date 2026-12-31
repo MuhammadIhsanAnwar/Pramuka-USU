@@ -12,6 +12,7 @@ use App\Services\QrCodeService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Mockery;
 use Spatie\Permission\Models\Role;
@@ -116,5 +117,46 @@ class MabigusMemberQrTest extends TestCase
 
         $this->assertSame($path, $member->fresh()->qr_code_path);
         $this->assertSame('Anggota Mabigus dan LPK', MabigusMemberResource::getPluralModelLabel());
+    }
+
+    public function test_admin_can_regenerate_qr_codes_for_all_mabigus_members_from_the_list(): void
+    {
+        $members = collect([
+            ['name' => 'Pembina Uji Satu', 'nta' => '08-137-001'],
+            ['name' => 'Pembina Uji Dua', 'nta' => '08-138-001'],
+        ])->map(function (array $attributes, int $index): MabigusMember {
+            $member = MabigusMember::query()->create([
+                ...$attributes,
+                'jabatan' => 'Ketua',
+                'photo_path' => 'foto_profil/'.Str::slug($attributes['name']).'.jpg',
+            ]);
+            $member->forceFill([
+                'uuid' => (string) Str::uuid(),
+                'qr_code_path' => 'qr_profil/pembina-uji-'.$index.'.svg',
+            ])->saveQuietly();
+
+            return $member;
+        });
+
+        MabigusMember::query()->create([
+            'name' => 'Pembina Tanpa QR',
+            'jabatan' => 'Anggota',
+            'nta' => '08-137-003',
+            'photo_path' => 'foto_profil/pembina-tanpa-qr.jpg',
+        ]);
+
+        $qrCodeService = Mockery::mock(MemberQrCodeService::class);
+        $qrCodeService->shouldReceive('regenerateFor')
+            ->twice()
+            ->withArgs(fn (MabigusMember $record): bool => $members->contains(
+                fn (MabigusMember $member): bool => $member->is($record),
+            ))
+            ->andReturnUsing(static fn (MabigusMember $record): string => $record->qr_code_path);
+        $this->app->instance(MemberQrCodeService::class, $qrCodeService);
+
+        Livewire::test(ListMabigusMembers::class)
+            ->assertActionExists('regenerateMassQr')
+            ->assertSee('Regenerate QR Massal')
+            ->callAction('regenerateMassQr');
     }
 }

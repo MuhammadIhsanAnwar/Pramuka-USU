@@ -166,6 +166,7 @@ class HeregistrationTest extends TestCase
                     'whatsapp_number' => '081234567891',
                     'marital_status' => 'Belum Kawin',
                     'job' => 'Mahasiswa',
+                    'workplace' => 'Universitas Sumatera Utara',
                     'domisili_country' => 'Indonesia',
                     'domisili_province' => 'Sumatera Utara',
                     'domisili_city' => 'Medan',
@@ -213,6 +214,7 @@ class HeregistrationTest extends TestCase
             'id' => $student->getKey(),
             'phone' => '081234567890',
             'nta' => '08-137-001',
+            'workplace' => 'Universitas Sumatera Utara',
         ]);
         $this->assertDatabaseHas('user_addresses', [
             'user_id' => $student->getKey(),

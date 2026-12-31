@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Console\Kernel;
+use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 $projectRoot = dirname(__DIR__);
@@ -24,6 +25,75 @@ if (! is_string($runnerPin) || preg_match('/\A[0-9]{8,32}\z/D', $runnerPin) !== 
     header('Content-Type: text/plain; charset=UTF-8');
     exit('Artisan runner PIN is not configured. Set ARTISAN_RUNNER_PIN in the server environment.');
 }
+
+$parseCommandLine = static function (string $commandLine): ?array {
+    if (preg_match('/[\r\n\x00]/', $commandLine) === 1) {
+        return null;
+    }
+
+    $tokens = [];
+    $token = '';
+    $tokenStarted = false;
+    $quote = null;
+    $length = strlen($commandLine);
+
+    for ($index = 0; $index < $length; $index++) {
+        $character = $commandLine[$index];
+
+        if ($quote !== null) {
+            if (
+                $character === '\\'
+                && $index + 1 < $length
+                && ($commandLine[$index + 1] === $quote || $commandLine[$index + 1] === '\\')
+            ) {
+                $token .= $commandLine[++$index];
+
+                continue;
+            }
+
+            if ($character === $quote) {
+                $quote = null;
+
+                continue;
+            }
+
+            $token .= $character;
+            $tokenStarted = true;
+
+            continue;
+        }
+
+        if ($character === '"' || $character === "'") {
+            $quote = $character;
+            $tokenStarted = true;
+
+            continue;
+        }
+
+        if (ctype_space($character)) {
+            if ($tokenStarted) {
+                $tokens[] = $token;
+                $token = '';
+                $tokenStarted = false;
+            }
+
+            continue;
+        }
+
+        $token .= $character;
+        $tokenStarted = true;
+    }
+
+    if ($quote !== null) {
+        return null;
+    }
+
+    if ($tokenStarted) {
+        $tokens[] = $token;
+    }
+
+    return $tokens;
+};
 
 $updatePinRateLimit = static function (string $path, string $clientKey, ?bool $pinValid): array {
     $handle = fopen($path, 'c+');
@@ -204,116 +274,86 @@ if ($method !== 'GET' && $method !== 'POST') {
             header('Location: '.$runnerUrl, true, 303);
             exit;
         } elseif ($action === 'run' && $isAuthenticated) {
-            $commands = [
-                'route:list' => [
-                    'label' => 'php artisan route:list',
-                    'command' => 'route:list',
-                    'parameters' => [],
-                    'description' => 'Tampilkan daftar route aplikasi.',
-                ],
-                'migrate:status' => [
-                    'label' => 'php artisan migrate:status',
-                    'command' => 'migrate:status',
-                    'parameters' => [],
-                    'description' => 'Periksa status migration pada database.',
-                ],
-                'optimize:clear' => [
-                    'label' => 'php artisan optimize:clear',
-                    'command' => 'optimize:clear',
-                    'parameters' => [],
-                    'description' => 'Bersihkan cache aplikasi dan framework.',
-                ],
-                'cache:clear' => [
-                    'label' => 'php artisan cache:clear',
-                    'command' => 'cache:clear',
-                    'parameters' => [],
-                    'description' => 'Bersihkan cache aplikasi.',
-                ],
-                'config:clear' => [
-                    'label' => 'php artisan config:clear',
-                    'command' => 'config:clear',
-                    'parameters' => [],
-                    'description' => 'Bersihkan cache konfigurasi.',
-                ],
-                'route:clear' => [
-                    'label' => 'php artisan route:clear',
-                    'command' => 'route:clear',
-                    'parameters' => [],
-                    'description' => 'Bersihkan cache route.',
-                ],
-                'view:clear' => [
-                    'label' => 'php artisan view:clear',
-                    'command' => 'view:clear',
-                    'parameters' => [],
-                    'description' => 'Bersihkan cache view.',
-                ],
-                'migrate --force' => [
-                    'label' => 'php artisan migrate --force',
-                    'command' => 'migrate',
-                    'parameters' => ['--force' => true],
-                    'description' => 'Terapkan migration database.',
-                    'requires_confirmation' => true,
-                ],
-            ];
-
             $submittedCommand = $_POST['command'] ?? '';
-            if (! is_string($submittedCommand) || strlen($submittedCommand) > 120) {
+            if (! is_string($submittedCommand) || strlen($submittedCommand) > 500) {
                 http_response_code(400);
-                $pageError = 'Masukkan satu perintah Artisan yang didukung.';
+                $pageError = 'Masukkan satu perintah Artisan dengan panjang maksimal 500 karakter.';
             } else {
-                $commandKey = trim($submittedCommand);
-                if (preg_match('/\Aphp\s+artisan\s+/i', $commandKey) === 1) {
-                    $commandKey = preg_replace('/\Aphp\s+artisan\s+/i', '', $commandKey) ?? '';
-                }
-                $commandKey = strtolower(trim($commandKey));
+                $commandLine = trim($submittedCommand);
+                $commandTokens = $parseCommandLine($commandLine);
 
-                if (! isset($commands[$commandKey])) {
+                if ($commandTokens === null) {
                     http_response_code(400);
-                    $pageError = 'Perintah tidak diizinkan. Gunakan salah satu perintah yang didukung.';
-                } elseif (($commands[$commandKey]['requires_confirmation'] ?? false) && ($_POST['confirm_migrate'] ?? '') !== 'yes') {
-                    http_response_code(400);
-                    $pageError = 'Konfirmasi backup diperlukan untuk menjalankan migration.';
+                    $pageError = 'Format perintah tidak valid. Periksa tanda kutip dan masukkan satu baris perintah.';
                 } else {
-                    $command = $commands[$commandKey];
-                    $autoloadPath = $projectRoot.'/vendor/autoload.php';
-                    $bootstrapPath = $projectRoot.'/bootstrap/app.php';
-                    $exitCode = 1;
-                    $output = '';
+                    if (
+                        count($commandTokens) >= 2
+                        && strtolower($commandTokens[0]) === 'php'
+                        && strtolower($commandTokens[1]) === 'artisan'
+                    ) {
+                        array_splice($commandTokens, 0, 2);
+                    } elseif (isset($commandTokens[0]) && strtolower($commandTokens[0]) === 'artisan') {
+                        array_shift($commandTokens);
+                    }
 
-                    if (! is_file($autoloadPath) || ! is_file($bootstrapPath)) {
-                        $output = 'Composer autoload or the Laravel bootstrap file is missing.';
+                    $commandName = $commandTokens[0] ?? '';
+                    if ($commandName === '' || preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9_.:-]*\z/D', $commandName) !== 1) {
+                        http_response_code(400);
+                        $pageError = 'Masukkan nama perintah Artisan yang valid.';
                     } else {
-                        $outputBuffer = null;
+                        $requiresConfirmation = (
+                            ($commandName === 'migrate' || str_starts_with($commandName, 'migrate:'))
+                            && $commandName !== 'migrate:status'
+                        ) || in_array($commandName, ['db:wipe', 'db:seed'], true);
 
-                        try {
-                            require_once $autoloadPath;
-                            $outputBuffer = new BufferedOutput();
-                            if (function_exists('set_time_limit')) {
-                                set_time_limit(185);
+                        if ($requiresConfirmation && ($_POST['confirm_migrate'] ?? '') !== 'yes') {
+                            http_response_code(400);
+                            $pageError = 'Konfirmasi backup diperlukan untuk perintah yang mengubah database.';
+                        } else {
+                            $commandArguments = array_slice($commandTokens, 1);
+                            $autoloadPath = $projectRoot.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'autoload.php';
+                            $bootstrapPath = $projectRoot.DIRECTORY_SEPARATOR.'bootstrap'.DIRECTORY_SEPARATOR.'app.php';
+                            $exitCode = 1;
+                            $output = '';
+
+                            if (! is_file($autoloadPath) || ! is_file($bootstrapPath)) {
+                                $output = 'Composer autoload or the Laravel bootstrap file is missing.';
+                            } else {
+                                try {
+                                    require_once $autoloadPath;
+
+                                    if (function_exists('set_time_limit')) {
+                                        set_time_limit(185);
+                                    }
+
+                                    $outputBuffer = new BufferedOutput();
+                                    $app = require $bootstrapPath;
+                                    $kernel = $app->make(Kernel::class);
+                                    $input = new ArgvInput(
+                                        array_merge(['artisan', $commandName], $commandArguments),
+                                    );
+                                    $exitCode = $kernel->handle($input, $outputBuffer);
+                                    $output = trim($outputBuffer->fetch());
+                                } catch (Throwable $exception) {
+                                    $exitCode = 1;
+                                    $output = $exception::class.': '.$exception->getMessage();
+                                }
                             }
 
-                            $app = require $bootstrapPath;
-                            $kernel = $app->make(Kernel::class);
-                            $exitCode = $kernel->call($command['command'], $command['parameters'], $outputBuffer);
-                            $output = trim($outputBuffer->fetch());
-                        } catch (\Throwable $exception) {
-                            $exitCode = 1;
-                            $output = $exception::class.': '.$exception->getMessage();
+                            if (strlen($output) > 100000) {
+                                $output = substr($output, 0, 100000)."\n[Output dipotong.]";
+                            }
+
+                            $_SESSION['command_result'] = [
+                                'label' => $commandLine,
+                                'description' => 'Perintah Artisan dijalankan.',
+                                'exit_code' => $exitCode,
+                                'output' => $output,
+                            ];
+                            header('Location: '.$runnerUrl, true, 303);
+                            exit;
                         }
                     }
-
-                    if (strlen($output) > 100000) {
-                        $output = substr($output, 0, 100000)."\n[Output dipotong.]";
-                    }
-
-                    $_SESSION['command_result'] = [
-                        'label' => $command['label'],
-                        'description' => $command['description'],
-                        'exit_code' => $exitCode,
-                        'output' => $output,
-                    ];
-                    header('Location: '.$runnerUrl, true, 303);
-                    exit;
                 }
             }
         } else {
@@ -418,7 +458,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
             <div class="topline">
                 <div>
                     <h2>Jalankan Perintah Artisan</h2>
-                    <p class="muted">Ketik perintah Artisan yang ingin dijalankan.</p>
+                    <p class="muted">Masukkan perintah Artisan beserta argumen atau opsinya sendiri.</p>
                 </div>
                 <form method="post" action="<?= $escape($runnerUrl) ?>">
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
@@ -430,16 +470,16 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
                 <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="action" value="run">
                 <label for="command">Perintah Artisan</label>
-                <input id="command" name="command" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="php artisan route:list" required>
-                <p class="muted">Gunakan salah satu perintah yang didukung. Perintah shell dan opsi tambahan ditolak demi keamanan.</p>
-                <div class="command-examples" aria-label="Perintah yang didukung">
-                    <?php foreach (['route:list', 'migrate:status', 'optimize:clear', 'cache:clear', 'config:clear', 'route:clear', 'view:clear', 'migrate --force'] as $example) { ?>
+                <input id="command" name="command" type="text" maxlength="500" autocomplete="off" spellcheck="false" placeholder="php artisan make:model Post -m" required>
+                <p class="muted">Satu perintah per eksekusi. Argumen dan opsi didukung; input dijalankan tanpa shell.</p>
+                <div class="command-examples" aria-label="Contoh perintah">
+                    <?php foreach (['about --only=environment', 'make:model Post -m', 'route:list', 'migrate:status'] as $example) { ?>
                         <code><?= $escape($example) ?></code>
                     <?php } ?>
                 </div>
                 <label class="confirmation">
                     <input type="checkbox" name="confirm_migrate" value="yes">
-                    <span>Saya sudah menyiapkan backup dan menyetujui perubahan database (wajib untuk <code>migrate --force</code>).</span>
+                    <span>Saya sudah menyiapkan backup dan menyetujui perubahan database (wajib untuk migration dan seeding).</span>
                 </label>
                 <button class="warning" type="submit">Jalankan Perintah</button>
             </form>

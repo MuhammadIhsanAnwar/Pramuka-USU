@@ -39,7 +39,7 @@ class AttendanceService
         string $userAgent,
         string $ipAddress,
     ): Attendance {
-        $photoPath = $this->storePhoto($photo);
+        $photoPath = $this->storePhoto($eventAgenda, $photo);
         $distance = $this->getDistance($eventAgenda, $latitude, $longitude);
 
         $status = $this->determineStatus($eventAgenda);
@@ -89,8 +89,10 @@ class AttendanceService
         return now()->greaterThan($eventAgenda->starts_at->addMinutes(15)) ? 'terlambat' : 'hadir';
     }
 
-    protected function storePhoto(UploadedFile $photo): string
+    protected function storePhoto(EventAgenda $eventAgenda, UploadedFile $photo): string
     {
-        return $photo->storePublicly('attendances/photos', 'public');
+        $folderName = Str::slug($eventAgenda->name) ?: 'presensi';
+
+        return $photo->storePublicly("bukti_presensi/{$folderName}", 'public_storage');
     }
 }

@@ -84,7 +84,6 @@ class KtaProfileUploadTest extends TestCase
                     'phone' => '081234567890',
                     'whatsapp_number' => '081234567890',
                     'marital_status' => 'Belum Kawin',
-                    'job' => 'Mahasiswa',
                 ],
             ], 'form')
             ->call('saveSection', 'biodata')

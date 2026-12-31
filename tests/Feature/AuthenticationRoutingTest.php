@@ -38,6 +38,8 @@ class AuthenticationRoutingTest extends TestCase
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('data-password-toggle', false)
+            ->assertSee('style="position:relative;width:100%;"', false)
+            ->assertSee('style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);z-index:1;"', false)
             ->assertSee('aria-label="Tampilkan password"', false)
             ->assertSee("passwordInput.type = showPassword ? 'text' : 'password';", false)
             ->assertSee("toggleButton.setAttribute('aria-pressed', String(showPassword));", false);

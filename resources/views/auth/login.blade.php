@@ -39,9 +39,9 @@
 
                 <div>
                     <label for="password" class="text-sm font-semibold text-slate-700">Password</label>
-                    <div class="relative mt-2">
+                    <div class="relative mt-2" style="position:relative;width:100%;">
                         <input id="password" name="password" type="password" required placeholder="Masukkan password" class="w-full rounded-3xl border border-slate-200 bg-slate-50 px-5 py-3 pr-12 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-[#5D4037] focus:bg-white focus:ring-2 focus:ring-[#5D4037]/20" />
-                        <button type="button" data-password-toggle aria-controls="password" aria-label="Tampilkan password" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-slate-500 transition hover:bg-slate-100 hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
+                        <button type="button" data-password-toggle aria-controls="password" aria-label="Tampilkan password" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-slate-500 transition hover:bg-slate-100 hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]" style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);z-index:1;">
                             <svg data-password-eye viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
                                 <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"></path>
                                 <circle cx="12" cy="12" r="3"></circle>

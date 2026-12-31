@@ -3,6 +3,9 @@
 namespace App\Filament\Admin\Resources\MabigusMemberResource\Pages;
 
 use App\Filament\Admin\Resources\MabigusMemberResource;
+use App\Models\MabigusMember;
+use App\Services\MemberQrCodeService;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
@@ -15,6 +18,26 @@ class ListMabigusMembers extends ListRecords
         return [
             CreateAction::make()
                 ->label('Tambah Anggota Mabigus dan LPK'),
+            Action::make('regenerateMassQr')
+                ->label('Regenerate QR Massal')
+                ->icon('heroicon-o-arrow-path')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Regenerate QR semua anggota Mabigus dan LPK')
+                ->modalDescription('QR lama akan diganti untuk semua anggota yang sudah memiliki QR.')
+                ->action(static function (): void {
+                    $qrCodeService = app(MemberQrCodeService::class);
+
+                    MabigusMember::query()
+                        ->whereNotNull('qr_code_path')
+                        ->where('qr_code_path', '!=', '')
+                        ->chunk(100, static function ($members) use ($qrCodeService): void {
+                            foreach ($members as $member) {
+                                $qrCodeService->regenerateFor($member);
+                            }
+                        });
+                })
+                ->successNotificationTitle('QR Code anggota Mabigus dan LPK berhasil diregenerate'),
         ];
     }
 }

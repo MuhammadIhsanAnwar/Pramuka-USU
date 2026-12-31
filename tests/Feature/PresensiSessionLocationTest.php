@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\EventAgenda;
+use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -65,5 +68,56 @@ class PresensiSessionLocationTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonStructure(['success', 'message'])
             ->assertJsonPath('success', false);
+    }
+
+    public function test_session_attendance_photos_use_a_folder_named_after_the_session(): void
+    {
+        Storage::fake('public_storage');
+
+        $user = User::factory()->create();
+        $agenda = EventAgenda::query()->create([
+            'name' => 'Latihan Rutin',
+            'location' => 'Sekretariat',
+            'description' => 'Latihan mingguan',
+            'starts_at' => now()->addDay(),
+            'status' => 'published',
+        ]);
+        $session = PresensiSession::query()->create([
+            'event_agenda_id' => $agenda->id,
+            'name' => 'Presensi Latihan',
+            'location' => 'Sekretariat',
+            'latitude' => 3.5617,
+            'longitude' => 98.6561,
+            'radius' => 100,
+            'starts_at' => now()->addHour(),
+            'ends_at' => now()->addHours(2),
+            'status' => 'published',
+            'qr_token' => (string) Str::uuid(),
+        ]);
+        $submitUrl = URL::temporarySignedRoute(
+            'presensi.submit',
+            now()->addHours(6),
+            [
+                'presensiSession' => $session->id,
+                'token' => $session->qr_token,
+            ],
+            false,
+        );
+
+        $this->actingAs($user)
+            ->post($submitUrl, [
+                'photo' => UploadedFile::fake()->image('bukti.jpg'),
+                'latitude' => 3.5617,
+                'longitude' => 98.6561,
+            ])
+            ->assertRedirect(route('agenda.index'));
+
+        $record = PresensiRecord::query()
+            ->where('user_id', $user->id)
+            ->where('presensi_session_id', $session->id)
+            ->firstOrFail();
+
+        $this->assertStringStartsWith('bukti_presensi/presensi-latihan/', $record->photo_path);
+        Storage::disk('public_storage')->assertExists($record->photo_path);
     }
 }

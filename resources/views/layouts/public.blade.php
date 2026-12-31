@@ -207,6 +207,7 @@
                     <a href="{{ route('history') }}" class="transition hover:text-[#5D4037]">Sejarah</a>
                     <a href="{{ route('news.index') }}" class="transition hover:text-[#5D4037]">Berita</a>
                     <a href="{{ route('agenda.index') }}" class="transition hover:text-[#5D4037]">Agenda</a>
+                    <a href="{{ route('forms.index') }}" class="transition hover:text-[#5D4037]">Forms</a>
                     <a href="{{ route('gallery.index') }}" class="transition hover:text-[#5D4037]">Galeri</a>
                     @auth
                         <a href="{{ route('archive.index') }}" class="transition hover:text-[#5D4037]">Arsip</a>
@@ -304,6 +305,7 @@
                         <a href="{{ route('history') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Sejarah</a>
                         <a href="{{ route('news.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Berita</a>
                         <a href="{{ route('agenda.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Agenda</a>
+                        <a href="{{ route('forms.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Forms</a>
                         <a href="{{ route('gallery.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Galeri</a>
                         @auth
                             <a href="{{ route('archive.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Arsip</a>
@@ -542,6 +544,7 @@
                         <a href="{{ route('history') }}">Sejarah</a>
                         <a href="{{ route('news.index') }}">Berita</a>
                         <a href="{{ route('agenda.index') }}">Agenda</a>
+                        <a href="{{ route('forms.index') }}">Forms</a>
                         @auth
                             <a href="{{ route('archive.index') }}">Arsip</a>
                         @endauth

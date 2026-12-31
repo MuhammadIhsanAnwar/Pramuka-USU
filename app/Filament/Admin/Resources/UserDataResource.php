@@ -151,6 +151,9 @@ class UserDataResource extends Resource
                 TextColumn::make('education_status')
                     ->label('Status Pendidikan')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
+                TextColumn::make('education_level')
+                    ->label('Jenjang Pendidikan')
+                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
                 TextColumn::make('nim')
                     ->label('NIM')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
@@ -169,6 +172,14 @@ class UserDataResource extends Resource
                     ->limit(30)
                     ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
+                TextColumn::make('job')
+                    ->label('Pekerjaan')
+                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'data-pekerjaan'),
+                TextColumn::make('workplace')
+                    ->label('Instansi Tempat Bekerja')
+                    ->limit(30)
+                    ->wrap()
+                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'data-pekerjaan'),
                 TextColumn::make('father.name')
                     ->label('Nama Ayah')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'orang-tua'),

@@ -4,11 +4,10 @@ namespace App\Filament\Admin\Resources\UserDataResource\Pages;
 
 use App\Enums\RoleName;
 use App\Filament\Admin\Resources\UserDataResource;
-use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListUserData extends ListRecords
 {
@@ -18,6 +17,7 @@ class ListUserData extends ListRecords
     {
         return [
             'biodata' => Tab::make('Biodata')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
+            'data-pekerjaan' => Tab::make('Data Pekerjaan')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'alamat' => Tab::make('Alamat')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'riwayat-pendidikan' => Tab::make('Riwayat Pendidikan')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'orang-tua' => Tab::make('Orang Tua')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),

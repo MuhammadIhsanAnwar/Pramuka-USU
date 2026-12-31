@@ -92,11 +92,11 @@ class PresensiService
 
     protected function storePhoto(PresensiSession $session, User $user, UploadedFile $photo): string
     {
-        $sessionName = Str::slug($session->name ?? $session->agenda?->name ?? 'presensi');
+        $sessionName = Str::slug($session->name ?: $session->agenda?->name ?: 'presensi') ?: 'presensi';
         $userName = Str::slug($user->name ?? $user->id);
         $filename = sprintf('%s.%s', $userName, $photo->extension());
         $folder = sprintf('bukti_presensi/%s', $sessionName);
 
-        return Storage::disk('public')->putFileAs($folder, $photo, $filename);
+        return Storage::disk('public_storage')->putFileAs($folder, $photo, $filename);
     }
 }

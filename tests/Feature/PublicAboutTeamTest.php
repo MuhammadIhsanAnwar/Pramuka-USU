@@ -18,9 +18,9 @@ class PublicAboutTeamTest extends TestCase
     public function test_about_page_groups_active_users_by_unit_and_shows_their_profiles_and_qr_codes(): void
     {
         $members = collect([
-            ['name' => 'Gudep Unit', 'satuan' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-137', 'jabatan' => 'Pembina Gudep'],
-            ['name' => 'Ambalan Unit', 'satuan' => 'Ambalan Soetan Koemala Pontas', 'jabatan' => 'Pradana'],
-            ['name' => 'Racana Unit', 'satuan' => 'Racana Rasuna Said', 'jabatan' => 'Ketua Racana'],
+            ['name' => 'Gudep Unit', 'satuan' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-137', 'nta' => '08-137-001', 'jabatan' => 'Pembina Gudep'],
+            ['name' => 'Ambalan Unit', 'satuan' => 'Ambalan Soetan Koemala Pontas', 'nta' => '08-137-002', 'jabatan' => 'Pradana'],
+            ['name' => 'Racana Unit', 'satuan' => 'Racana Rasuna Said', 'nta' => '08-137-003', 'jabatan' => 'Ketua Racana'],
             ['name' => 'Tamu Pramuka', 'satuan' => null, 'jabatan' => 'Tamu', 'jenis_user' => UserKind::Tamu->value],
         ])->map(fn (array $attributes): User => User::factory()->create([
             ...$attributes,
@@ -71,6 +71,12 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('Racana')
             ->assertSee('Calon Anggota')
             ->assertSee('grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5', false)
+            ->assertSee('NTA: 08-137-001')
+            ->assertSee('NTA: 08-137-002')
+            ->assertSee('NTA: 08-137-003')
+            ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Gugus Depan Gerakan Pramuka Kota Medan 08-137</p>', false)
+            ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Ambalan Soetan Koemala Pontas</p>', false)
+            ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Racana Rasuna Said</p>', false)
             ->assertSee($mabigusMember->name)
             ->assertSee($mabigusMember->jabatan)
             ->assertSee('NTA: '.$mabigusMember->nta)
@@ -240,6 +246,44 @@ class PublicAboutTeamTest extends TestCase
         $this->assertNotFalse($ketuaPosition);
         $this->assertNotFalse($pembinaPosition);
         $this->assertLessThan($pembinaPosition, $ketuaPosition);
+    }
+
+    public function test_gugus_depan_members_are_separated_by_unit_and_display_nta(): void
+    {
+        collect([
+            ['name' => 'Anggota Gudep 137', 'satuan' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-137', 'nta' => '08-137-001'],
+            ['name' => 'Anggota Gudep 138', 'satuan' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-138', 'nta' => '08-138-001'],
+        ])->map(fn (array $attributes): User => User::factory()->create($attributes));
+
+        $qrCodeService = Mockery::mock(MemberQrCodeService::class);
+        $qrCodeService->shouldReceive('generateFor')
+            ->twice()
+            ->andReturnUsing(function (User $member): string {
+                $path = 'qr_profil/member-'.$member->id.'.svg';
+                $member->setAttribute('qr_code_path', $path);
+
+                return $path;
+            });
+        $this->app->instance(MemberQrCodeService::class, $qrCodeService);
+
+        $html = $this->get(route('about', ['kategori' => 'Gugus Depan']))
+            ->assertOk()
+            ->getContent();
+
+        $unit137Position = strpos($html, 'Gugus Depan Gerakan Pramuka Kota Medan 08-137</h4>');
+        $member137Position = strpos($html, 'Anggota Gudep 137');
+        $unit138Position = strpos($html, 'Gugus Depan Gerakan Pramuka Kota Medan 08-138</h4>');
+        $member138Position = strpos($html, 'Anggota Gudep 138');
+
+        $this->assertNotFalse($unit137Position);
+        $this->assertNotFalse($member137Position);
+        $this->assertNotFalse($unit138Position);
+        $this->assertNotFalse($member138Position);
+        $this->assertLessThan($member137Position, $unit137Position);
+        $this->assertLessThan($unit138Position, $member137Position);
+        $this->assertLessThan($member138Position, $unit138Position);
+        $this->assertStringContainsString('NTA: 08-137-001', $html);
+        $this->assertStringContainsString('NTA: 08-138-001', $html);
     }
 
     public function test_mabigus_and_lpk_members_are_ordered_by_position(): void

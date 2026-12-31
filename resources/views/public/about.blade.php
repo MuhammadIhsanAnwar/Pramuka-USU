@@ -149,7 +149,11 @@
                                                     </div>
                                                 @endif
                                             @else
-                                                <p class="mt-1 text-xs leading-5 text-slate-600">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : (filled($member->satuan) ? $member->satuan : 'Tamu') }}</p>
+                                                @if (in_array($category, ['Gugus Depan', 'Ambalan', 'Racana'], true))
+                                                    <p class="mt-1 text-xs leading-5 text-slate-600">NTA: {{ filled($member->nta) ? $member->nta : 'Belum tersedia' }}</p>
+                                                @else
+                                                    <p class="mt-1 text-xs leading-5 text-slate-600">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : (filled($member->satuan) ? $member->satuan : 'Tamu') }}</p>
+                                                @endif
                                                 <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                     @if (filled($member->qr_code_url))
                                                         <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-24 w-24 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 6rem; height: 6rem; flex: 0 0 6rem;">

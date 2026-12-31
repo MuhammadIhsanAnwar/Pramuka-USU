@@ -6,6 +6,7 @@ use App\Enums\UserKind;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
+use App\Models\GoogleForm;
 use App\Models\HistoryPage;
 use App\Models\IncomingLetter;
 use App\Models\MabigusMember;
@@ -208,7 +209,7 @@ class PublicController extends Controller
             })
             ->orderBy('satuan')
             ->orderBy('name')
-            ->get(['id', 'name', 'satuan', 'jabatan', 'avatar_path', 'uuid', 'qr_code_path']);
+            ->get(['id', 'name', 'satuan', 'nta', 'jabatan', 'avatar_path', 'uuid', 'qr_code_path']);
 
         $teamMembers->each(
             fn (User $member) => $memberQrCodeService->generateFor($member),
@@ -461,6 +462,18 @@ class PublicController extends Controller
                 ->orderBy('name')
                 ->get(),
             'selectedCategory' => $selectedCategory,
+        ]);
+    }
+
+    public function formsIndex(): View
+    {
+        return view('public.forms.index', [
+            'siteName' => $this->siteName(),
+            'googleForms' => GoogleForm::query()
+                ->available()
+                ->orderBy('starts_at')
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 

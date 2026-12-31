@@ -104,7 +104,7 @@ class HeregistrationPage extends EditProfile
 
         $rules = [];
 
-        foreach (['Biodata', 'Alamat', 'Riwayat Pendidikan', 'Orang Tua', 'Data Pramuka'] as $section) {
+        foreach (['Biodata', 'Data Pekerjaan', 'Alamat', 'Riwayat Pendidikan', 'Orang Tua', 'Data Pramuka'] as $section) {
             $rules = array_merge($rules, $this->getSectionRules($section, $data));
         }
 
@@ -129,8 +129,10 @@ class HeregistrationPage extends EditProfile
             'whatsapp_number',
             'marital_status',
             'job',
+            'workplace',
             'avatar_path',
             'education_status',
+            'education_level',
             'nim',
             'kampus',
             'fakultas',

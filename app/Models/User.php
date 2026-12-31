@@ -48,9 +48,11 @@ class User extends Authenticatable implements FilamentUser
         'whatsapp_number',
         'marital_status',
         'job',
+        'workplace',
         'avatar_path',
         'address',
         'education_status',
+        'education_level',
         'nim',
         'kampus',
         'fakultas',
@@ -207,6 +209,7 @@ class User extends Authenticatable implements FilamentUser
             'whatsapp_number',
             'marital_status',
             'job',
+            'workplace',
             'avatar_path',
             'education_status',
             'satuan',
@@ -225,7 +228,7 @@ class User extends Authenticatable implements FilamentUser
         }
 
         if (\in_array($this->getAttribute('education_status'), ['Mahasiswa', 'Alumni'], true)) {
-            foreach (['nim', 'kampus', 'fakultas', 'program_studi'] as $field) {
+            foreach (['education_level', 'nim', 'kampus', 'fakultas', 'program_studi'] as $field) {
                 if (! filled($this->{$field})) {
                     return true;
                 }
