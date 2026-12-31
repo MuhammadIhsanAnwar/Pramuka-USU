@@ -4,8 +4,8 @@
     <div class="mt-3 text-xs text-slate-500">Seret penanda atau klik pada peta untuk menetapkan latitude dan longitude.</div>
 </div>
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-sA+e2THo0XJTTQaUakHj2yP5Q0X0w/2RwV+6E1v7kDU=" crossorigin="" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-o9N1j2n1+cp231vPJv9CEwywzjpn3pWBXLE9m+dwYyM=" crossorigin=""></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         if (window.eventAgendaLocationPickerInitialized) {

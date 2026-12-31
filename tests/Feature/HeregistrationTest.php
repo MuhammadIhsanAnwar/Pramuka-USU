@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\UserKind;
+use App\Filament\Admin\Resources\HeregistrationCampaignResource\Pages\CreateHeregistrationCampaign;
+use App\Filament\Admin\Resources\HeregistrationCampaignResource\Pages\ListHeregistrationCampaigns;
 use App\Filament\User\Pages\HeregistrationPage;
 use App\Models\HeregistrationCampaign;
 use App\Models\HeregistrationSubmission;
@@ -58,6 +60,27 @@ class HeregistrationTest extends TestCase
         ]);
 
         $this->assertNull($service->pendingCampaignFor($student->fresh()));
+    }
+
+    public function test_campaign_target_toggle_explains_all_students_and_selected_students_modes(): void
+    {
+        Role::query()->firstOrCreate([
+            'name' => 'Admin',
+            'guard_name' => 'web',
+        ]);
+
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole('Admin');
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(CreateHeregistrationCampaign::class)
+            ->assertSee('Sasaran untuk seluruh Peserta Didik')
+            ->assertSee('Aktif: semua Peserta Didik aktif menjadi sasaran. Nonaktif: pilih akun Peserta Didik tertentu.');
+
+        Livewire::test(ListHeregistrationCampaigns::class)
+            ->assertSee('Buat Jadwal Heregistrasi');
     }
 
     public function test_expired_campaign_deactivates_only_targeted_students_who_did_not_submit(): void

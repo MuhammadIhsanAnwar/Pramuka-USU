@@ -13,7 +13,7 @@ class ListHeregistrationCampaigns extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Buat Heregistrasi'),
+            CreateAction::make()->label('Buat Jadwal Heregistrasi'),
         ];
     }
 }

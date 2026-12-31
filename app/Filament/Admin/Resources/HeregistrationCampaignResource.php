@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Filament\Admin\Resources\Concerns\HasEmailNotificationFields;
 use App\Filament\Admin\Resources\HeregistrationCampaignResource\Pages;
 use App\Models\HeregistrationCampaign;
 use App\Models\User;
@@ -25,6 +26,8 @@ use UnitEnum;
 
 class HeregistrationCampaignResource extends Resource
 {
+    use HasEmailNotificationFields;
+
     protected static ?string $model = HeregistrationCampaign::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
@@ -63,9 +66,10 @@ class HeregistrationCampaignResource extends Resource
                     ->required()
                     ->rules(['after:opens_at']),
                 Toggle::make('target_all')
-                    ->label('Buka untuk seluruh Peserta Didik')
+                    ->label('Sasaran untuk seluruh Peserta Didik')
                     ->default(true)
                     ->live()
+                    ->helperText('Aktif: semua Peserta Didik aktif menjadi sasaran. Nonaktif: pilih akun Peserta Didik tertentu.')
                     ->columnSpanFull(),
                 Select::make('target_user_ids')
                     ->label('Pilih Peserta Didik')
@@ -81,6 +85,7 @@ class HeregistrationCampaignResource extends Resource
                     ->required(fn (Get $get): bool => ! $get('target_all'))
                     ->helperText('Pilih satu atau beberapa akun Peserta Didik yang menjadi sasaran.')
                     ->columnSpanFull(),
+                ...static::emailNotificationFields(),
             ]);
     }
 

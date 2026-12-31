@@ -11,6 +11,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property string $name
+ * @property string $location
+ * @property Carbon|null $starts_at
+ * @property Carbon|null $ends_at
+ */
 class EventAgenda extends Model
 {
     use HasFactory;

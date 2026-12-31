@@ -59,7 +59,7 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
     <link
         rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-sA+e2THo0XJTTQaUakHj2yP5Q0X0w/2RwV+6E1v7kDU="
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin=""
     />
 @endonce
@@ -553,68 +553,6 @@ html.fi .fi-page-content .fi-ta-content-ctn {
 
 html.fi .fi-page-content .fi-ta-content-ctn::-webkit-scrollbar {
   height: 0.65rem;
-}
-</style>
-<style>
-/* Ensure the "Samakan dengan Domisili" toggle shows cream when off and brown when on.
-   Placed here so it loads after Filament CSS and other overrides. */
-.fi-fo-toggle,
-.fi-toggle,
-.filament-forms-toggle,
-.filament-toggle,
-.fi-toggle-track,
-.fi-fo-toggle .fi-toggle-track,
-.filament-toggle .fi-toggle-track,
-.filament-forms-toggle .fi-toggle-track {
-    background-color: #FAF3EB !important; /* cream */
-    color: rgba(0,0,0,0.85) !important;
-    padding: .35rem .6rem !important;
-    border-radius: .5rem !important;
-    border: 1px solid rgba(62,39,26,0.08) !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: .35rem !important;
-}
-
-/* Active state */
-.fi-fo-toggle[aria-checked="true"],
-.fi-toggle[aria-checked="true"],
-.filament-forms-toggle[aria-checked="true"],
-.filament-toggle[aria-checked="true"],
-.fi-toggle-track[aria-checked="true"],
-.fi-fo-toggle[data-state="true"],
-.fi-toggle[data-state="true"],
-.filament-forms-toggle[data-state="true"] {
-    background-color: #3E271A !important; /* brown */
-    color: #fff !important;
-    border-color: transparent !important;
-}
-</style>
-<style>
-/* More specific overrides for Filament toggle button classes to ensure
-   cream when off and brown when on, overriding color utility classes. */
-.fi-toggle,
-.fi-toggle * {
-  background-color: #FAF3EB !important; /* cream */
-  color: rgba(0,0,0,0.85) !important;
-}
-
-/* Active/on state */
-.fi-toggle.fi-toggle-on,
-.fi-toggle.fi-toggle-on *,
-.fi-toggle.fi-toggle-on svg,
-.fi-toggle.fi-toggle-on path {
-  background-color: #3E271A !important; /* brown */
-  color: #fff !important;
-  fill: #fff !important;
-  stroke: #fff !important;
-}
-
-/* Off state explicitly */
-.fi-toggle.fi-toggle-off,
-.fi-toggle.fi-toggle-off * {
-  background-color: #FAF3EB !important;
-  color: rgba(0,0,0,0.85) !important;
 }
 </style>
 <style>

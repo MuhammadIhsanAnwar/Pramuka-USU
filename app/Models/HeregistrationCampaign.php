@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property string $name
+ * @property \Illuminate\Support\Carbon $opens_at
+ * @property \Illuminate\Support\Carbon $deadline_at
+ * @property bool $target_all
+ */
 class HeregistrationCampaign extends Model
 {
     protected $fillable = [
