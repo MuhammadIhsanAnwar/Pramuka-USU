@@ -146,10 +146,10 @@
                                             @endif
                                         </div>
                                         <div class="flex flex-1 flex-col p-4">
-                                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : ($member->jabatan ?: 'Anggota') }}</p>
-                                            <h5 class="mt-1 text-base font-bold text-slate-900">{{ $member->name }}</h5>
+                                            <p class="min-h-8 text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : ($member->jabatan ?: 'Anggota') }}</p>
+                                            <h5 class="mt-1 min-h-20 text-base font-bold text-slate-900">{{ $member->name }}</h5>
                                             @if ($isManualMabigus)
-                                                <p class="mt-1 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
+                                                <p class="mt-1 min-h-5 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
                                                 @if (filled($member->qr_code_url))
                                                     <div class="mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                         <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 4rem; height: 4rem; flex: 0 0 4rem;">
@@ -161,9 +161,9 @@
                                                 @endif
                                             @else
                                                 @if (in_array($category, ['Gugus Depan', 'Ambalan', 'Racana'], true))
-                                                    <p class="mt-1 text-xs leading-5 text-slate-600">NTA: {{ filled($member->nta) ? $member->nta : 'Belum tersedia' }}</p>
+                                                    <p class="mt-1 min-h-5 text-xs leading-5 text-slate-600">NTA: {{ filled($member->nta) ? $member->nta : 'Belum tersedia' }}</p>
                                                 @else
-                                                    <p class="mt-1 text-xs leading-5 text-slate-600">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : (filled($member->satuan) ? $member->satuan : 'Tamu') }}</p>
+                                                    <p class="mt-1 min-h-5 text-xs leading-5 text-slate-600">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : (filled($member->satuan) ? $member->satuan : 'Tamu') }}</p>
                                                 @endif
                                                 <div class="mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                     @if (filled($member->qr_code_url))

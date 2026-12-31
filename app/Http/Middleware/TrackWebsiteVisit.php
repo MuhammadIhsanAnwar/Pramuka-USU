@@ -24,16 +24,16 @@ class TrackWebsiteVisit
             return $response;
         }
 
-        DB::table('website_visits')->insertOrIgnore([
-            'visit_date' => $today,
-            'visit_count' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        DB::table('website_visits')
-            ->where('visit_date', $today)
-            ->increment('visit_count', 1, ['updated_at' => now()]);
+        DB::table('website_visits')->upsert(
+            [[
+                'visit_date' => $today,
+                'visit_count' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]],
+            ['visit_date'],
+            ['visit_count' => DB::raw('visit_count + 1'), 'updated_at' => now()],
+        );
 
         $request->session()->put('public_website_visit_recorded_at', $today);
 

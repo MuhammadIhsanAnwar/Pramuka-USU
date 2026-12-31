@@ -111,7 +111,9 @@ class HeregistrationPage extends EditProfile
         $rules['avatar_path'] = ['required'];
 
         foreach (['country', 'province', 'city', 'district', 'village', 'rt', 'rw', 'postal_code', 'street'] as $field) {
-            $rules['asal_'.$field] = ['required', 'string', 'max:255'];
+            $rules['asal_'.$field] = $field === 'postal_code'
+                ? ['required', 'string', 'regex:/^\\d{5}$/']
+                : ['required', 'string', 'max:255'];
         }
 
         $validated = Validator::make($data, $rules)->validate();

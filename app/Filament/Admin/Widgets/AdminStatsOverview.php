@@ -4,13 +4,10 @@ namespace App\Filament\Admin\Widgets;
 
 use App\Enums\RoleName;
 use App\Enums\UserKind;
-use App\Models\Attendance;
-use App\Models\EventAgenda;
-use App\Models\NewsPost;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Cache;
 
 class AdminStatsOverview extends StatsOverviewWidget
 {
@@ -18,7 +15,7 @@ class AdminStatsOverview extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $counts = [
+        $counts = Cache::remember('dashboard.admin.stats', now()->addMinutes(2), fn (): array => [
             'users' => User::query()
                 ->where('is_active', true)
                 ->whereDoesntHave('roles', fn ($query) => $query->where('name', RoleName::Admin->value))
@@ -42,7 +39,7 @@ class AdminStatsOverview extends StatsOverviewWidget
                 ->where('satuan', 'Ambalan Rasuna Said')
                 ->count(),
             'tamu' => User::query()->where('jenis_user', UserKind::Tamu->value)->count(),
-        ];
+        ]);
 
         return [
             Stat::make('User Aktif', $counts['users']),

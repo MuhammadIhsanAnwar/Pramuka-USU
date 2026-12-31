@@ -297,9 +297,16 @@ class SiteSetting extends Model
         });
 
         static::saved(function (self $setting): void {
+            Cache::forget('public.layout.settings');
+
             if (Str::startsWith($setting->setting_key ?? '', 'home_')) {
                 Cache::forget('public.home.data');
             }
+        });
+
+        static::deleted(static function (): void {
+            Cache::forget('public.layout.settings');
+            Cache::forget('public.home.data');
         });
     }
 }

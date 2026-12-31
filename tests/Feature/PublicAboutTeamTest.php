@@ -23,6 +23,18 @@ class PublicAboutTeamTest extends TestCase
             'avatar_path' => null,
         ]);
 
+        $qrCodeService = Mockery::mock(MemberQrCodeService::class);
+        $qrCodeService->shouldReceive('generateFor')
+            ->once()
+            ->withArgs(fn (User $member): bool => $member->is($user))
+            ->andReturnUsing(static function (User $member): string {
+                $path = 'qr_profil/member-'.$member->id.'.svg';
+                $member->setAttribute('qr_code_path', $path);
+
+                return $path;
+            });
+        $this->app->instance(MemberQrCodeService::class, $qrCodeService);
+
         $this->get(route('about'))
             ->assertOk()
             ->assertSee('aria-label="Foto profil '.$user->name.' belum tersedia"', false)
@@ -90,6 +102,8 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('NTA: 08-137-002')
             ->assertSee('NTA: 08-137-003')
             ->assertSee('flex h-full w-full max-w-64 flex-col', false)
+            ->assertSee('min-h-8', false)
+            ->assertSee('min-h-20', false)
             ->assertSee('mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Gugus Depan Gerakan Pramuka Kota Medan 08-137</p>', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Ambalan Soetan Koemala Pontas</p>', false)
@@ -136,7 +150,7 @@ class PublicAboutTeamTest extends TestCase
         $prospectiveMembersResponse->assertOk()
             ->assertSee('Tamu Pramuka')
             ->assertSee('Calon Anggota')
-            ->assertSee('<p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">Calon Anggota</p>', false);
+            ->assertSee('<p class="min-h-8 text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">Calon Anggota</p>', false);
     }
 
     public function test_manual_about_team_tables_are_removed_by_migration(): void

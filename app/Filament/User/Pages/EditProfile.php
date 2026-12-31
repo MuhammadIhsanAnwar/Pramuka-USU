@@ -3,6 +3,8 @@
 namespace App\Filament\User\Pages;
 
 use App\Models\User;
+use App\Services\PostalCodeLookupService;
+use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -17,6 +19,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +35,9 @@ class EditProfile extends BaseEditProfile
     protected string $view = 'filament.user.pages.edit-profile';
 
     public string $activeProfileTab = 'biodata';
+
+    /** @var array<string, array<int, array{id: string, village: string, district: string, city: string, province: string}>> */
+    public array $postalCodeResults = [];
 
     private const TITLE_CASE_PROFILE_FIELDS = [
         'name',
@@ -94,9 +100,8 @@ class EditProfile extends BaseEditProfile
                                         Grid::make(2)
                                             ->schema([
                                                 TextInput::make('data.name')
-                                                    ->label('Nama')
-                                                    ->disabled()
-                                                    ->helperText('Nama hanya bisa diubah oleh admin')
+                                                    ->label('Nama dan Gelar')
+                                                    ->required()
                                                     ->maxLength(255),
                                                 TextInput::make('data.nickname')
                                                     ->label('Nama Panggilan')
@@ -212,16 +217,8 @@ class EditProfile extends BaseEditProfile
                                                         $set('data.asal_rw', $state);
                                                     }
                                                 }),
-                                            TextInput::make('data.domisili_postal_code')
-                                                ->label('Kode Pos')
-                                                ->placeholder('Contoh: 20153')
-                                                ->maxLength(10)
-                                                ->reactive()
-                                                ->afterStateUpdated(function (callable $set, $state, callable $get) {
-                                                    if ($get('data.same_as_domisili')) {
-                                                        $set('data.asal_postal_code', $state);
-                                                    }
-                                                }),
+                                            $this->postalCodeInput('domisili'),
+                                            $this->postalCodeChoice('domisili'),
                                         ]),
                                         TextInput::make('data.domisili_street')
                                             ->label('Jalan')
@@ -284,11 +281,8 @@ class EditProfile extends BaseEditProfile
                                                 ->placeholder('Contoh: 002/000')
                                                 ->maxLength(10)
                                                 ->disabled(fn (Get $get): bool => $get('data.same_as_domisili')),
-                                            TextInput::make('data.asal_postal_code')
-                                                ->label('Kode Pos')
-                                                ->placeholder('Contoh: 20153')
-                                                ->maxLength(10)
-                                                ->disabled(fn (Get $get): bool => $get('data.same_as_domisili')),
+                                            $this->postalCodeInput('asal'),
+                                            $this->postalCodeChoice('asal'),
                                         ]),
                                         TextInput::make('data.asal_street')
                                             ->label('Jalan')
@@ -406,6 +400,132 @@ class EditProfile extends BaseEditProfile
      * Save only the fields from the active tab section.
      * Called from Alpine.js via $wire.saveSection(tabName).
      */
+    private function postalCodeInput(string $prefix): TextInput
+    {
+        return TextInput::make("data.{$prefix}_postal_code")
+            ->label('Kode Pos')
+            ->placeholder('Masukkan 5 digit kode pos')
+            ->minLength(5)
+            ->maxLength(5)
+            ->rule('regex:/^\\d{5}$/')
+            ->helperText('Wilayah dicari otomatis setelah 5 digit. Anda juga bisa menekan tombol cari.')
+            ->live(debounce: 500)
+            ->suffixAction(
+                Action::make('lookupPostalCode')
+                    ->label('Cari wilayah')
+                    ->icon('heroicon-m-magnifying-glass')
+                    ->tooltip('Cari wilayah berdasarkan kode pos')
+                    ->action(fn (Get $get, Set $set) => $this->lookupPostalCode($prefix, $get("data.{$prefix}_postal_code"), $set, $get)),
+            )
+            ->afterStateUpdated(function (?string $state, Get $get, Set $set) use ($prefix): void {
+                $this->postalCodeResults[$prefix] = [];
+
+                if ($prefix === 'asal' && $get('data.same_as_domisili')) {
+                    return;
+                }
+
+                if ($prefix === 'domisili' && $get('data.same_as_domisili')) {
+                    $set('data.asal_postal_code', $state);
+                }
+
+                if (preg_match('/^\\d{5}$/D', (string) $state) === 1) {
+                    $this->lookupPostalCode($prefix, $state, $set, $get);
+                }
+            })
+            ->disabled(fn (Get $get): bool => $prefix === 'asal' && (bool) $get('data.same_as_domisili'));
+    }
+
+    private function postalCodeChoice(string $prefix): Select
+    {
+        return Select::make("data.{$prefix}_postal_code_village_choice")
+            ->label('Pilih Kelurahan / Desa')
+            ->placeholder('Pilih wilayah yang sesuai')
+            ->options(fn (): array => collect($this->postalCodeResults[$prefix] ?? [])
+                ->mapWithKeys(fn (array $row): array => [
+                    $row['id'] => "{$row['village']} — {$row['district']}, {$row['city']}, {$row['province']}",
+                ])
+                ->all())
+            ->searchable()
+            ->visible(fn (): bool => count($this->postalCodeResults[$prefix] ?? []) > 1)
+            ->disabled(fn (Get $get): bool => $prefix === 'asal' && (bool) $get('data.same_as_domisili'))
+            ->live()
+            ->afterStateUpdated(function (?string $state, Get $get, Set $set) use ($prefix): void {
+                $match = collect($this->postalCodeResults[$prefix] ?? [])
+                    ->first(fn (array $row): bool => $row['id'] === (string) $state);
+
+                if ($match === null) {
+                    return;
+                }
+
+                $this->applyPostalCodeResult($prefix, $match, $set, $get);
+            });
+    }
+
+    private function lookupPostalCode(string $prefix, ?string $postalCode, Set $set, Get $get): void
+    {
+        if (preg_match('/^\\d{5}$/D', (string) $postalCode) !== 1) {
+            Notification::make()
+                ->title('Kode pos harus terdiri dari 5 digit angka.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->postalCodeResults[$prefix] = [];
+
+        if ($prefix === 'domisili' && $get('data.same_as_domisili')) {
+            $set('data.asal_postal_code', $postalCode);
+        }
+
+        $results = app(PostalCodeLookupService::class)->lookup($postalCode);
+
+        if ($results === null) {
+            Notification::make()
+                ->title('Layanan pencarian kode pos sedang tidak tersedia. Silakan isi wilayah secara manual.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        if ($results === []) {
+            Notification::make()
+                ->title('Kode pos tidak ditemukan. Silakan isi wilayah secara manual.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        if (count($results) > 1) {
+            $this->postalCodeResults[$prefix] = $results;
+
+            Notification::make()
+                ->title('Kode pos memiliki beberapa kelurahan/desa. Pilih wilayah yang sesuai.')
+                ->info()
+                ->send();
+
+            return;
+        }
+
+        $this->applyPostalCodeResult($prefix, $results[0], $set, $get);
+    }
+
+    /** @param array{id: string, village: string, district: string, city: string, province: string} $result */
+    private function applyPostalCodeResult(string $prefix, array $result, Set $set, Get $get): void
+    {
+        foreach ([$prefix, ...($prefix === 'domisili' && $get('data.same_as_domisili') ? ['asal'] : [])] as $target) {
+            $set("data.{$target}_country", 'Indonesia');
+            $set("data.{$target}_village", $result['village']);
+            $set("data.{$target}_district", $result['district']);
+            $set("data.{$target}_city", $result['city']);
+            $set("data.{$target}_province", $result['province']);
+            $set("data.{$target}_postal_code_village_choice", null);
+            $this->postalCodeResults[$target] = [];
+        }
+    }
+
     public function saveSection(?string $tab = null): void
     {
         $tab = Str::slug($tab ?? $this->activeProfileTab);
@@ -685,6 +805,7 @@ class EditProfile extends BaseEditProfile
         switch ($section) {
             case 'Biodata':
                 $rules = [
+                    'name' => ['required', 'string', 'max:255'],
                     'nickname' => ['nullable', 'string', 'max:255'],
                     'birth_place' => ['required', 'string', 'max:255'],
                     'birth_date' => ['required', 'date'],
@@ -715,7 +836,7 @@ class EditProfile extends BaseEditProfile
                     'domisili_village' => ['required', 'string', 'max:255'],
                     'domisili_rt' => ['required', 'string', 'max:10'],
                     'domisili_rw' => ['required', 'string', 'max:10'],
-                    'domisili_postal_code' => ['required', 'string', 'max:10'],
+                    'domisili_postal_code' => ['required', 'string', 'regex:/^\\d{5}$/'],
                     'domisili_street' => ['required', 'string', 'max:255'],
                     'asal_country' => ['nullable', 'string', 'max:255'],
                     'asal_province' => ['nullable', 'string', 'max:255'],
@@ -724,7 +845,7 @@ class EditProfile extends BaseEditProfile
                     'asal_village' => ['nullable', 'string', 'max:255'],
                     'asal_rt' => ['nullable', 'string', 'max:10'],
                     'asal_rw' => ['nullable', 'string', 'max:10'],
-                    'asal_postal_code' => ['nullable', 'string', 'max:10'],
+                    'asal_postal_code' => ['nullable', 'string', 'regex:/^\\d{5}$/'],
                     'asal_street' => ['nullable', 'string', 'max:255'],
                 ];
                 break;
@@ -794,7 +915,7 @@ class EditProfile extends BaseEditProfile
     {
         if (! isset($data['data']) || ! is_array($data['data'])) {
             $fields = [
-                'name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type',
+                'name', 'nickname', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type',
                 'hobby', 'siblings_count', 'whatsapp_number', 'marital_status', 'job', 'workplace',
                 'domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street',
                 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street',

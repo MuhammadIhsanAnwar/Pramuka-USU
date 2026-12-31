@@ -3,8 +3,8 @@
 namespace App\Filament\Admin\Widgets;
 
 use App\Models\Attendance;
-use Illuminate\Support\Facades\Cache;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
 
 class AttendanceChartWidget extends ChartWidget
 {
@@ -17,15 +17,37 @@ class AttendanceChartWidget extends ChartWidget
 
     protected function getData(): array
     {
-        return Cache::remember('dashboard.admin.attendance-chart', now()->addMinutes(10), function (): array {
+        return Cache::remember('dashboard.admin.attendance-chart.'.now()->year, now()->addMinutes(10), function (): array {
             $labels = [];
+            $columns = [];
+            $bindings = [];
+            $yearStart = now()->startOfYear();
+
+            for ($month = 1; $month <= 12; $month++) {
+                $labels[] = date('M', mktime(0, 0, 0, $month, 1));
+                $from = $yearStart->copy()->addMonths($month - 1);
+                $until = $from->copy()->addMonth();
+
+                foreach (['hadir', 'terlambat'] as $status) {
+                    $alias = $status === 'hadir' ? 'present' : 'late';
+                    $columns[] = "SUM(CASE WHEN status = ? AND scanned_at >= ? AND scanned_at < ? THEN 1 ELSE 0 END) AS {$alias}_{$month}";
+                    array_push($bindings, $status, $from, $until);
+                }
+            }
+
+            $totals = Attendance::query()
+                ->whereIn('status', ['hadir', 'terlambat'])
+                ->where('scanned_at', '>=', $yearStart)
+                ->where('scanned_at', '<', $yearStart->copy()->addYear())
+                ->selectRaw(implode(', ', $columns), $bindings)
+                ->first();
+
             $presentData = [];
             $lateData = [];
 
             for ($month = 1; $month <= 12; $month++) {
-                $labels[] = date('M', mktime(0, 0, 0, $month, 1));
-                $presentData[] = Attendance::query()->whereMonth('scanned_at', $month)->whereYear('scanned_at', now()->year)->where('status', 'hadir')->count();
-                $lateData[] = Attendance::query()->whereMonth('scanned_at', $month)->whereYear('scanned_at', now()->year)->where('status', 'terlambat')->count();
+                $presentData[] = (int) ($totals?->{"present_{$month}"} ?? 0);
+                $lateData[] = (int) ($totals?->{"late_{$month}"} ?? 0);
             }
 
             return [

@@ -58,6 +58,46 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->assertSame('Membaca Novel', $user->fresh()->hobby);
     }
 
+    public function test_user_can_edit_name_without_changing_other_profile_data(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Nama Sebelumnya',
+            'nickname' => 'Panggilan',
+            'birth_place' => 'Medan',
+            'birth_date' => '2000-01-01',
+            'gender' => 'Laki-laki',
+            'religion' => 'Islam',
+            'blood_type' => 'O',
+            'hobby' => 'Membaca',
+            'siblings_count' => 2,
+            'whatsapp_number' => '081234567890',
+            'marital_status' => 'Belum Kawin',
+            'avatar_path' => 'foto_profil/nama-sebelumnya.jpg',
+            'satuan' => 'Ambalan Soetan Koemala Pontas',
+        ]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->assertSee('Nama dan Gelar')
+            ->fillForm([
+                'data' => [
+                    'name' => 'Prof. Dr. Nama Baru',
+                ],
+            ], 'form')
+            ->call('saveSection', 'biodata')
+            ->assertHasNoErrors();
+
+        $user = $user->fresh();
+
+        $this->assertSame('Prof. Dr. Nama Baru', $user->name);
+        $this->assertSame('Panggilan', $user->nickname);
+        $this->assertSame('Medan', $user->birth_place);
+        $this->assertSame('081234567890', $user->whatsapp_number);
+        $this->assertSame('foto_profil/nama-sebelumnya.jpg', $user->avatar_path);
+        $this->assertSame('Ambalan Soetan Koemala Pontas', $user->satuan);
+    }
+
     public function test_user_can_save_work_and_workplace_in_the_work_profile_section(): void
     {
         $user = User::factory()->create(['is_active' => true]);

@@ -3,8 +3,8 @@
 namespace App\Filament\Admin\Widgets;
 
 use App\Models\NewsPost;
-use Illuminate\Support\Facades\Cache;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
 
 class NewsMonthlyChartWidget extends ChartWidget
 {
@@ -17,13 +17,30 @@ class NewsMonthlyChartWidget extends ChartWidget
 
     protected function getData(): array
     {
-        return Cache::remember('dashboard.admin.news-chart', now()->addMinutes(10), function (): array {
+        return Cache::remember('dashboard.admin.news-chart.'.now()->year, now()->addMinutes(10), function (): array {
             $labels = [];
-            $data = [];
+            $columns = [];
+            $bindings = [];
+            $yearStart = now()->startOfYear();
 
             for ($month = 1; $month <= 12; $month++) {
                 $labels[] = date('M', mktime(0, 0, 0, $month, 1));
-                $data[] = NewsPost::query()->whereMonth('published_at', $month)->whereYear('published_at', now()->year)->published()->count();
+                $from = $yearStart->copy()->addMonths($month - 1);
+                $until = $from->copy()->addMonth();
+                $columns[] = "SUM(CASE WHEN published_at >= ? AND published_at < ? THEN 1 ELSE 0 END) AS month_{$month}";
+                array_push($bindings, $from, $until);
+            }
+
+            $totals = NewsPost::query()
+                ->published()
+                ->where('published_at', '>=', $yearStart)
+                ->where('published_at', '<', $yearStart->copy()->addYear())
+                ->selectRaw(implode(', ', $columns), $bindings)
+                ->first();
+            $data = [];
+
+            for ($month = 1; $month <= 12; $month++) {
+                $data[] = (int) ($totals?->{"month_{$month}"} ?? 0);
             }
 
             return [

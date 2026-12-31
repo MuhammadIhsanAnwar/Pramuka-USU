@@ -4,6 +4,10 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\RoleName;
+use App\Http\Responses\FilamentLogoutResponse;
+use App\Http\Responses\LoginResponse as AppLoginResponse;
+use App\Http\Responses\LogoutResponse as AppLogoutResponse;
+use App\Http\Responses\PasswordResetResponse as AppPasswordResetResponse;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
 use App\Models\NewsPost;
@@ -12,31 +16,27 @@ use App\Models\User;
 use App\Observers\EventAgendaObserver;
 use App\Observers\GalleryObserver;
 use App\Observers\NewsPostObserver;
-use Illuminate\Support\Facades\View;
-use Illuminate\Cache\RateLimiting\Limit;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponseContract;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
+use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Fortify;
-use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
-use App\Http\Responses\PasswordResetResponse as AppPasswordResetResponse;
-use App\Http\Responses\LoginResponse as AppLoginResponse;
-use App\Http\Responses\LogoutResponse as AppLogoutResponse;
-use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponseContract;
-use App\Http\Responses\FilamentLogoutResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -105,23 +105,17 @@ class AppServiceProvider extends ServiceProvider
         Fortify::resetPasswordView('auth.passwords.reset');
 
         View::composer('layouts.public', static function ($view): void {
-            $footerEmailSetting = SiteSetting::query()
-                ->where('setting_key', 'contact_email')
-                ->first();
+            $settings = Cache::remember('public.layout.settings', now()->addMinutes(10), static function (): array {
+                return SiteSetting::query()
+                    ->whereIn('setting_key', ['contact_email', 'footer_social_links'])
+                    ->get(['setting_key', 'setting_value'])
+                    ->mapWithKeys(fn (SiteSetting $setting): array => [$setting->setting_key => $setting->value])
+                    ->all();
+            });
 
-            $footerEmail = $footerEmailSetting?->value;
-            if (is_array($footerEmail)) {
-                $footerEmail = $footerEmail[0] ?? null;
-            }
-
-            $footerSocialLinksSetting = SiteSetting::query()
-                ->where('setting_key', 'footer_social_links')
-                ->first();
-
-            $footerSocialLinks = $footerSocialLinksSetting?->value;
-            if (! is_array($footerSocialLinks)) {
-                $footerSocialLinks = [];
-            }
+            $footerEmail = $settings['contact_email'] ?? null;
+            $footerEmail = is_array($footerEmail) ? ($footerEmail[0] ?? null) : $footerEmail;
+            $footerSocialLinks = $settings['footer_social_links'] ?? [];
 
             $view->with([
                 'footerEmail' => $footerEmail ?? 'pramuka@usu.ac.id',
@@ -130,7 +124,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::lower($request->input(Fortify::username()) . '|' . $request->ip());
+            $throttleKey = Str::lower($request->input(Fortify::username()).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

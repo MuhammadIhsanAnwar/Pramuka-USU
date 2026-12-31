@@ -13,6 +13,7 @@ use App\Services\HeregistrationService;
 use DateTimeInterface;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -142,6 +143,10 @@ class HeregistrationTest extends TestCase
 
     public function test_student_can_submit_all_required_profile_sections_for_an_open_campaign(): void
     {
+        Http::fake([
+            'kodepos.api.hizb.or.id/api/v1/postal-codes/20153' => Http::response(['data' => []]),
+        ]);
+
         $student = User::factory()->create([
             'jenis_user' => UserKind::PesertaDidik->value,
             'is_active' => true,
