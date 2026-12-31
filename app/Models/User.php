@@ -34,6 +34,7 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $fillable = [
         'name',
+        'nickname',
         'email',
         'password',
         'jenis_user',
@@ -295,7 +296,14 @@ class User extends Authenticatable implements FilamentUser
     protected function name(): Attribute
     {
         return Attribute::make(
-            set: static fn (string $value): string => trim($value),
+            set: static function (string $value): string {
+                $value = trim($value);
+                $lowercaseValue = Str::lower($value);
+
+                return $value === Str::upper($value) && $value !== $lowercaseValue
+                    ? Str::title($lowercaseValue)
+                    : $value;
+            },
         );
     }
 

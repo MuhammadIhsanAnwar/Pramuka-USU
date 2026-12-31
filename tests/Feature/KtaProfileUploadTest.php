@@ -81,7 +81,6 @@ class KtaProfileUploadTest extends TestCase
                     'blood_type' => 'O',
                     'hobby' => 'Membaca',
                     'siblings_count' => 1,
-                    'phone' => '081234567890',
                     'whatsapp_number' => '081234567890',
                     'marital_status' => 'Belum Kawin',
                 ],

@@ -33,6 +33,39 @@ class EditProfile extends BaseEditProfile
 
     public string $activeProfileTab = 'biodata';
 
+    private const TITLE_CASE_PROFILE_FIELDS = [
+        'name',
+        'nickname',
+        'birth_place',
+        'hobby',
+        'job',
+        'workplace',
+        'domisili_country',
+        'domisili_province',
+        'domisili_city',
+        'domisili_district',
+        'domisili_village',
+        'domisili_street',
+        'asal_country',
+        'asal_province',
+        'asal_city',
+        'asal_district',
+        'asal_village',
+        'asal_street',
+        'kampus',
+        'fakultas',
+        'program_studi',
+        'father_name',
+        'father_address',
+        'mother_name',
+        'mother_address',
+        'guardian_name',
+        'guardian_status',
+        'guardian_address',
+        'jabatan',
+        'nama_omantaru',
+    ];
+
     private const PROFILE_TAB_SECTIONS = [
         'biodata' => 'Biodata',
         'alamat' => 'Alamat',
@@ -65,6 +98,10 @@ class EditProfile extends BaseEditProfile
                                                     ->disabled()
                                                     ->helperText('Nama hanya bisa diubah oleh admin')
                                                     ->maxLength(255),
+                                                TextInput::make('data.nickname')
+                                                    ->label('Nama Panggilan')
+                                                    ->placeholder('Contoh: Budi')
+                                                    ->maxLength(255),
                                                 TextInput::make('data.email')
                                                     ->label('Email')
                                                     ->email()
@@ -78,7 +115,6 @@ class EditProfile extends BaseEditProfile
                                                 Select::make('data.blood_type')->label('Golongan Darah')->options(['A' => 'A', 'B' => 'B', 'AB' => 'AB', 'O' => 'O', '-' => 'Tidak Tahu']),
                                                 TextInput::make('data.hobby')->label('Hobi')->placeholder('Contoh: Memasak')->maxLength(255),
                                                 TextInput::make('data.siblings_count')->label('Jumlah Saudara')->placeholder('Contoh: 5')->numeric(),
-                                                TextInput::make('data.phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->tel()->maxLength(30),
                                                 TextInput::make('data.whatsapp_number')->label('Nomor WhatsApp')->placeholder('Contoh: 081234567890')->tel()->maxLength(30),
                                                 Select::make('data.marital_status')->label('Status Perkawinan')->options(['Belum Kawin' => 'Belum Kawin', 'Kawin' => 'Kawin', 'Duda' => 'Duda', 'Janda' => 'Janda']),
                                                 FileUpload::make('avatar_path')
@@ -307,6 +343,7 @@ class EditProfile extends BaseEditProfile
                                 Section::make('Pramuka')->schema([
                                     Select::make('data.satuan')->label('Satuan')->options([
                                         'Majelis Pembimbing Gugus Depan Gerakan Pramuka Kota Medan 08-137 dan 08-138' => 'Majelis Pembimbing Gugus Depan Gerakan Pramuka Kota Medan 08-137 dan 08-138',
+                                        'Lembaga Pemeriksa Keuangan Gugus Depan' => 'Lembaga Pemeriksa Keuangan Gugus Depan',
                                         'Gugus Depan Gerakan Pramuka Kota Medan 08-137' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-137',
                                         'Gugus Depan Gerakan Pramuka Kota Medan 08-138' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-138',
                                         'Racana Soetan Koemala Pontas' => 'Racana Soetan Koemala Pontas',
@@ -441,7 +478,7 @@ class EditProfile extends BaseEditProfile
 
         // ---- OTHER SECTIONS ----
         $map = [
-            'Biodata' => ['name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type', 'hobby', 'siblings_count', 'phone', 'whatsapp_number', 'marital_status', 'avatar_path'],
+            'Biodata' => ['name', 'nickname', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type', 'hobby', 'siblings_count', 'whatsapp_number', 'marital_status', 'avatar_path'],
             'Data Pekerjaan' => ['job', 'workplace'],
             'Alamat' => ['domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street', 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street', 'same_as_domisili'],
             'Riwayat Pendidikan' => ['education_status', 'education_sarjana', 'education_magister', 'education_doktor', 'education_profesi'],
@@ -492,6 +529,8 @@ class EditProfile extends BaseEditProfile
         }
         unset($sectionData['same_as_domisili']);
 
+        $sectionData = $this->capitalizeAllCapsProfileText($sectionData);
+
         if ($section === 'Alamat' || $section === 'Orang Tua') {
             DB::transaction(function () use ($section, $sectionData, $user): void {
                 if ($section === 'Alamat') {
@@ -514,6 +553,29 @@ class EditProfile extends BaseEditProfile
         }
 
         Notification::make()->title('Berhasil disimpan')->success()->send();
+    }
+
+    private function capitalizeAllCapsProfileText(array $data): array
+    {
+        foreach ($data as $field => $value) {
+            if (is_array($value)) {
+                $data[$field] = $this->capitalizeAllCapsProfileText($value);
+
+                continue;
+            }
+
+            if (! is_string($value) || ! in_array($field, self::TITLE_CASE_PROFILE_FIELDS, true)) {
+                continue;
+            }
+
+            $lowercaseValue = Str::lower($value);
+
+            if ($value === Str::upper($value) && $value !== $lowercaseValue) {
+                $data[$field] = Str::title($lowercaseValue);
+            }
+        }
+
+        return $data;
     }
 
     protected function saveAddresses(User $user, array $data): void
@@ -623,6 +685,7 @@ class EditProfile extends BaseEditProfile
         switch ($section) {
             case 'Biodata':
                 $rules = [
+                    'nickname' => ['nullable', 'string', 'max:255'],
                     'birth_place' => ['required', 'string', 'max:255'],
                     'birth_date' => ['required', 'date'],
                     'gender' => ['required', 'string'],
@@ -630,7 +693,6 @@ class EditProfile extends BaseEditProfile
                     'blood_type' => ['required', 'string'],
                     'hobby' => ['required', 'string', 'max:255'],
                     'siblings_count' => ['required', 'numeric'],
-                    'phone' => ['required', 'string', 'max:30'],
                     'whatsapp_number' => ['required', 'string', 'max:30'],
                     'marital_status' => ['required', 'string'],
                     'avatar_path' => ['nullable'],
@@ -733,7 +795,7 @@ class EditProfile extends BaseEditProfile
         if (! isset($data['data']) || ! is_array($data['data'])) {
             $fields = [
                 'name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type',
-                'hobby', 'siblings_count', 'phone', 'whatsapp_number', 'marital_status', 'job', 'workplace',
+                'hobby', 'siblings_count', 'whatsapp_number', 'marital_status', 'job', 'workplace',
                 'domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street',
                 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street',
                 'same_as_domisili', 'education_status',

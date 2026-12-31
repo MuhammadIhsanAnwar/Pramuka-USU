@@ -29,6 +29,35 @@ class ProfileWorkAndEducationTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('user'));
     }
 
+    public function test_user_can_save_nickname_in_biodata(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->fillForm([
+                'data' => [
+                    'nickname' => 'BUDI AZIZ',
+                    'birth_place' => 'KOTA MEDAN',
+                    'birth_date' => '2000-01-01',
+                    'gender' => 'Laki-laki',
+                    'religion' => 'Islam',
+                    'blood_type' => 'O',
+                    'hobby' => 'Membaca Novel',
+                    'siblings_count' => 2,
+                    'whatsapp_number' => '081234567890',
+                    'marital_status' => 'Belum Kawin',
+                ],
+            ], 'form')
+            ->call('saveSection', 'biodata')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Budi Aziz', $user->fresh()->nickname);
+        $this->assertSame('Kota Medan', $user->fresh()->birth_place);
+        $this->assertSame('Membaca Novel', $user->fresh()->hobby);
+    }
+
     public function test_user_can_save_work_and_workplace_in_the_work_profile_section(): void
     {
         $user = User::factory()->create(['is_active' => true]);
@@ -52,6 +81,30 @@ class ProfileWorkAndEducationTest extends TestCase
         ]);
     }
 
+    public function test_user_can_select_lpk_as_their_unit(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->fillForm([
+                'data' => [
+                    'satuan' => 'Lembaga Pemeriksa Keuangan Gugus Depan',
+                    'jabatan' => 'Anggota LPK',
+                    'nta' => '08-137-004',
+                    'tahun_masuk_pramuka_usu' => 2026,
+                    'nama_omantaru' => 'Widantara',
+                    'golongan' => 'Pembina',
+                    'tingkatan' => 'KMD',
+                ],
+            ], 'form')
+            ->call('saveSection', 'data-pramuka')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Lembaga Pemeriksa Keuangan Gugus Depan', $user->fresh()->satuan);
+    }
+
     public function test_user_can_save_multiple_education_histories_by_level(): void
     {
         $user = User::factory()->create(['is_active' => true]);
@@ -65,8 +118,8 @@ class ProfileWorkAndEducationTest extends TestCase
                     'education_sarjana' => [
                         [
                             'nim' => '123456789',
-                            'kampus' => 'Universitas Sumatera Utara',
-                            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+                            'kampus' => 'UNIVERSITAS SUMATERA UTARA',
+                            'fakultas' => 'ILMU SOSIAL DAN ILMU POLITIK',
                             'program_studi' => 'Sosiologi',
                         ],
                     ],
@@ -88,6 +141,7 @@ class ProfileWorkAndEducationTest extends TestCase
             'user_id' => $user->getKey(),
             'education_level' => 'Sarjana',
             'nim' => '123456789',
+            'kampus' => 'Universitas Sumatera Utara',
             'program_studi' => 'Sosiologi',
         ]);
         $this->assertDatabaseHas('user_educations', [
@@ -136,6 +190,11 @@ class ProfileWorkAndEducationTest extends TestCase
             ->set('activeProfileTab', 'data-pekerjaan')
             ->assertSee('Pekerjaan')
             ->assertSee('Instansi Tempat Bekerja')
+            ->set('activeProfileTab', 'biodata')
+            ->assertDontSee('Nomor Telepon')
+            ->assertSee('Nomor WhatsApp')
+            ->set('activeProfileTab', 'data-pramuka')
+            ->assertSee('Lembaga Pemeriksa Keuangan Gugus Depan')
             ->set('activeProfileTab', 'riwayat-pendidikan')
             ->assertSee('Pendidikan Sarjana')
             ->assertSee('Pendidikan Magister')

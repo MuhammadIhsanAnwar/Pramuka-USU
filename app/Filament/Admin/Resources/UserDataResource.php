@@ -87,8 +87,8 @@ class UserDataResource extends Resource
                     ->label('Nomor WhatsApp')
                     ->searchable()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'biodata'),
-                TextColumn::make('phone')
-                    ->label('Nomor Telepon')
+                TextColumn::make('nickname')
+                    ->label('Nama Panggilan')
                     ->searchable()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'biodata'),
                 TextColumn::make('gender')

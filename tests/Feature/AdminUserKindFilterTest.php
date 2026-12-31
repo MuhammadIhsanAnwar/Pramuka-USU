@@ -51,6 +51,15 @@ class AdminUserKindFilterTest extends TestCase
             ->assertCanNotSeeTableRecords([$pesertaDidik]);
     }
 
+    public function test_all_caps_user_name_is_saved_in_title_case_without_changing_mixed_case(): void
+    {
+        $normalizedName = User::factory()->create(['name' => 'BUDI AZIZ']);
+        $mixedCaseName = User::factory()->create(['name' => 'van der Sar']);
+
+        $this->assertSame('Budi Aziz', $normalizedName->name);
+        $this->assertSame('van der Sar', $mixedCaseName->name);
+    }
+
     public function test_legacy_purna_accounts_are_labeled_alumni_in_the_users_table(): void
     {
         $alumni = User::factory()->create(['jenis_user' => UserKind::Purna->value]);
@@ -96,6 +105,21 @@ class AdminUserKindFilterTest extends TestCase
             ->filterTable('jenis_user', UserKind::PesertaDidik->value)
             ->assertCanSeeTableRecords([$pesertaDidik])
             ->assertCanNotSeeTableRecords([$pembina]);
+    }
+
+    public function test_user_data_biodata_table_displays_nickname(): void
+    {
+        $user = User::factory()->create([
+            'is_active' => true,
+            'nickname' => 'Budi',
+        ]);
+
+        Livewire::test(ListUserData::class)
+            ->set('activeTab', 'biodata')
+            ->assertTableColumnExists('nickname')
+            ->assertCanSeeTableRecords([$user])
+            ->assertSee('Budi')
+            ->assertDontSee('Nomor Telepon');
     }
 
     public function test_user_data_table_images_open_their_source_files_in_new_tabs(): void
