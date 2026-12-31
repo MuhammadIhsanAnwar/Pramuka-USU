@@ -33,7 +33,9 @@ class ArchiveFolder extends Model
     protected static function booted(): void
     {
         static::deleting(function (ArchiveFolder $folder): void {
-            Storage::disk('public')->delete($folder->files ?? []);
+            foreach (['public_storage', 'public'] as $disk) {
+                Storage::disk($disk)->delete($folder->files ?? []);
+            }
         });
     }
 }

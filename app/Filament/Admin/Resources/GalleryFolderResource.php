@@ -16,6 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class GalleryFolderResource extends Resource
@@ -79,23 +80,27 @@ class GalleryFolderResource extends Resource
                 Action::make('uploadImages')
                     ->label('Tambah Foto')
                     ->icon('heroicon-o-arrow-up-tray')
-                    ->schema([
-                        FileUpload::make('images')
-                            ->label('Foto')
-                            ->image()
-                            ->multiple()
-                            ->reorderable()
-                            ->directory('galeri')
-                            ->disk('public')
-                            ->visibility('public')
-                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                            ->maxSize(4096)
-                            ->maxFiles(100)
-                            ->required(),
-                        Textarea::make('description')
-                            ->label('Deskripsi')
-                            ->rows(3),
-                    ])
+                    ->schema(static function (GalleryFolder $record): array {
+                        $directory = 'galeri/'.(Str::slug($record->name) ?: 'folder-'.$record->getKey());
+
+                        return [
+                            FileUpload::make('images')
+                                ->label('Foto')
+                                ->image()
+                                ->multiple()
+                                ->reorderable()
+                                ->directory($directory)
+                                ->disk('public_storage')
+                                ->visibility('public')
+                                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                                ->maxSize(4096)
+                                ->maxFiles(100)
+                                ->required(),
+                            Textarea::make('description')
+                                ->label('Deskripsi')
+                                ->rows(3),
+                        ];
+                    })
                     ->action(function (GalleryFolder $record, array $data): void {
                         $imageNumber = $record->images()->count() + 1;
 

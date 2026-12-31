@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\GalleryResource\Pages;
 use App\Models\Gallery;
+use App\Models\GalleryFolder;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -13,11 +14,14 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class GalleryResource extends Resource
@@ -62,8 +66,15 @@ class GalleryResource extends Resource
                     ->label('Foto')
                     ->image()
                     ->required()
-                    ->directory('galeri')
-                    ->disk('public')
+                    ->directory(static function (Get $get): string {
+                        $folderName = filled($folderId = $get('gallery_folder_id'))
+                            ? GalleryFolder::query()->whereKey($folderId)->value('name')
+                            : null;
+                        $name = $folderName ?: $get('album') ?: $get('title') ?: 'umum';
+
+                        return 'galeri/'.(Str::slug((string) $name) ?: 'umum');
+                    })
+                    ->disk('public_storage')
                     ->visibility('public')
                     ->maxSize(4096),
                 Textarea::make('description')
@@ -79,6 +90,9 @@ class GalleryResource extends Resource
             ->columns([
                 ImageColumn::make('image_path')
                     ->label('Foto')
+                    ->disk(static fn (Gallery $record): string => filled($record->image_path) && Storage::disk('public_storage')->exists($record->image_path)
+                        ? 'public_storage'
+                        : 'public')
                     ->square(),
                 TextColumn::make('title')
                     ->searchable()

@@ -26,7 +26,12 @@ class ArchiveController extends Controller
         abort_unless(is_string($filePath) && filled($filePath), 404);
 
         /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('public_storage');
+
+        if (! $disk->exists($filePath)) {
+            $disk = Storage::disk('public');
+        }
+
         abort_unless($disk->exists($filePath), 404);
 
         return $disk->download($filePath, basename($filePath));

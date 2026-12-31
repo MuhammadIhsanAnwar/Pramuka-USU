@@ -17,11 +17,23 @@ class MediaImageService
 
     public function resizePublicImage(string $relativePath, int $width, int $height): void
     {
-        if (! Storage::disk('public')->exists($relativePath)) {
+        $this->resizeOnDisk($relativePath, $width, $height, 'public');
+    }
+
+    public function resizePublicStorageImage(string $relativePath, int $width, int $height): void
+    {
+        $this->resizeOnDisk($relativePath, $width, $height, 'public_storage');
+    }
+
+    private function resizeOnDisk(string $relativePath, int $width, int $height, string $diskName): void
+    {
+        $disk = Storage::disk($diskName);
+
+        if (! $disk->exists($relativePath)) {
             return;
         }
 
-        $absolutePath = Storage::disk('public')->path($relativePath);
+        $absolutePath = $disk->path($relativePath);
 
         $this->manager->decodePath($absolutePath)
             ->cover($width, $height)

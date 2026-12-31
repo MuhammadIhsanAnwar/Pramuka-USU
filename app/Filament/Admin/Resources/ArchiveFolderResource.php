@@ -11,9 +11,11 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class ArchiveFolderResource extends Resource
@@ -54,8 +56,8 @@ class ArchiveFolderResource extends Resource
                     ->label('Berkas Arsip')
                     ->multiple()
                     ->reorderable()
-                    ->directory('arsip')
-                    ->disk('public')
+                    ->directory(fn (Get $get): string => 'arsip/'.(Str::slug((string) $get('name')) ?: 'arsip'))
+                    ->disk('public_storage')
                     ->visibility('public')
                     ->acceptedFileTypes([
                         'application/pdf',

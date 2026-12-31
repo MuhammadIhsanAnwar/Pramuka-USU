@@ -14,7 +14,12 @@ class GalleryDownloadController extends Controller
         abort_if(blank($gallery->image_path), 404);
 
         /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('public_storage');
+
+        if (! $disk->exists($gallery->image_path)) {
+            $disk = Storage::disk('public');
+        }
+
         abort_unless($disk->exists($gallery->image_path), 404);
 
         return $disk->download($gallery->image_path, basename($gallery->image_path));

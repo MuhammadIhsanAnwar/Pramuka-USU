@@ -13,10 +13,12 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class MabigusMemberResource extends Resource
@@ -61,11 +63,16 @@ class MabigusMemberResource extends Resource
                 FileUpload::make('photo_path')
                     ->label('Foto Profil')
                     ->image()
-                    ->directory('mabigus')
-                    ->disk('public')
+                    ->directory('foto_profil')
+                    ->disk('public_storage')
                     ->visibility('public')
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                     ->maxSize(10240)
+                    ->getUploadedFileNameForStorageUsing(static function (FileUpload $component, $file, Get $get): string {
+                        $name = $get('name') ?: $component->getRecord()?->name ?: 'anggota';
+
+                        return sprintf('%s.%s', Str::slug((string) $name) ?: 'anggota', $file->getClientOriginalExtension());
+                    })
                     ->required(fn (string $operation): bool => $operation === 'create'),
             ]);
     }
@@ -81,6 +88,7 @@ class MabigusMemberResource extends Resource
                     ->toggleable(false),
                 ImageColumn::make('photo_path')
                     ->label('Foto Profil')
+                    ->disk('public_storage')
                     ->square(),
                 TextColumn::make('name')
                     ->label('Nama')

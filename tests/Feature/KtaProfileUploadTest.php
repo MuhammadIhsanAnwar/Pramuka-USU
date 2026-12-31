@@ -59,6 +59,43 @@ class KtaProfileUploadTest extends TestCase
         Storage::disk('public_storage')->assertExists($path);
     }
 
+    public function test_user_profile_photo_uses_the_user_name_in_public_storage(): void
+    {
+        Storage::fake('public_storage');
+
+        $user = User::factory()->create([
+            'name' => 'Dewi Anggraini',
+            'is_active' => true,
+        ]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->fillForm([
+                'avatar_path' => UploadedFile::fake()->image('profile.jpg', 300, 400),
+                'data' => [
+                    'birth_place' => 'Medan',
+                    'birth_date' => '2000-01-01',
+                    'gender' => 'Perempuan',
+                    'religion' => 'Islam',
+                    'blood_type' => 'O',
+                    'hobby' => 'Membaca',
+                    'siblings_count' => 1,
+                    'phone' => '081234567890',
+                    'whatsapp_number' => '081234567890',
+                    'marital_status' => 'Belum Kawin',
+                    'job' => 'Mahasiswa',
+                ],
+            ], 'form')
+            ->call('saveSection', 'biodata')
+            ->assertHasNoErrors();
+
+        $path = $user->fresh()->avatar_path;
+
+        $this->assertSame('foto_profil/dewi-anggraini.jpg', $path);
+        Storage::disk('public_storage')->assertExists($path);
+    }
+
     public function test_profile_page_renders_fields_for_the_active_tab_on_initial_load(): void
     {
         $user = User::factory()->create(['is_active' => true]);

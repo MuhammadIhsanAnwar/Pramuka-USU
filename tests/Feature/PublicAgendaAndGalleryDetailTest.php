@@ -50,14 +50,14 @@ class PublicAgendaAndGalleryDetailTest extends TestCase
 
     public function test_gallery_image_can_be_downloaded_from_its_detail_page(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_storage');
         UploadedFile::fake()
             ->image('kegiatan.jpg')
-            ->storeAs('galeri', 'kegiatan.jpg', 'public');
+            ->storeAs('galeri/kegiatan', 'kegiatan.jpg', 'public_storage');
 
         $gallery = Gallery::query()->create([
             'title' => 'Foto Kegiatan',
-            'image_path' => 'galeri/kegiatan.jpg',
+            'image_path' => 'galeri/kegiatan/kegiatan.jpg',
         ]);
 
         $this->actingAs(User::factory()->create())
@@ -67,6 +67,25 @@ class PublicAgendaAndGalleryDetailTest extends TestCase
             ->assertSee(route('gallery.download', $gallery), false);
 
         $this->get(route('gallery.download', $gallery))
+            ->assertOk()
+            ->assertDownload('kegiatan.jpg');
+    }
+
+    public function test_legacy_gallery_image_can_still_be_downloaded_from_the_public_disk(): void
+    {
+        Storage::fake('public_storage');
+        Storage::fake('public');
+        UploadedFile::fake()
+            ->image('kegiatan.jpg')
+            ->storeAs('galeri/kegiatan', 'kegiatan.jpg', 'public');
+
+        $gallery = Gallery::query()->create([
+            'title' => 'Foto Kegiatan',
+            'image_path' => 'galeri/kegiatan/kegiatan.jpg',
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('gallery.download', $gallery))
             ->assertOk()
             ->assertDownload('kegiatan.jpg');
     }

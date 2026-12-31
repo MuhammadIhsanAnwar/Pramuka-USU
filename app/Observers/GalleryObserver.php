@@ -14,7 +14,13 @@ class GalleryObserver
 
     public function saved(Gallery $gallery): void
     {
-        if (blank($gallery->image_path) || ! Storage::disk('public')->exists($gallery->image_path)) {
+        if (blank($gallery->image_path)) {
+            return;
+        }
+
+        if (Storage::disk('public_storage')->exists($gallery->image_path)) {
+            $this->mediaImageService->resizePublicStorageImage($gallery->image_path, 1200, 900);
+
             return;
         }
 

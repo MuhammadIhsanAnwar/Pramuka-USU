@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\RoleName;
 use App\Enums\UserKind;
-use App\Filament\Admin\Widgets\AdminStatsOverview;
 use App\Filament\Admin\Resources\MabigusMemberResource\Pages\CreateMabigusMember;
 use App\Filament\Admin\Resources\UserDataResource\Pages\ListUserData;
 use App\Filament\Admin\Resources\UserResource\Pages\ListUsers;
+use App\Filament\Admin\Widgets\AdminStatsOverview;
 use App\Models\MabigusMember;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -141,7 +141,7 @@ class AdminUserKindFilterTest extends TestCase
 
     public function test_admin_can_add_mabigus_profile_with_photo_and_nta(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_storage');
 
         Livewire::test(CreateMabigusMember::class)
             ->fillForm([
@@ -159,6 +159,7 @@ class AdminUserKindFilterTest extends TestCase
 
         $this->assertSame('Ketua Mabigus', $member->jabatan);
         $this->assertSame('08-137-001', $member->nta);
-        $this->assertTrue(Storage::disk('public')->exists($member->photo_path));
+        $this->assertSame('foto_profil/pembina-mabigus.jpg', $member->photo_path);
+        Storage::disk('public_storage')->assertExists($member->photo_path);
     }
 }

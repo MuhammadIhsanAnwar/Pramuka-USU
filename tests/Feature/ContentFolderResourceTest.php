@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Filament\Admin\Resources\ArchiveFolderResource\Pages\CreateArchiveFolder;
 use App\Filament\Admin\Resources\ArchiveFolderResource\Pages\EditArchiveFolder;
 use App\Filament\Admin\Resources\GalleryFolderResource\Pages\ListGalleryFolders;
+use App\Filament\Admin\Resources\GalleryResource\Pages\CreateGallery;
 use App\Models\ArchiveFolder;
 use App\Models\Gallery;
 use App\Models\GalleryFolder;
@@ -41,7 +42,7 @@ class ContentFolderResourceTest extends TestCase
 
     public function test_admin_can_create_an_archive_folder_with_multiple_files(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_storage');
 
         Livewire::test(CreateArchiveFolder::class)
             ->fillForm([
@@ -68,13 +69,14 @@ class ContentFolderResourceTest extends TestCase
         $this->assertCount(2, $folder->files);
 
         foreach ($folder->files as $path) {
-            Storage::disk('public')->assertExists($path);
+            $this->assertStringStartsWith('arsip/laporan-kegiatan/', $path);
+            Storage::disk('public_storage')->assertExists($path);
         }
     }
 
     public function test_admin_can_upload_multiple_photos_directly_into_a_gallery_folder(): void
     {
-        Storage::fake('public');
+        Storage::fake('public_storage');
 
         $folder = GalleryFolder::query()->create([
             'name' => 'Perkemahan',
@@ -98,7 +100,8 @@ class ContentFolderResourceTest extends TestCase
         foreach ($images as $image) {
             $this->assertSame('Perkemahan', $image->album);
             $this->assertSame('Foto kegiatan api unggun.', $image->description);
-            Storage::disk('public')->assertExists($image->image_path);
+            $this->assertStringStartsWith('galeri/perkemahan/', $image->image_path);
+            Storage::disk('public_storage')->assertExists($image->image_path);
         }
 
         $this->get(route('gallery.index'))
@@ -112,5 +115,25 @@ class ContentFolderResourceTest extends TestCase
             ->assertOk()
             ->assertSee('Kemah Pramuka')
             ->assertSee($images->first()->title);
+    }
+
+    public function test_admin_can_upload_a_gallery_resource_photo_into_its_named_folder(): void
+    {
+        Storage::fake('public_storage');
+
+        Livewire::test(CreateGallery::class)
+            ->fillForm([
+                'title' => 'Api Unggun',
+                'album' => 'Kemah Bersama',
+                'image_path' => UploadedFile::fake()->image('api-unggul.jpg'),
+                'description' => 'Dokumentasi kegiatan.',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $image = Gallery::query()->where('title', 'Api Unggun')->firstOrFail();
+
+        $this->assertStringStartsWith('galeri/kemah-bersama/', $image->image_path);
+        Storage::disk('public_storage')->assertExists($image->image_path);
     }
 }
