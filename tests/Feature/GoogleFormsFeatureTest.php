@@ -109,7 +109,7 @@ class GoogleFormsFeatureTest extends TestCase
         }
     }
 
-    public function test_public_forms_page_only_shows_manually_enabled_forms_in_the_current_jakarta_period(): void
+    public function test_public_forms_page_only_shows_enabled_forms_within_their_jakarta_period(): void
     {
         $this->travelTo(now('Asia/Jakarta')->setDate(2026, 12, 31)->setTime(12, 0));
 
@@ -119,7 +119,7 @@ class GoogleFormsFeatureTest extends TestCase
             'starts_at' => now('Asia/Jakarta'),
             'ends_at' => now('Asia/Jakarta')->addHour(),
         ]);
-        $endsNow = GoogleForm::factory()->create([
+        GoogleForm::factory()->create([
             'name' => 'Berakhir tepat waktu',
             'starts_at' => now('Asia/Jakarta')->subHour(),
             'ends_at' => now('Asia/Jakarta'),
@@ -143,15 +143,76 @@ class GoogleFormsFeatureTest extends TestCase
 
         $response->assertOk()
             ->assertSee($startsNow->name)
-            ->assertSee($endsNow->name)
+            ->assertDontSee('Berakhir tepat waktu')
             ->assertDontSee('Belum dimulai')
             ->assertDontSee('Sudah berakhir')
             ->assertDontSee('Dinonaktifkan manual')
+            ->assertSee('Waktu Forms')
+            ->assertDontSee('Periode pendaftaran')
             ->assertSee('Buka Forms')
             ->assertSee('href="'.route('forms.index').'"', false)
-            ->assertSee($startsNow->google_forms_url, false)
+            ->assertSee('href="'.route('forms.show', $startsNow).'"', false)
+            ->assertDontSee('href="'.$startsNow->google_forms_url.'"', false)
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_available_google_form_opens_embedded_on_the_pramuka_site(): void
+    {
+        $googleForm = GoogleForm::factory()->create([
+            'name' => 'Pendaftaran Peserta',
+            'google_forms_url' => 'https://docs.google.com/forms/d/e/exampleForm123/viewform?usp=sf_link',
+            'starts_at' => now('Asia/Jakarta')->subDay(),
+            'ends_at' => now('Asia/Jakarta')->addDay(),
+        ]);
+
+        $this->get(route('forms.show', $googleForm))
+            ->assertOk()
+            ->assertSee('Pendaftaran Peserta')
+            ->assertSee('<iframe', false)
+            ->assertSee('title="Google Forms: Pendaftaran Peserta"', false)
+            ->assertSee('src="https://docs.google.com/forms/d/e/exampleForm123/viewform?usp=sf_link&amp;embedded=true"', false)
+            ->assertSee('Kembali ke Forms');
+    }
+
+    public function test_unavailable_google_form_cannot_be_opened_directly(): void
+    {
+        $expiredForm = GoogleForm::factory()->create([
+            'starts_at' => now('Asia/Jakarta')->subDays(2),
+            'ends_at' => now('Asia/Jakarta')->subDay(),
+        ]);
+
+        $this->get(route('forms.show', $expiredForm))
+            ->assertNotFound();
+    }
+
+    public function test_expired_forms_are_deactivated_by_the_scheduled_command(): void
+    {
+        $this->travelTo(now('Asia/Jakarta')->setDate(2026, 12, 31)->setTime(12, 0));
+
+        $expiredForm = GoogleForm::factory()->create([
+            'starts_at' => now('Asia/Jakarta')->subDay(),
+            'ends_at' => now('Asia/Jakarta')->subSecond(),
+            'is_active' => true,
+        ]);
+        $openForm = GoogleForm::factory()->create([
+            'starts_at' => now('Asia/Jakarta')->subDay(),
+            'ends_at' => now('Asia/Jakarta')->addHour(),
+            'is_active' => true,
+        ]);
+
+        $this->artisan('forms:deactivate-expired')
+            ->expectsOutput('1 formulir kedaluwarsa dinonaktifkan.')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('google_forms', [
+            'id' => $expiredForm->getKey(),
+            'is_active' => false,
+        ]);
+        $this->assertDatabaseHas('google_forms', [
+            'id' => $openForm->getKey(),
+            'is_active' => true,
+        ]);
     }
 
     public function test_public_forms_page_shows_an_informative_empty_state(): void

@@ -31,6 +31,7 @@
                 </dl>
 
                 @if (filled($member->qr_code_url))
+                    @php($profileUrl = route('mabigus.show', ['uuid' => $member->uuid]))
                     <div class="flex items-center gap-4 rounded-2xl border border-slate-200 p-4">
                         <img
                             src="{{ $member->qr_code_url }}"
@@ -38,11 +39,67 @@
                             class="h-24 w-24 rounded-xl bg-white p-1"
                             style="width: 6rem; height: 6rem;"
                         >
-                        <p class="text-sm text-slate-600">QR Code Profil Anggota Mabigus dan LPK</p>
+                        <div class="min-w-0">
+                            <p class="text-sm text-slate-600">QR Code Profil Anggota Mabigus dan LPK</p>
+                            <button
+                                type="button"
+                                data-copy-mabigus-profile-url="{{ $profileUrl }}"
+                                aria-describedby="mabigus-profile-link-copy-status"
+                                class="mt-3 inline-flex items-center justify-center rounded-xl bg-[#3E271A] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2e1d15] focus:outline-none focus:ring-2 focus:ring-[#C9A227] focus:ring-offset-2"
+                            >
+                                Salin Link Profil
+                            </button>
+                            <span id="mabigus-profile-link-copy-status" role="status" aria-live="polite" class="mt-2 block text-sm text-slate-600"></span>
+                        </div>
                     </div>
                 @endif
             </div>
         </div>
     </div>
 </section>
+
+<script>
+    const mabigusProfileLinkCopyButton = document.querySelector('[data-copy-mabigus-profile-url]');
+    const mabigusProfileLinkCopyStatus = document.getElementById('mabigus-profile-link-copy-status');
+
+    if (mabigusProfileLinkCopyButton && mabigusProfileLinkCopyStatus) {
+        const copyMabigusProfileLinkWithFallback = (text) => {
+            const temporaryInput = document.createElement('textarea');
+            temporaryInput.value = text;
+            temporaryInput.setAttribute('readonly', '');
+            temporaryInput.style.position = 'fixed';
+            temporaryInput.style.left = '-9999px';
+            document.body.appendChild(temporaryInput);
+            temporaryInput.select();
+            temporaryInput.setSelectionRange(0, temporaryInput.value.length);
+            const copied = document.execCommand('copy');
+            temporaryInput.remove();
+
+            if (!copied) {
+                throw new Error('The browser did not allow copying the profile link.');
+            }
+        };
+
+        mabigusProfileLinkCopyButton.addEventListener('click', async () => {
+            const profileUrl = mabigusProfileLinkCopyButton.dataset.copyMabigusProfileUrl;
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    try {
+                        await navigator.clipboard.writeText(profileUrl);
+                    } catch {
+                        copyMabigusProfileLinkWithFallback(profileUrl);
+                    }
+                } else {
+                    copyMabigusProfileLinkWithFallback(profileUrl);
+                }
+
+                mabigusProfileLinkCopyStatus.textContent = 'Link profil berhasil disalin.';
+            } catch (error) {
+                mabigusProfileLinkCopyStatus.textContent = 'Link profil tidak dapat disalin. Browser membatasi akses clipboard.';
+                console.error('Unable to copy the Mabigus member profile link.', error);
+            }
+        });
+    }
+</script>
 @endsection

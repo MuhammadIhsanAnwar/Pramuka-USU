@@ -7,6 +7,7 @@ use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -34,11 +35,11 @@ class EditProfile extends BaseEditProfile
 
     private const PROFILE_TAB_SECTIONS = [
         'biodata' => 'Biodata',
-        'data-pekerjaan' => 'Data Pekerjaan',
         'alamat' => 'Alamat',
         'riwayat-pendidikan' => 'Riwayat Pendidikan',
         'orang-tua' => 'Orang Tua',
         'data-pramuka' => 'Data Pramuka',
+        'data-pekerjaan' => 'Data Pekerjaan',
         'akun' => 'Akun',
     ];
 
@@ -95,23 +96,6 @@ class EditProfile extends BaseEditProfile
                                                         return sprintf('%s.%s', Str::slug($name), $file->getClientOriginalExtension());
                                                     }),
                                             ]),
-                                    ]),
-                            ]),
-                        'data-pekerjaan' => Tab::make('Data Pekerjaan')
-                            ->extraAttributes(fn (): array => [
-                                'class' => $this->activeProfileTab === 'data-pekerjaan' ? 'fi-active' : null,
-                            ])
-                            ->schema([
-                                Section::make('Pekerjaan')
-                                    ->schema([
-                                        TextInput::make('data.job')
-                                            ->label('Pekerjaan')
-                                            ->placeholder('Contoh: Mahasiswa, Guru, atau Belum Bekerja')
-                                            ->maxLength(255),
-                                        TextInput::make('data.workplace')
-                                            ->label('Instansi Tempat Bekerja')
-                                            ->placeholder('Contoh: Universitas Sumatera Utara atau nama perusahaan')
-                                            ->maxLength(255),
                                     ]),
                             ]),
                         'alamat' => Tab::make('Alamat')
@@ -285,19 +269,10 @@ class EditProfile extends BaseEditProfile
                                 Section::make('Pendidikan')
                                     ->schema([
                                         Select::make('data.education_status')->label('Status')->options(['Mahasiswa' => 'Mahasiswa', 'Alumni' => 'Alumni', 'Bukan Mahasiswa' => 'Bukan Mahasiswa'])->reactive(),
-                                        Select::make('data.education_level')
-                                            ->label('Jenjang Pendidikan')
-                                            ->options([
-                                                'Sarjana' => 'Sarjana (S1)',
-                                                'Magister' => 'Magister (S2)',
-                                                'Doktor' => 'Doktor (S3)',
-                                                'Profesi' => 'Profesi',
-                                            ])
-                                            ->disabled(fn (Get $get): bool => $get('data.education_status') === 'Bukan Mahasiswa'),
-                                        TextInput::make('data.nim')->label('NIM')->placeholder('Contoh: 251402044')->maxLength(100)->disabled(fn (Get $get): bool => $get('data.education_status') === 'Bukan Mahasiswa'),
-                                        TextInput::make('data.kampus')->label('Kampus')->placeholder('Contoh: Universitas Sumatera Utara')->maxLength(255)->disabled(fn (Get $get): bool => $get('data.education_status') === 'Bukan Mahasiswa'),
-                                        TextInput::make('data.fakultas')->label('Fakultas')->placeholder('Contoh: Ilmu Sosial dan Ilmu Politik')->maxLength(255)->disabled(fn (Get $get): bool => $get('data.education_status') === 'Bukan Mahasiswa'),
-                                        TextInput::make('data.program_studi')->label('Program Studi')->placeholder('Contoh: S1 Sosiologi')->maxLength(255)->disabled(fn (Get $get): bool => $get('data.education_status') === 'Bukan Mahasiswa'),
+                                        $this->educationHistoryRepeater('data.education_sarjana', 'Sarjana'),
+                                        $this->educationHistoryRepeater('data.education_magister', 'Magister'),
+                                        $this->educationHistoryRepeater('data.education_doktor', 'Doktor'),
+                                        $this->educationHistoryRepeater('data.education_profesi', 'Profesi'),
                                     ]),
                             ]),
                         'orang-tua' => Tab::make('Orang Tua')
@@ -356,6 +331,23 @@ class EditProfile extends BaseEditProfile
                                         ->openable()
                                         ->downloadable(),
                                 ]),
+                            ]),
+                        'data-pekerjaan' => Tab::make('Data Pekerjaan')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'data-pekerjaan' ? 'fi-active' : null,
+                            ])
+                            ->schema([
+                                Section::make('Pekerjaan')
+                                    ->schema([
+                                        TextInput::make('data.job')
+                                            ->label('Pekerjaan')
+                                            ->placeholder('Contoh: Mahasiswa, Guru, atau Belum Bekerja')
+                                            ->maxLength(255),
+                                        TextInput::make('data.workplace')
+                                            ->label('Instansi Tempat Bekerja')
+                                            ->placeholder('Contoh: Universitas Sumatera Utara atau nama perusahaan')
+                                            ->maxLength(255),
+                                    ]),
                             ]),
                         'akun' => Tab::make('Akun')
                             ->extraAttributes(fn (): array => [
@@ -452,7 +444,7 @@ class EditProfile extends BaseEditProfile
             'Biodata' => ['name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type', 'hobby', 'siblings_count', 'phone', 'whatsapp_number', 'marital_status', 'avatar_path'],
             'Data Pekerjaan' => ['job', 'workplace'],
             'Alamat' => ['domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street', 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street', 'same_as_domisili'],
-            'Riwayat Pendidikan' => ['education_status', 'education_level', 'nim', 'kampus', 'fakultas', 'program_studi'],
+            'Riwayat Pendidikan' => ['education_status', 'education_sarjana', 'education_magister', 'education_doktor', 'education_profesi'],
             'Orang Tua' => ['father_name', 'father_status', 'father_address', 'father_phone', 'mother_name', 'mother_status', 'mother_address', 'mother_phone', 'guardian_name', 'guardian_status', 'guardian_address', 'guardian_phone'],
             'Data Pramuka' => ['satuan', 'jabatan', 'nta', 'tahun_masuk_pramuka_usu', 'nama_omantaru', 'golongan', 'tingkatan', 'kta_path'],
         ];
@@ -510,6 +502,12 @@ class EditProfile extends BaseEditProfile
 
                 $this->saveGuardians($user, $sectionData);
             });
+        } elseif ($section === 'Riwayat Pendidikan') {
+            DB::transaction(function () use ($sectionData, $user): void {
+                $user->setAttribute('education_status', $sectionData['education_status']);
+                $user->save();
+                $this->saveEducationHistories($user, $sectionData);
+            });
         } else {
             $user->fill($sectionData);
             $user->save();
@@ -537,6 +535,62 @@ class EditProfile extends BaseEditProfile
 
             $user->addresses()->updateOrCreate(['address_type' => $type], $attributes);
         }
+    }
+
+    protected function saveEducationHistories(User $user, array $data): void
+    {
+        $educationLevels = [
+            'education_sarjana' => 'Sarjana',
+            'education_magister' => 'Magister',
+            'education_doktor' => 'Doktor',
+            'education_profesi' => 'Profesi',
+        ];
+        $fields = ['nim', 'kampus', 'fakultas', 'program_studi'];
+
+        foreach ($educationLevels as $field => $level) {
+            if (! \array_key_exists($field, $data)) {
+                continue;
+            }
+
+            $user->educations()->where('education_level', $level)->delete();
+
+            foreach ($data[$field] ?? [] as $education) {
+                $attributes = array_intersect_key($education, array_flip($fields));
+                $attributes['education_level'] = $level;
+                $user->educations()->create($attributes);
+            }
+        }
+    }
+
+    private function educationHistoryRepeater(string $statePath, string $level): Repeater
+    {
+        return Repeater::make($statePath)
+            ->label('Pendidikan '.$level)
+            ->schema([
+                TextInput::make('nim')
+                    ->label('NIM')
+                    ->placeholder('Contoh: 251402044')
+                    ->required()
+                    ->maxLength(100),
+                TextInput::make('kampus')
+                    ->label('Kampus')
+                    ->placeholder('Contoh: Universitas Sumatera Utara')
+                    ->required()
+                    ->maxLength(255),
+                TextInput::make('fakultas')
+                    ->label('Fakultas')
+                    ->placeholder('Contoh: Ilmu Sosial dan Ilmu Politik')
+                    ->required()
+                    ->maxLength(255),
+                TextInput::make('program_studi')
+                    ->label('Program Studi')
+                    ->placeholder('Contoh: Sosiologi')
+                    ->required()
+                    ->maxLength(255),
+            ])
+            ->columns(2)
+            ->defaultItems(0)
+            ->addActionLabel('Tambah Riwayat '.$level);
     }
 
     protected function saveGuardians(User $user, array $data): void
@@ -615,21 +669,28 @@ class EditProfile extends BaseEditProfile
 
             case 'Riwayat Pendidikan':
                 $rules = [
-                    'education_status' => ['required', 'string'],
-                    'education_level' => ['nullable', 'string', 'in:Sarjana,Magister,Doktor,Profesi'],
-                    'nim' => ['nullable', 'string', 'max:100'],
-                    'kampus' => ['nullable', 'string', 'max:255'],
-                    'fakultas' => ['nullable', 'string', 'max:255'],
-                    'program_studi' => ['nullable', 'string', 'max:255'],
+                    'education_status' => ['required', 'string', 'in:Mahasiswa,Alumni,Bukan Mahasiswa'],
                 ];
-                // Conditional: NIM required if Mahasiswa/Alumni
+
+                $educationFields = ['education_sarjana', 'education_magister', 'education_doktor', 'education_profesi'];
                 $eduStatus = data_get($allData, 'education_status');
-                if (in_array($eduStatus, ['Mahasiswa', 'Alumni'])) {
-                    $rules['education_level'] = ['required', 'string', 'in:Sarjana,Magister,Doktor,Profesi'];
-                    $rules['nim'] = ['required', 'string', 'max:100'];
-                    $rules['kampus'] = ['required', 'string', 'max:255'];
-                    $rules['fakultas'] = ['required', 'string', 'max:255'];
-                    $rules['program_studi'] = ['required', 'string', 'max:255'];
+
+                foreach ($educationFields as $field) {
+                    $rules[$field] = ['nullable', 'array'];
+
+                    if (\in_array($eduStatus, ['Mahasiswa', 'Alumni'], true)) {
+                        $otherEducationFields = array_values(array_diff($educationFields, [$field]));
+                        $rules[$field][] = 'required_without_all:'.implode(',', $otherEducationFields);
+                    }
+
+                    foreach ([
+                        'nim' => ['required', 'string', 'max:100'],
+                        'kampus' => ['required', 'string', 'max:255'],
+                        'fakultas' => ['required', 'string', 'max:255'],
+                        'program_studi' => ['required', 'string', 'max:255'],
+                    ] as $attribute => $attributeRules) {
+                        $rules[$field.'.*.'.$attribute] = $attributeRules;
+                    }
                 }
                 break;
 
@@ -675,7 +736,7 @@ class EditProfile extends BaseEditProfile
                 'hobby', 'siblings_count', 'phone', 'whatsapp_number', 'marital_status', 'job', 'workplace',
                 'domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street',
                 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street',
-                'same_as_domisili', 'education_status', 'education_level', 'nim', 'kampus', 'fakultas', 'program_studi',
+                'same_as_domisili', 'education_status',
                 'father_name', 'father_status', 'father_address', 'father_phone',
                 'mother_name', 'mother_status', 'mother_address', 'mother_phone',
                 'guardian_name', 'guardian_status', 'guardian_address', 'guardian_phone',
@@ -709,9 +770,61 @@ class EditProfile extends BaseEditProfile
                     $data['data'][$type.'_'.$field] = $guardian?->{$field};
                 }
             }
+
+            $user->loadMissing('educations');
+            $educationFields = [
+                'education_sarjana' => 'Sarjana',
+                'education_magister' => 'Magister',
+                'education_doktor' => 'Doktor',
+                'education_profesi' => 'Profesi',
+            ];
+
+            foreach ($educationFields as $field => $level) {
+                $data['data'][$field] = $user->educations
+                    ->where('education_level', $level)
+                    ->map(fn ($education): array => $education->only(['nim', 'kampus', 'fakultas', 'program_studi']))
+                    ->values()
+                    ->all();
+            }
+
+            if ($user->educations->isEmpty() && collect(['nim', 'kampus', 'fakultas', 'program_studi'])->contains(fn (string $field): bool => filled($user->getAttribute($field)))) {
+                $legacyLevel = $this->legacyEducationLevel($user);
+                $legacyField = 'education_'.Str::lower($legacyLevel);
+                $data['data'][$legacyField] = [[
+                    'nim' => $user->getAttribute('nim'),
+                    'kampus' => $user->getAttribute('kampus'),
+                    'fakultas' => $user->getAttribute('fakultas'),
+                    'program_studi' => $user->getAttribute('program_studi'),
+                ]];
+            }
         }
 
         return $data;
+    }
+
+    private function legacyEducationLevel(User $user): string
+    {
+        $previousLevel = $user->getAttribute('education_level');
+
+        if (\in_array($previousLevel, ['Sarjana', 'Magister', 'Doktor', 'Profesi'], true)) {
+            return $previousLevel;
+        }
+
+        $program = (string) $user->getAttribute('program_studi');
+
+        if (str_contains(Str::lower($program), 'profesi')) {
+            return 'Profesi';
+        }
+
+        if (preg_match('/(?:^|\\W)(?:s3|doktor)(?:$|\\W)/i', $program) === 1) {
+            return 'Doktor';
+        }
+
+        if (preg_match('/(?:^|\\W)(?:s2|magister)(?:$|\\W)/i', $program) === 1) {
+            return 'Magister';
+        }
+
+        return 'Sarjana';
     }
 
     protected function getRedirectUrl(): ?string

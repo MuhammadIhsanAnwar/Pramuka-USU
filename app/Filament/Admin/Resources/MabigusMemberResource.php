@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use UnitEnum;
 
@@ -72,8 +73,7 @@ class MabigusMemberResource extends Resource
                         $name = $get('name') ?: $component->getRecord()?->name ?: 'anggota';
 
                         return sprintf('%s.%s', Str::slug((string) $name) ?: 'anggota', $file->getClientOriginalExtension());
-                    })
-                    ->required(fn (string $operation): bool => $operation === 'create'),
+                    }),
             ]);
     }
 
@@ -85,11 +85,17 @@ class MabigusMemberResource extends Resource
                     ->label('QR Code')
                     ->height(80)
                     ->width(80)
-                    ->toggleable(false),
+                    ->toggleable(false)
+                    ->url(fn (?string $state): ?string => $state)
+                    ->openUrlInNewTab(),
                 ImageColumn::make('photo_path')
                     ->label('Foto Profil')
                     ->disk('public_storage')
-                    ->square(),
+                    ->imageHeight(120)
+                    ->imageWidth(90)
+                    ->extraImgAttributes(['style' => 'object-fit: cover'])
+                    ->url(fn (?string $state): ?string => filled($state) ? Storage::disk('public_storage')->url($state) : null)
+                    ->openUrlInNewTab(),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable()

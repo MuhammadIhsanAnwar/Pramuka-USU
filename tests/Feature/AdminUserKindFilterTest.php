@@ -61,6 +61,25 @@ class AdminUserKindFilterTest extends TestCase
             ->assertDontSee('Purna');
     }
 
+    public function test_user_table_images_open_their_source_files_in_new_tabs(): void
+    {
+        $user = User::factory()->create([
+            'avatar_path' => 'foto_profil/anggota-uji.jpg',
+            'qr_code_path' => 'qr_profil/anggota-uji.svg',
+        ]);
+
+        $html = Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$user])
+            ->html();
+
+        $this->assertStringContainsString('href="'.$user->avatar_url.'"', $html);
+        $this->assertStringContainsString('href="'.$user->qr_code_url.'"', $html);
+        $this->assertStringContainsString('target="_blank"', $html);
+        $this->assertStringContainsString('height: 120px', $html);
+        $this->assertStringContainsString('width: 90px', $html);
+        $this->assertStringContainsString('object-fit: cover', $html);
+    }
+
     public function test_admin_stats_do_not_show_a_purna_count(): void
     {
         Livewire::test(AdminStatsOverview::class)
@@ -77,6 +96,26 @@ class AdminUserKindFilterTest extends TestCase
             ->filterTable('jenis_user', UserKind::PesertaDidik->value)
             ->assertCanSeeTableRecords([$pesertaDidik])
             ->assertCanNotSeeTableRecords([$pembina]);
+    }
+
+    public function test_user_data_table_images_open_their_source_files_in_new_tabs(): void
+    {
+        $user = User::factory()->create([
+            'is_active' => true,
+            'avatar_path' => 'foto_profil/anggota-data-uji.jpg',
+            'qr_code_path' => 'qr_profil/anggota-data-uji.svg',
+        ]);
+
+        $html = Livewire::test(ListUserData::class)
+            ->assertCanSeeTableRecords([$user])
+            ->html();
+
+        $this->assertStringContainsString('href="'.$user->avatar_url.'"', $html);
+        $this->assertStringContainsString('href="'.$user->qr_code_url.'"', $html);
+        $this->assertStringContainsString('target="_blank"', $html);
+        $this->assertStringContainsString('height: 120px', $html);
+        $this->assertStringContainsString('width: 90px', $html);
+        $this->assertStringContainsString('object-fit: cover', $html);
     }
 
     public function test_users_table_can_filter_active_and_inactive_accounts(): void
@@ -161,5 +200,22 @@ class AdminUserKindFilterTest extends TestCase
         $this->assertSame('08-137-001', $member->nta);
         $this->assertSame('foto_profil/pembina-mabigus.jpg', $member->photo_path);
         Storage::disk('public_storage')->assertExists($member->photo_path);
+    }
+
+    public function test_admin_can_add_mabigus_profile_without_a_photo(): void
+    {
+        Livewire::test(CreateMabigusMember::class)
+            ->fillForm([
+                'name' => 'Pembina Tanpa Foto',
+                'jabatan' => 'Anggota',
+                'nta' => '08-137-002',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('mabigus_members', [
+            'name' => 'Pembina Tanpa Foto',
+            'photo_path' => null,
+        ]);
     }
 }

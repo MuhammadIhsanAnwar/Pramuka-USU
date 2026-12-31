@@ -57,7 +57,7 @@ class GoogleFormResource extends Resource
                     ->maxLength(255),
                 Toggle::make('is_active')
                     ->label('Status')
-                    ->helperText('Aktifkan atau nonaktifkan Forms secara manual.')
+                    ->helperText('Status dapat diubah manual; Forms akan dinonaktifkan otomatis setelah waktu berakhir.')
                     ->default(true)
                     ->onColor('success')
                     ->offColor('gray'),
@@ -75,13 +75,13 @@ class GoogleFormResource extends Resource
                     ->maxLength(2048)
                     ->columnSpanFull(),
                 DateTimePicker::make('starts_at')
-                    ->label('Tanggal Mulai Aktif')
+                    ->label('Mulai Waktu Forms')
                     ->timezone('Asia/Jakarta')
                     ->seconds(false)
                     ->displayFormat('d M Y H:i')
                     ->required(),
                 DateTimePicker::make('ends_at')
-                    ->label('Tanggal Berakhir')
+                    ->label('Akhir Waktu Forms')
                     ->timezone('Asia/Jakarta')
                     ->seconds(false)
                     ->displayFormat('d M Y H:i')
@@ -119,7 +119,7 @@ class GoogleFormResource extends Resource
                     ->timezone('Asia/Jakarta')
                     ->sortable(),
                 ToggleColumn::make('is_active')
-                    ->label('Status Manual'),
+                    ->label('Status'),
             ])
             ->recordActions([
                 EditAction::make(),

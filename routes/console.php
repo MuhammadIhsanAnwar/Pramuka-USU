@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('heregistration:deactivate-overdue')
     ->everyMinute()
     ->withoutOverlapping();
+
+Schedule::command('forms:deactivate-expired')
+    ->everyMinute()
+    ->withoutOverlapping();

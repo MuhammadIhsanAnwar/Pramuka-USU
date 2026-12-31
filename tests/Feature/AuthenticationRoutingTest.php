@@ -39,7 +39,8 @@ class AuthenticationRoutingTest extends TestCase
             ->assertOk()
             ->assertSee('data-password-toggle', false)
             ->assertSee('style="position:relative;width:100%;"', false)
-            ->assertSee('style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);z-index:1;"', false)
+            ->assertSee('style="position:absolute;right:0.75rem;top:50%;transform:translateY(-50%);z-index:1;width:2rem;height:2rem;display:flex;align-items:center;justify-content:center;padding:0;"', false)
+            ->assertSee('items-center justify-center rounded-full p-0', false)
             ->assertSee('aria-label="Tampilkan password"', false)
             ->assertSee("passwordInput.type = showPassword ? 'text' : 'password';", false)
             ->assertSee("toggleButton.setAttribute('aria-pressed', String(showPassword));", false);

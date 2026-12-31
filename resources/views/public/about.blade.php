@@ -130,17 +130,28 @@
                             <h4 class="mb-4 text-lg font-semibold text-slate-800">{{ $satuan }}</h4>
                             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                                 @foreach ($members as $member)
-                                    <article class="w-full max-w-64 overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
+                                    @php($profilePhotoPath = $isManualMabigus ? $member->photo_path : $member->avatar_path)
+                                    <article class="flex h-full w-full max-w-64 flex-col overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
                                         <div class="w-full overflow-hidden bg-[#F5F5DC]" style="aspect-ratio: 3 / 4;">
-                                            <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
+                                            @if (filled($profilePhotoPath))
+                                                <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
+                                            @else
+                                                <div role="img" aria-label="Foto profil {{ $member->name }} belum tersedia" class="flex h-full w-full items-center justify-center text-[#5D4037]/40">
+                                                    <svg aria-hidden="true" class="h-20 w-20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                                        <circle cx="12" cy="12" r="10" />
+                                                        <circle cx="12" cy="9" r="3" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.8 19a6.7 6.7 0 0 1 12.4 0" />
+                                                    </svg>
+                                                </div>
+                                            @endif
                                         </div>
-                                        <div class="p-4">
+                                        <div class="flex flex-1 flex-col p-4">
                                             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : ($member->jabatan ?: 'Anggota') }}</p>
                                             <h5 class="mt-1 text-base font-bold text-slate-900">{{ $member->name }}</h5>
                                             @if ($isManualMabigus)
                                                 <p class="mt-1 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
                                                 @if (filled($member->qr_code_url))
-                                                    <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
+                                                    <div class="mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                         <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 4rem; height: 4rem; flex: 0 0 4rem;">
                                                         <div class="min-w-0">
                                                             <span class="block text-xs leading-5 text-slate-600">QR profil</span>
@@ -154,7 +165,7 @@
                                                 @else
                                                     <p class="mt-1 text-xs leading-5 text-slate-600">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : (filled($member->satuan) ? $member->satuan : 'Tamu') }}</p>
                                                 @endif
-                                                <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
+                                                <div class="mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                     @if (filled($member->qr_code_url))
                                                         <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-24 w-24 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 6rem; height: 6rem; flex: 0 0 6rem;">
                                                         <div class="min-w-0">

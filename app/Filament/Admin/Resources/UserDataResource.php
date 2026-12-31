@@ -57,12 +57,16 @@ class UserDataResource extends Resource
                     ->height(72)
                     ->width(72)
                     ->toggleable(false)
-                    ->url(fn (?string $state, $record): ?string => $record?->qr_code_url),
+                    ->url(fn (?string $state, $record): ?string => $record?->qr_code_url)
+                    ->openUrlInNewTab(),
                 ImageColumn::make('avatar_url')
                     ->label('Foto')
-                    ->height(80)
-                    ->width(60)
-                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.png')),
+                    ->imageHeight(120)
+                    ->imageWidth(90)
+                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.png'))
+                    ->extraImgAttributes(['style' => 'object-fit: cover'])
+                    ->url(fn (?string $state): ?string => $state)
+                    ->openUrlInNewTab(),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable()
@@ -151,23 +155,24 @@ class UserDataResource extends Resource
                 TextColumn::make('education_status')
                     ->label('Status Pendidikan')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('education_level')
-                    ->label('Jenjang Pendidikan')
+                TextColumn::make('educations.education_level')
+                    ->label('Riwayat Pendidikan')
+                    ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('nim')
+                TextColumn::make('educations.nim')
                     ->label('NIM')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('kampus')
+                TextColumn::make('educations.kampus')
                     ->label('Kampus')
                     ->limit(25)
                     ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('fakultas')
+                TextColumn::make('educations.fakultas')
                     ->label('Fakultas')
                     ->limit(25)
                     ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('program_studi')
+                TextColumn::make('educations.program_studi')
                     ->label('Program Studi')
                     ->limit(30)
                     ->wrap()

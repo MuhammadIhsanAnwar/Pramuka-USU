@@ -30,6 +30,23 @@ class GoogleForm extends Model
         'is_active' => 'boolean',
     ];
 
+    public function embeddedUrl(): string
+    {
+        $parts = parse_url($this->google_forms_url);
+
+        if ($parts === false || ! isset($parts['scheme'], $parts['host'])) {
+            throw new \UnexpectedValueException('Stored Google Forms URL is invalid.');
+        }
+
+        parse_str($parts['query'] ?? '', $query);
+        $query['embedded'] = 'true';
+
+        $host = $parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+        $path = $parts['path'] ?? '';
+
+        return $parts['scheme'].'://'.$host.$path.'?'.http_build_query($query);
+    }
+
     public function scopeAvailable(Builder $query): Builder
     {
         $now = now('Asia/Jakarta');
@@ -37,6 +54,6 @@ class GoogleForm extends Model
         return $query
             ->where('is_active', true)
             ->where('starts_at', '<=', $now)
-            ->where('ends_at', '>=', $now);
+            ->where('ends_at', '>', $now);
     }
 }

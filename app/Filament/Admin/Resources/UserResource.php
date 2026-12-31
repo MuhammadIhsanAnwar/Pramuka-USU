@@ -7,6 +7,7 @@ use App\Enums\UserKind;
 use App\Filament\Admin\Resources\UserResource\Pages;
 use App\Models\User;
 use App\Services\MemberQrCodeService;
+use BackedEnum;
 use Filament\Actions\Action as TableAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -22,7 +23,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
-use BackedEnum;
 
 class UserResource extends Resource
 {
@@ -95,12 +95,16 @@ class UserResource extends Resource
                     ->height(80)
                     ->width(80)
                     ->toggleable(false)
-                    ->url(fn (?string $state, $record): ?string => $record?->qr_code_url),
+                    ->url(fn (?string $state, $record): ?string => $record?->qr_code_url)
+                    ->openUrlInNewTab(),
                 ImageColumn::make('avatar_url')
                     ->label('Foto')
-                    ->height(80)
-                    ->width(60)
-                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.png')),
+                    ->imageHeight(120)
+                    ->imageWidth(90)
+                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.png'))
+                    ->extraImgAttributes(['style' => 'object-fit: cover'])
+                    ->url(fn (?string $state): ?string => $state)
+                    ->openUrlInNewTab(),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable()

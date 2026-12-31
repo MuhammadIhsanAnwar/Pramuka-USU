@@ -132,11 +132,6 @@ class HeregistrationPage extends EditProfile
             'workplace',
             'avatar_path',
             'education_status',
-            'education_level',
-            'nim',
-            'kampus',
-            'fakultas',
-            'program_studi',
             'satuan',
             'jabatan',
             'nta',
@@ -160,6 +155,7 @@ class HeregistrationPage extends EditProfile
 
         DB::transaction(function () use ($user, $campaign, $validated, $userFields, $addressFields, $guardianFields): void {
             $user->fill(array_intersect_key($validated, array_flip($userFields)))->save();
+            $this->saveEducationHistories($user, $validated);
             $this->saveAddresses($user, array_intersect_key($validated, array_flip($addressFields)));
             $this->saveGuardians($user, array_intersect_key($validated, array_flip($guardianFields)));
 

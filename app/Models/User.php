@@ -52,7 +52,6 @@ class User extends Authenticatable implements FilamentUser
         'avatar_path',
         'address',
         'education_status',
-        'education_level',
         'nim',
         'kampus',
         'fakultas',
@@ -128,6 +127,11 @@ class User extends Authenticatable implements FilamentUser
     public function guardians(): HasMany
     {
         return $this->hasMany(UserGuardian::class);
+    }
+
+    public function educations(): HasMany
+    {
+        return $this->hasMany(UserEducation::class);
     }
 
     public function heregistrationSubmissions(): HasMany
@@ -228,10 +232,18 @@ class User extends Authenticatable implements FilamentUser
         }
 
         if (\in_array($this->getAttribute('education_status'), ['Mahasiswa', 'Alumni'], true)) {
-            foreach (['education_level', 'nim', 'kampus', 'fakultas', 'program_studi'] as $field) {
-                if (! filled($this->{$field})) {
-                    return true;
-                }
+            $hasCompleteEducationHistory = $this->educations()->get()->contains(
+                fn (UserEducation $education): bool => collect([
+                    $education->getAttribute('education_level'),
+                    $education->getAttribute('nim'),
+                    $education->getAttribute('kampus'),
+                    $education->getAttribute('fakultas'),
+                    $education->getAttribute('program_studi'),
+                ])->every(fn (mixed $value): bool => filled($value)),
+            );
+
+            if (! $hasCompleteEducationHistory) {
+                return true;
             }
         } elseif (! filled($this->getAttribute('education_status'))) {
             return true;

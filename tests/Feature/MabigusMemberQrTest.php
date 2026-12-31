@@ -12,6 +12,7 @@ use App\Services\QrCodeService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Mockery;
@@ -117,6 +118,35 @@ class MabigusMemberQrTest extends TestCase
 
         $this->assertSame($path, $member->fresh()->qr_code_path);
         $this->assertSame('Anggota Mabigus dan LPK', MabigusMemberResource::getPluralModelLabel());
+    }
+
+    public function test_mabigus_table_images_open_their_source_files_in_new_tabs(): void
+    {
+        Storage::fake('public_storage');
+
+        $photoPath = 'foto_profil/pembina-uji.jpg';
+        $qrCodePath = 'qr_profil/pembina-uji.svg';
+        Storage::disk('public_storage')->put($photoPath, 'photo');
+        Storage::disk('public_storage')->put($qrCodePath, '<svg></svg>');
+
+        $member = MabigusMember::query()->create([
+            'name' => 'Pembina Uji',
+            'jabatan' => 'Ketua',
+            'nta' => '08-137-001',
+            'photo_path' => $photoPath,
+        ]);
+        $member->forceFill(['qr_code_path' => $qrCodePath])->saveQuietly();
+
+        $html = Livewire::test(ListMabigusMembers::class)
+            ->assertCanSeeTableRecords([$member])
+            ->html();
+
+        $this->assertStringContainsString('href="'.Storage::disk('public_storage')->url($photoPath).'"', $html);
+        $this->assertStringContainsString('href="'.$member->qr_code_url.'"', $html);
+        $this->assertStringContainsString('target="_blank"', $html);
+        $this->assertStringContainsString('height: 120px', $html);
+        $this->assertStringContainsString('width: 90px', $html);
+        $this->assertStringContainsString('object-fit: cover', $html);
     }
 
     public function test_admin_can_regenerate_qr_codes_for_all_mabigus_members_from_the_list(): void

@@ -15,6 +15,21 @@ class PublicAboutTeamTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_about_page_shows_an_empty_profile_icon_when_a_user_has_no_photo(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Anggota Tanpa Foto',
+            'satuan' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-137',
+            'avatar_path' => null,
+        ]);
+
+        $this->get(route('about'))
+            ->assertOk()
+            ->assertSee('aria-label="Foto profil '.$user->name.' belum tersedia"', false)
+            ->assertSee('<svg aria-hidden="true" class="h-20 w-20"', false)
+            ->assertDontSee('src="'.asset('images/default-avatar.png').'"', false);
+    }
+
     public function test_about_page_groups_active_users_by_unit_and_shows_their_profiles_and_qr_codes(): void
     {
         $members = collect([
@@ -74,6 +89,8 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('NTA: 08-137-001')
             ->assertSee('NTA: 08-137-002')
             ->assertSee('NTA: 08-137-003')
+            ->assertSee('flex h-full w-full max-w-64 flex-col', false)
+            ->assertSee('mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Gugus Depan Gerakan Pramuka Kota Medan 08-137</p>', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Ambalan Soetan Koemala Pontas</p>', false)
             ->assertDontSee('<p class="mt-1 text-xs leading-5 text-slate-600">Racana Rasuna Said</p>', false)

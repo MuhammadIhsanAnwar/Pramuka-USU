@@ -185,7 +185,15 @@ class HeregistrationTest extends TestCase
                     'asal_rw' => '002',
                     'asal_postal_code' => '20153',
                     'asal_street' => 'Jalan Suka Baru',
-                    'education_status' => 'Bukan Mahasiswa',
+                    'education_status' => 'Mahasiswa',
+                    'education_sarjana' => [
+                        [
+                            'nim' => '251402044',
+                            'kampus' => 'Universitas Sumatera Utara',
+                            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+                            'program_studi' => 'Sosiologi',
+                        ],
+                    ],
                     'father_name' => 'Nama Ayah',
                     'father_status' => 'Hidup',
                     'father_address' => 'Alamat Ayah',
@@ -215,6 +223,12 @@ class HeregistrationTest extends TestCase
             'phone' => '081234567890',
             'nta' => '08-137-001',
             'workplace' => 'Universitas Sumatera Utara',
+        ]);
+        $this->assertDatabaseHas('user_educations', [
+            'user_id' => $student->getKey(),
+            'education_level' => 'Sarjana',
+            'nim' => '251402044',
+            'program_studi' => 'Sosiologi',
         ]);
         $this->assertDatabaseHas('user_addresses', [
             'user_id' => $student->getKey(),

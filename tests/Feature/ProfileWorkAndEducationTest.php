@@ -5,7 +5,10 @@ namespace Tests\Feature;
 use App\Filament\User\Pages\EditProfile;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -49,7 +52,7 @@ class ProfileWorkAndEducationTest extends TestCase
         ]);
     }
 
-    public function test_user_can_save_a_distinct_education_level(): void
+    public function test_user_can_save_multiple_education_histories_by_level(): void
     {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole('User');
@@ -59,21 +62,60 @@ class ProfileWorkAndEducationTest extends TestCase
             ->fillForm([
                 'data' => [
                     'education_status' => 'Mahasiswa',
-                    'education_level' => 'Magister',
-                    'nim' => '123456789',
-                    'kampus' => 'Universitas Sumatera Utara',
-                    'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
-                    'program_studi' => 'Administrasi Publik',
+                    'education_sarjana' => [
+                        [
+                            'nim' => '123456789',
+                            'kampus' => 'Universitas Sumatera Utara',
+                            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+                            'program_studi' => 'Sosiologi',
+                        ],
+                    ],
+                    'education_magister' => [
+                        [
+                            'nim' => '987654321',
+                            'kampus' => 'Universitas Sumatera Utara',
+                            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+                            'program_studi' => 'Administrasi Publik',
+                        ],
+                    ],
                 ],
             ], 'form')
             ->call('saveSection', 'riwayat-pendidikan')
             ->assertHasNoErrors();
 
-        $this->assertDatabaseHas('users', [
-            'id' => $user->getKey(),
-            'education_status' => 'Mahasiswa',
-            'education_level' => 'Magister',
+        $this->assertSame('Mahasiswa', $user->fresh()->education_status);
+        $this->assertDatabaseHas('user_educations', [
+            'user_id' => $user->getKey(),
+            'education_level' => 'Sarjana',
+            'nim' => '123456789',
+            'program_studi' => 'Sosiologi',
         ]);
+        $this->assertDatabaseHas('user_educations', [
+            'user_id' => $user->getKey(),
+            'education_level' => 'Magister',
+            'nim' => '987654321',
+            'program_studi' => 'Administrasi Publik',
+        ]);
+        $this->assertSame(2, $user->educations()->count());
+    }
+
+    public function test_student_status_requires_at_least_one_education_history(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->fillForm([
+                'data' => [
+                    'education_status' => 'Mahasiswa',
+                ],
+            ], 'form')
+            ->call('saveSection', 'riwayat-pendidikan')
+            ->assertHasNoErrors();
+
+        $this->assertNull($user->fresh()->education_status);
+        $this->assertDatabaseCount('user_educations', 0);
     }
 
     public function test_profile_tabs_show_work_and_education_fields(): void
@@ -82,15 +124,52 @@ class ProfileWorkAndEducationTest extends TestCase
         $user->assignRole('User');
         $this->actingAs($user);
 
+        $profileHtml = Livewire::test(EditProfile::class)->html();
+        $scoutDataTabPosition = strpos($profileHtml, 'Data Pramuka');
+        $workDataTabPosition = strpos($profileHtml, 'Data Pekerjaan');
+
+        $this->assertNotFalse($scoutDataTabPosition);
+        $this->assertNotFalse($workDataTabPosition);
+        $this->assertLessThan($workDataTabPosition, $scoutDataTabPosition);
+
         Livewire::test(EditProfile::class)
             ->set('activeProfileTab', 'data-pekerjaan')
             ->assertSee('Pekerjaan')
             ->assertSee('Instansi Tempat Bekerja')
             ->set('activeProfileTab', 'riwayat-pendidikan')
-            ->assertSee('Jenjang Pendidikan')
-            ->assertSee('Sarjana (S1)')
-            ->assertSee('Magister (S2)')
-            ->assertSee('Doktor (S3)')
-            ->assertSee('Profesi');
+            ->assertSee('Pendidikan Sarjana')
+            ->assertSee('Pendidikan Magister')
+            ->assertSee('Pendidikan Doktor')
+            ->assertSee('Pendidikan Profesi')
+            ->assertSee('Tambah Riwayat Sarjana')
+            ->assertDontSee('Jenjang Pendidikan');
+    }
+
+    public function test_legacy_education_data_is_backfilled_into_education_histories(): void
+    {
+        $user = User::factory()->create();
+        if (! Schema::hasColumn('users', 'education_level')) {
+            Schema::table('users', function (Blueprint $table): void {
+                $table->string('education_level', 50)->nullable();
+            });
+        }
+
+        DB::table('users')->where('id', $user->getKey())->update([
+            'education_level' => 'Doktor',
+            'nim' => '123456789',
+            'kampus' => 'Universitas Sumatera Utara',
+            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+            'program_studi' => 'Sosiologi',
+        ]);
+        Schema::dropIfExists('user_educations');
+
+        $migration = require base_path('database/migrations/2026_12_31_195800_create_user_educations_table.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('user_educations', [
+            'user_id' => $user->getKey(),
+            'education_level' => 'Doktor',
+            'nim' => '123456789',
+        ]);
     }
 }

@@ -40,13 +40,19 @@ class PublicMemberProfileTest extends TestCase
             'uuid' => '123e4567-e89b-12d3-a456-426614174001',
             'qr_code_path' => 'qr_profil/pembina-mabigus.svg',
         ])->saveQuietly();
+        $profileUrl = route('mabigus.show', ['uuid' => $member->uuid]);
 
-        $this->get(route('mabigus.show', ['uuid' => $member->uuid]))
+        $this->get($profileUrl)
             ->assertOk()
             ->assertSee('Majelis Pembimbing Gugus Depan dan LPK')
             ->assertSee($member->name)
             ->assertSee($member->jabatan)
             ->assertSee($member->nta)
-            ->assertSee(asset('storage/'.$member->qr_code_path));
+            ->assertSee(asset('storage/'.$member->qr_code_path))
+            ->assertSee('Salin Link Profil')
+            ->assertSee('data-copy-mabigus-profile-url="'.$profileUrl.'"', false)
+            ->assertSee('navigator.clipboard.writeText', false)
+            ->assertSee('document.execCommand', false)
+            ->assertSee('Link profil berhasil disalin.', false);
     }
 }

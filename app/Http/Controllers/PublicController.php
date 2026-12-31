@@ -477,6 +477,19 @@ class PublicController extends Controller
         ]);
     }
 
+    public function formsShow(string $googleForm): View
+    {
+        $googleForm = GoogleForm::query()
+            ->available()
+            ->findOrFail($googleForm);
+
+        return view('public.forms.show', [
+            'siteName' => $this->siteName(),
+            'googleForm' => $googleForm,
+            'embeddedUrl' => $googleForm->embeddedUrl(),
+        ]);
+    }
+
     public function newsShow(string $slug): View
     {
         $newsPost = NewsPost::query()

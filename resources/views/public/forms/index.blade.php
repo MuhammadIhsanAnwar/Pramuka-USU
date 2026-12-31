@@ -26,11 +26,11 @@
                         @endif
 
                         <div class="mt-5 rounded-2xl bg-[#F5F5DC]/50 px-4 py-3 text-sm text-slate-700">
-                            <p class="font-semibold text-[#5D4037]">Periode pendaftaran</p>
+                            <p class="font-semibold text-[#5D4037]">Waktu Forms</p>
                             <p class="mt-1">{{ $googleForm->starts_at->locale('id')->translatedFormat('d F Y, H:i') }} – {{ $googleForm->ends_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB</p>
                         </div>
 
-                        <a href="{{ $googleForm->google_forms_url }}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-[#3E271A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
+                        <a href="{{ route('forms.show', $googleForm) }}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-[#3E271A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
                             Buka Forms
                         </a>
                     </article>
