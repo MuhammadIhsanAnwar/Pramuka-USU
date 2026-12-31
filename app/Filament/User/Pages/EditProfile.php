@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -652,6 +653,7 @@ class EditProfile extends BaseEditProfile
         unset($sectionData['same_as_domisili']);
 
         $sectionData = $this->capitalizeAllCapsProfileText($sectionData);
+        $fileCleanupFailed = false;
 
         if ($section === 'Alamat' || $section === 'Orang Tua') {
             DB::transaction(function () use ($section, $sectionData, $user): void {
@@ -670,8 +672,49 @@ class EditProfile extends BaseEditProfile
                 $this->saveEducationHistories($user, $sectionData);
             });
         } else {
+            $replacedFilePaths = [];
+
+            foreach (['avatar_path', 'kta_path'] as $fileAttribute) {
+                if (! array_key_exists($fileAttribute, $sectionData)) {
+                    continue;
+                }
+
+                $oldPath = $user->getAttribute($fileAttribute);
+
+                if (filled($oldPath) && $oldPath !== $sectionData[$fileAttribute]) {
+                    $replacedFilePaths[] = $oldPath;
+                }
+            }
+
             $user->fill($sectionData);
             $user->save();
+
+            $disk = Storage::disk('public_storage');
+
+            foreach (array_unique($replacedFilePaths) as $oldPath) {
+                $isStillUsed = User::query()
+                    ->where(fn ($query) => $query
+                        ->where('avatar_path', $oldPath)
+                        ->orWhere('kta_path', $oldPath))
+                    ->exists();
+
+                if ($isStillUsed) {
+                    continue;
+                }
+
+                if ($disk->exists($oldPath) && ! $disk->delete($oldPath)) {
+                    $fileCleanupFailed = true;
+                }
+            }
+        }
+
+        if ($fileCleanupFailed) {
+            Notification::make()
+                ->title('Data berhasil disimpan, tetapi file lama tidak dapat dihapus')
+                ->warning()
+                ->send();
+
+            return;
         }
 
         Notification::make()->title('Berhasil disimpan')->success()->send();
