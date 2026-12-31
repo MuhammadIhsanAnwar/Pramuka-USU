@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Enums\RoleName;
+use App\Enums\UserKind;
 use App\Filament\Admin\Resources\UserResource\Pages;
 use App\Models\User;
 use App\Services\MemberQrCodeService;
@@ -17,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
@@ -119,6 +121,25 @@ class UserResource extends Resource
                     ->label('Dibuat')
                     ->dateTime('d F Y H:i:s')
                     ->sortable(),
+                TextColumn::make('last_login_at')
+                    ->label('Login Terakhir')
+                    ->dateTime('d F Y H:i:s')
+                    ->placeholder('Belum pernah login')
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('jenis_user')
+                    ->label('Jenis Pengguna')
+                    ->options([
+                        UserKind::PesertaDidik->value => 'Peserta Didik',
+                        UserKind::Pembina->value => 'Pembina',
+                    ]),
+                SelectFilter::make('is_active')
+                    ->label('Status Akun')
+                    ->options([
+                        '1' => 'Aktif',
+                        '0' => 'Nonaktif',
+                    ]),
             ])
             ->actions([
                 TableAction::make('generateQr')

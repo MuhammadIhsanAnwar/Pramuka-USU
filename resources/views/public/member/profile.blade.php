@@ -67,14 +67,71 @@
                     </div>
                 </div>
 
+                @php
+                    $profileUrl = route('member.show', ['uuid' => $member->uuid]);
+                @endphp
                 <div class="rounded-4xl border border-slate-200 bg-slate-50 p-6">
                     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Tautan Profil</p>
                     <p class="mt-2 text-sm text-slate-700">Salin tautan ini untuk membagikan halaman profil anggota.</p>
-                    <p class="mt-4 text-xs uppercase tracking-[0.18em] text-slate-400">URL Unik</p>
-                    <p class="break-all text-sm font-medium text-slate-900">{{ route('member.show', ['uuid' => $member->uuid]) }}</p>
+                    <div class="mt-4 flex flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            data-copy-profile-url="{{ $profileUrl }}"
+                            aria-describedby="profile-link-copy-status"
+                            class="inline-flex items-center justify-center rounded-2xl bg-[#3E271A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2e1d15] focus:outline-none focus:ring-2 focus:ring-[#C9A227] focus:ring-offset-2"
+                        >
+                            Salin Link Profil
+                        </button>
+                        <span id="profile-link-copy-status" role="status" aria-live="polite" class="text-sm text-slate-600"></span>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </section>
+
+<script>
+    const profileLinkCopyButton = document.querySelector('[data-copy-profile-url]');
+    const profileLinkCopyStatus = document.getElementById('profile-link-copy-status');
+
+    if (profileLinkCopyButton && profileLinkCopyStatus) {
+        const copyWithFallback = (text) => {
+            const temporaryInput = document.createElement('textarea');
+            temporaryInput.value = text;
+            temporaryInput.setAttribute('readonly', '');
+            temporaryInput.style.position = 'fixed';
+            temporaryInput.style.left = '-9999px';
+            document.body.appendChild(temporaryInput);
+            temporaryInput.select();
+            temporaryInput.setSelectionRange(0, temporaryInput.value.length);
+            const copied = document.execCommand('copy');
+            temporaryInput.remove();
+
+            if (!copied) {
+                throw new Error('The browser did not allow copying the profile link.');
+            }
+        };
+
+        profileLinkCopyButton.addEventListener('click', async () => {
+            const profileUrl = profileLinkCopyButton.dataset.copyProfileUrl;
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    try {
+                        await navigator.clipboard.writeText(profileUrl);
+                    } catch {
+                        copyWithFallback(profileUrl);
+                    }
+                } else {
+                    copyWithFallback(profileUrl);
+                }
+
+                profileLinkCopyStatus.textContent = 'Link profil berhasil disalin.';
+            } catch (error) {
+                profileLinkCopyStatus.textContent = 'Link profil tidak dapat disalin. Browser membatasi akses clipboard.';
+                console.error('Unable to copy the member profile link.', error);
+            }
+        });
+    }
+</script>
 @endsection

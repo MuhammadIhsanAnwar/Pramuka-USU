@@ -7,13 +7,15 @@ use App\Http\Middleware\RedirectFilamentToLogin;
 use Filament\Actions\Action;
 use Filament\Enums\UserMenuPosition;
 use Filament\Facades\Filament;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
-use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -28,7 +30,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->default()
-            ->profile(EditProfile::class)
+            ->profile(EditProfile::class, false)
             ->userMenu(true, UserMenuPosition::Topbar)
             ->userMenuItems([
                 Action::make('dashboard')
@@ -38,6 +40,17 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->topbar(true)
             ->darkMode(false)
+            ->middleware([
+                DisableBladeIconComponents::class,
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                ShareErrorsFromSession::class,
+                PreventRequestForgery::class,
+                AuthenticateSession::class,
+                SubstituteBindings::class,
+                DispatchServingFilamentEvent::class,
+            ])
             ->renderHook('panels::topbar.start', fn() => view('filament.admin.topbar-brand'))
             ->renderHook('panels::styles.after', fn() => view('filament.overrides'))
             ->renderHook('panels::scripts.after', fn() => view('filament.overrides-js'))
@@ -50,15 +63,6 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\\Filament\\Admin\\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\\Filament\\Admin\\Pages')
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets')
-            ->authMiddleware([
-                RedirectFilamentToLogin::class,
-                EncryptCookies::class,
-                AddQueuedCookiesToResponse::class,
-                StartSession::class,
-                ShareErrorsFromSession::class,
-                ValidatePostSize::class,
-                ConvertEmptyStringsToNull::class,
-                SubstituteBindings::class,
-            ], isPersistent: true);
+            ->authMiddleware([RedirectFilamentToLogin::class], isPersistent: true);
     }
 }

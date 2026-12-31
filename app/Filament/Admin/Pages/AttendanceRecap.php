@@ -8,6 +8,7 @@ use Filament\Pages\Page;
 
 class AttendanceRecap extends Page
 {
+    protected static ?string $title = 'Rekapitulasi Presensi';
     protected static ?string $navigationLabel = 'Rekapitulasi Presensi';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
     protected static string|\UnitEnum|null $navigationGroup = 'Manajemen Kegiatan';
@@ -20,12 +21,12 @@ class AttendanceRecap extends Page
         return [
             Action::make('exportPdf')
                 ->label('PDF Rekap Presensi')
-                ->icon('heroicon-o.document-text')
+                ->icon('heroicon-o-document-text')
                 ->url(fn (): string => route('reports.attendance_recap.pdf'))
                 ->openUrlInNewTab(),
             Action::make('exportExcel')
                 ->label('Excel Rekap Presensi')
-                ->icon('heroicon-o.arrow-down-tray')
+                ->icon('heroicon-o-arrow-down-tray')
                 ->url(fn (): string => route('reports.attendance_recap.excel'))
                 ->openUrlInNewTab(),
         ];

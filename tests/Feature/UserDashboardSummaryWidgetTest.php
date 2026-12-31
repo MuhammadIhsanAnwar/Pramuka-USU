@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RoleName;
 use App\Models\User;
+use App\Services\MemberQrCodeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class UserDashboardSummaryWidgetTest extends TestCase
@@ -15,15 +19,43 @@ class UserDashboardSummaryWidgetTest extends TestCase
         $user = User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.test',
+            'avatar_path' => 'profiles/test-user.png',
+            'nta' => '08-137-001',
+            'jabatan' => 'Pradana',
+            'satuan' => 'Racana Soetan Koemala Pontas',
+            'golongan' => 'Penegak',
+            'tingkatan' => 'Bantara',
             'is_active' => true,
         ]);
 
-        $user->assignRole('User');
+        Role::query()->firstOrCreate([
+            'name' => RoleName::User->value,
+            'guard_name' => 'web',
+        ]);
+        $user->assignRole(RoleName::User->value);
+
+        $qrCodeService = Mockery::mock(MemberQrCodeService::class);
+        $qrCodeService->shouldReceive('generateFor')
+            ->once()
+            ->with($user)
+            ->andReturnUsing(function (User $member): string {
+                $path = 'qr_profil/test-user.svg';
+                $member->setAttribute('qr_code_path', $path);
+
+                return $path;
+            });
+        $this->app->instance(MemberQrCodeService::class, $qrCodeService);
 
         $this->actingAs($user)
             ->get(route('filament.user.pages.dashboard'))
             ->assertOk()
+            ->assertSee('Ringkasan Profil Anda')
             ->assertSee('Nomor Tanda Anggota')
-            ->assertSee('Test User');
+            ->assertSee('src="'.asset('storage/profiles/test-user.png').'" alt="Foto profil Test User"', false)
+            ->assertSee('src="'.asset('storage/qr_profil/test-user.svg').'" alt="QR Code profil Test User"', false)
+            ->assertSee('08-137-001')
+            ->assertSee('Pradana')
+            ->assertSee('Racana Soetan Koemala Pontas')
+            ->assertSee('Bantara');
     }
 }

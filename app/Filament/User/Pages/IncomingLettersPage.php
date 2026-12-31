@@ -36,15 +36,22 @@ class IncomingLettersPage extends Page implements HasTable
     protected function getTableColumns(): array
     {
         return [
+            TextColumn::make('id')
+                ->label('No.')
+                ->sortable(),
             TextColumn::make('letter_date')
                 ->label('Tanggal Surat')
-                ->date()
+                ->date('d/m/Y')
+                ->sortable(),
+            TextColumn::make('received_date')
+                ->label('Tanggal Diterima')
+                ->date('d/m/Y')
                 ->sortable(),
             TextColumn::make('sender')
                 ->label('Asal Surat')
                 ->searchable(),
             TextColumn::make('letter_number')
-                ->label('Nomor Surat')
+                ->label('Nomor')
                 ->searchable(),
             TextColumn::make('classification')
                 ->label('Klasifikasi')
@@ -56,6 +63,17 @@ class IncomingLettersPage extends Page implements HasTable
                 ->label('Perihal')
                 ->wrap()
                 ->searchable(),
+            TextColumn::make('follow_up')
+                ->label('Tindak Lanjut/Keterangan')
+                ->wrap()
+                ->searchable(),
+            TextColumn::make('file_path')
+                ->label('File Surat')
+                ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Unduh File' : 'Tidak ada file')
+                ->url(fn (IncomingLetter $record): ?string => filled($record->file_path)
+                    ? route('surat-masuk.file', $record)
+                    : null)
+                ->openUrlInNewTab(),
         ];
     }
 

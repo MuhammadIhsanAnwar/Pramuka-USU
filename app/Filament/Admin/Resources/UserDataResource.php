@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Enums\RoleName;
+use App\Enums\UserKind;
 use App\Filament\Admin\Resources\UserDataResource\Pages;
 use App\Models\User;
 use BackedEnum;
@@ -15,7 +16,9 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
 class UserDataResource extends Resource
@@ -78,6 +81,10 @@ class UserDataResource extends Resource
                     ->sortable(),
                 TextColumn::make('whatsapp_number')
                     ->label('Nomor WhatsApp')
+                    ->searchable()
+                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'biodata'),
+                TextColumn::make('phone')
+                    ->label('Nomor Telepon')
                     ->searchable()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'biodata'),
                 TextColumn::make('gender')
@@ -211,6 +218,12 @@ class UserDataResource extends Resource
                 TextColumn::make('tingkatan')
                     ->label('Tingkatan')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'data-pramuka'),
+                TextColumn::make('kta_path')
+                    ->label('KTA Pramuka')
+                    ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Lihat KTA' : '-')
+                    ->url(fn (?string $state): ?string => filled($state) ? Storage::disk('public_storage')->url($state) : null)
+                    ->openUrlInNewTab()
+                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'data-pramuka'),
                 ToggleColumn::make('is_active')
                     ->label('Aktif')
                     ->hidden(fn (?User $record): bool => Filament::auth()->id() === $record?->id)
@@ -221,6 +234,14 @@ class UserDataResource extends Resource
                     ->dateTime('d F Y H:i:s')
                     ->sortable()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'data-akun'),
+            ])
+            ->filters([
+                SelectFilter::make('jenis_user')
+                    ->label('Jenis Pengguna')
+                    ->options([
+                        UserKind::PesertaDidik->value => 'Peserta Didik',
+                        UserKind::Pembina->value => 'Pembina',
+                    ]),
             ])
             ->actions([
                 EditAction::make()

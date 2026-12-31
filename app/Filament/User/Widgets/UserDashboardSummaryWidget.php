@@ -5,11 +5,15 @@ namespace App\Filament\User\Widgets;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\NewsPost;
+use App\Models\User;
+use App\Services\MemberQrCodeService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
 
 class UserDashboardSummaryWidget extends Widget
 {
+    protected static ?bool $isLazyLoaded = false;
+
     protected string $view = 'filament.widgets.user-dashboard-summary';
 
     protected int|string|array $columnSpan = 'full';
@@ -17,6 +21,10 @@ class UserDashboardSummaryWidget extends Widget
     protected function getViewData(): array
     {
         $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        app(MemberQrCodeService::class)->generateFor($user);
 
         return [
             'user' => $user,

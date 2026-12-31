@@ -50,6 +50,9 @@ class EditProfile extends BaseEditProfile
                     ->persistTabInQueryString(null)
                     ->tabs([
                         'biodata' => Tab::make('Biodata')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'biodata' ? 'fi-active' : null,
+                            ])
                             ->schema([
                                 Section::make('Data Diri')
                                     ->schema([
@@ -73,6 +76,7 @@ class EditProfile extends BaseEditProfile
                                                 Select::make('data.blood_type')->label('Golongan Darah')->options(['A' => 'A', 'B' => 'B', 'AB' => 'AB', 'O' => 'O', '-' => 'Tidak Tahu']),
                                                 TextInput::make('data.hobby')->label('Hobi')->placeholder('Contoh: Memasak')->maxLength(255),
                                                 TextInput::make('data.siblings_count')->label('Jumlah Saudara')->placeholder('Contoh: 5')->numeric(),
+                                                TextInput::make('data.phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->tel()->maxLength(30),
                                                 TextInput::make('data.whatsapp_number')->label('Nomor WhatsApp')->placeholder('Contoh: 081234567890')->tel()->maxLength(30),
                                                 Select::make('data.marital_status')->label('Status Perkawinan')->options(['Belum Kawin' => 'Belum Kawin', 'Kawin' => 'Kawin', 'Duda' => 'Duda', 'Janda' => 'Janda']),
                                                 TextInput::make('data.job')->label('Pekerjaan')->placeholder('Contoh: Mahasiswa/Belum Bekerja')->maxLength(255),
@@ -94,6 +98,9 @@ class EditProfile extends BaseEditProfile
                                     ]),
                             ]),
                         'alamat' => Tab::make('Alamat')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'alamat' ? 'fi-active' : null,
+                            ])
                             ->schema([
                                 Section::make('Domisili')
                                     ->schema([
@@ -254,6 +261,9 @@ class EditProfile extends BaseEditProfile
                                     ]),
                             ]),
                         'riwayat-pendidikan' => Tab::make('Riwayat Pendidikan')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'riwayat-pendidikan' ? 'fi-active' : null,
+                            ])
                             ->schema([
                                 Section::make('Pendidikan')
                                     ->schema([
@@ -265,6 +275,9 @@ class EditProfile extends BaseEditProfile
                                     ]),
                             ]),
                         'orang-tua' => Tab::make('Orang Tua')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'orang-tua' ? 'fi-active' : null,
+                            ])
                             ->schema([
                                 Section::make('Ayah')->schema([
                                     TextInput::make('data.father_name')->label('Nama')->maxLength(255),
@@ -286,6 +299,9 @@ class EditProfile extends BaseEditProfile
                                 ]),
                             ]),
                         'data-pramuka' => Tab::make('Data Pramuka')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'data-pramuka' ? 'fi-active' : null,
+                            ])
                             ->schema([
                                 Section::make('Pramuka')->schema([
                                     Select::make('data.satuan')->label('Satuan')->options([
@@ -303,9 +319,22 @@ class EditProfile extends BaseEditProfile
                                     TextInput::make('data.nama_omantaru')->label('Nama OMANTARU')->placeholder('Contoh: Widantara')->maxLength(255),
                                     Select::make('data.golongan')->label('Golongan')->options(['Pembina' => 'Pembina', 'Pandega' => 'Pandega', 'Penegak' => 'Penegak']),
                                     Select::make('data.tingkatan')->label('Tingkatan')->options(['KPD' => 'KPD', 'KPL' => 'KPL', 'KMD' => 'KMD', 'KML' => 'KML', 'Calon Pandega' => 'Calon Pandega', 'Pandega' => 'Pandega', 'Calon Penegak' => 'Calon Penegak', 'Penegak Bantara' => 'Penegak Bantara', 'Penegak Laksana' => 'Penegak Laksana']),
+                                    FileUpload::make('data.kta_path')
+                                        ->label('KTA Pramuka')
+                                        ->helperText('Opsional. Unggah gambar atau PDF KTA, maksimal 5 MB.')
+                                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+                                        ->maxSize(5120)
+                                        ->disk('public_storage')
+                                        ->directory('kta')
+                                        ->visibility('public')
+                                        ->openable()
+                                        ->downloadable(),
                                 ]),
                             ]),
                         'akun' => Tab::make('Akun')
+                            ->extraAttributes(fn (): array => [
+                                'class' => $this->activeProfileTab === 'akun' ? 'fi-active' : null,
+                            ])
                             ->schema([
                                 Section::make('Ubah Password')
                                     ->schema([
@@ -394,11 +423,11 @@ class EditProfile extends BaseEditProfile
 
         // ---- OTHER SECTIONS ----
         $map = [
-            'Biodata' => ['name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type', 'hobby', 'siblings_count', 'whatsapp_number', 'marital_status', 'job', 'avatar_path'],
+            'Biodata' => ['name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type', 'hobby', 'siblings_count', 'phone', 'whatsapp_number', 'marital_status', 'job', 'avatar_path'],
             'Alamat' => ['domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street', 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street', 'same_as_domisili'],
             'Riwayat Pendidikan' => ['education_status', 'nim', 'kampus', 'fakultas', 'program_studi'],
             'Orang Tua' => ['father_name', 'father_status', 'father_address', 'father_phone', 'mother_name', 'mother_status', 'mother_address', 'mother_phone', 'guardian_name', 'guardian_status', 'guardian_address', 'guardian_phone'],
-            'Data Pramuka' => ['satuan', 'jabatan', 'nta', 'tahun_masuk_pramuka_usu', 'nama_omantaru', 'golongan', 'tingkatan'],
+            'Data Pramuka' => ['satuan', 'jabatan', 'nta', 'tahun_masuk_pramuka_usu', 'nama_omantaru', 'golongan', 'tingkatan', 'kta_path'],
         ];
 
         if (! isset($map[$section])) {
@@ -408,10 +437,13 @@ class EditProfile extends BaseEditProfile
         }
 
         $state = $this->form->getState();
-        $allData = data_get($state, 'data', []);
+        $allData = data_get($state, 'data.data');
+        $allData = \is_array($allData) ? $allData : data_get($state, 'data', []);
 
-        if ($section === 'Biodata' && array_key_exists('avatar_path', $state)) {
-            $allData['avatar_path'] = $state['avatar_path'];
+        if ($section === 'Biodata') {
+            $allData['avatar_path'] = data_get($state, 'data.avatar_path')
+                ?? data_get($state, 'avatar_path')
+                ?? $user->getAttribute('avatar_path');
         }
 
         $allowed = $map[$section];
@@ -459,7 +491,7 @@ class EditProfile extends BaseEditProfile
         Notification::make()->title('Berhasil disimpan')->success()->send();
     }
 
-    private function saveAddresses(User $user, array $data): void
+    protected function saveAddresses(User $user, array $data): void
     {
         $fields = ['country', 'province', 'city', 'district', 'village', 'rt', 'rw', 'postal_code', 'street'];
 
@@ -480,7 +512,7 @@ class EditProfile extends BaseEditProfile
         }
     }
 
-    private function saveGuardians(User $user, array $data): void
+    protected function saveGuardians(User $user, array $data): void
     {
         foreach (['father', 'mother', 'guardian'] as $type) {
             $attributes = [
@@ -503,7 +535,7 @@ class EditProfile extends BaseEditProfile
     /**
      * Get per-section validation rules by field name.
      */
-    private function getSectionRules(string $section, array $allData): array
+    protected function getSectionRules(string $section, array $allData): array
     {
         $rules = [];
 
@@ -517,6 +549,7 @@ class EditProfile extends BaseEditProfile
                     'blood_type' => ['required', 'string'],
                     'hobby' => ['required', 'string', 'max:255'],
                     'siblings_count' => ['required', 'numeric'],
+                    'phone' => ['required', 'string', 'max:30'],
                     'whatsapp_number' => ['required', 'string', 'max:30'],
                     'marital_status' => ['required', 'string'],
                     'job' => ['required', 'string', 'max:255'],
@@ -591,6 +624,7 @@ class EditProfile extends BaseEditProfile
                     'nama_omantaru' => ['required', 'string', 'max:255'],
                     'golongan' => ['required', 'string'],
                     'tingkatan' => ['required', 'string'],
+                    'kta_path' => ['nullable', 'string', 'max:2048'],
                 ];
                 break;
         }
@@ -603,14 +637,14 @@ class EditProfile extends BaseEditProfile
         if (! isset($data['data']) || ! is_array($data['data'])) {
             $fields = [
                 'name', 'email', 'birth_place', 'birth_date', 'gender', 'religion', 'blood_type',
-                'hobby', 'siblings_count', 'whatsapp_number', 'marital_status', 'job',
+                'hobby', 'siblings_count', 'phone', 'whatsapp_number', 'marital_status', 'job',
                 'domisili_country', 'domisili_province', 'domisili_city', 'domisili_district', 'domisili_village', 'domisili_rt', 'domisili_rw', 'domisili_postal_code', 'domisili_street',
                 'asal_country', 'asal_province', 'asal_city', 'asal_district', 'asal_village', 'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street',
                 'same_as_domisili', 'education_status', 'nim', 'kampus', 'fakultas', 'program_studi',
                 'father_name', 'father_status', 'father_address', 'father_phone',
                 'mother_name', 'mother_status', 'mother_address', 'mother_phone',
                 'guardian_name', 'guardian_status', 'guardian_address', 'guardian_phone',
-                'satuan', 'jabatan', 'nta', 'tahun_masuk_pramuka_usu', 'nama_omantaru', 'golongan', 'tingkatan',
+                'satuan', 'jabatan', 'nta', 'tahun_masuk_pramuka_usu', 'nama_omantaru', 'golongan', 'tingkatan', 'kta_path',
             ];
 
             $data['data'] = [];

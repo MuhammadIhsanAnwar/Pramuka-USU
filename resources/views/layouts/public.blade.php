@@ -208,7 +208,9 @@
                     <a href="{{ route('news.index') }}" class="transition hover:text-[#5D4037]">Berita</a>
                     <a href="{{ route('agenda.index') }}" class="transition hover:text-[#5D4037]">Agenda</a>
                     <a href="{{ route('gallery.index') }}" class="transition hover:text-[#5D4037]">Galeri</a>
-                    <a href="{{ route('surat-masuk') }}" class="transition hover:text-[#5D4037]">Surat Masuk</a>
+                    @auth
+                        <a href="{{ route('surat-masuk') }}" class="transition hover:text-[#5D4037]">Surat Masuk</a>
+                    @endauth
                     <a href="{{ route('contact') }}" class="transition hover:text-[#5D4037]">Kontak</a>
                     @auth
                         @php
@@ -278,7 +280,9 @@
                         <a href="{{ route('news.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Berita</a>
                         <a href="{{ route('agenda.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Agenda</a>
                         <a href="{{ route('gallery.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Galeri</a>
-                        <a href="{{ route('surat-masuk') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Surat Masuk</a>
+                        @auth
+                            <a href="{{ route('surat-masuk') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Surat Masuk</a>
+                        @endauth
                         <a href="{{ route('contact') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Kontak</a>
                         @auth
                             <a href="{{ auth()->user()->hasRole('Admin') ? url('/admin') : url('/dashboard') }}" class="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">
@@ -351,7 +355,9 @@
                         <a href="{{ route('history') }}">Sejarah</a>
                         <a href="{{ route('news.index') }}">Berita</a>
                         <a href="{{ route('agenda.index') }}">Agenda</a>
-                        <a href="{{ route('surat-masuk') }}">Surat Masuk</a>
+                        @auth
+                            <a href="{{ route('surat-masuk') }}">Surat Masuk</a>
+                        @endauth
                     </div>
                 </div>
                 <div>

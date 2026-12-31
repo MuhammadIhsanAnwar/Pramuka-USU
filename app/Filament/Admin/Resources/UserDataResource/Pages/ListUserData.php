@@ -27,7 +27,9 @@ class ListUserData extends ListRecords
 
     protected function excludeAdminUsers(Builder $query): Builder
     {
-        return $query->whereDoesntHave('roles', fn ($query) => $query->where('name', RoleName::Admin->value));
+        return $query
+            ->where('is_active', true)
+            ->whereDoesntHave('roles', fn ($query) => $query->where('name', RoleName::Admin->value));
     }
 
     protected function getHeaderActions(): array

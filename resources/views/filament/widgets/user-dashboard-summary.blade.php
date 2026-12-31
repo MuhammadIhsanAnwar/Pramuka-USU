@@ -19,6 +19,9 @@
     .user-dashboard-summary-card .user-dashboard-summary-topbar {
         background: #3E271A;
         padding: 1.25rem 1.5rem;
+        color: #ffffff;
+        font-size: 1rem;
+        font-weight: 700;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-layout {
@@ -139,16 +142,12 @@
 </style>
 
 <div class="user-dashboard-summary-card">
-    <div class="user-dashboard-summary-topbar"></div>
+    <div class="user-dashboard-summary-topbar">Ringkasan Profil Anda</div>
 
     <div class="user-dashboard-summary-layout">
         <section class="user-dashboard-summary-identity">
             <div class="user-dashboard-summary-avatar">
-                @if (filled($user?->avatar_path))
-                    <img src="{{ $user->avatar_url }}" alt="Foto profil {{ $user->name }}" />
-                @else
-                    {{ strtoupper(substr($user?->name ?? 'U', 0, 1)) }}
-                @endif
+                <img src="{{ $user->avatar_url }}" alt="Foto profil {{ $user->name }}" />
             </div>
 
             <div>
@@ -158,11 +157,9 @@
         </section>
 
         <section>
-            @if (filled($user?->qr_code_url))
-                <div class="user-dashboard-summary-qr">
-                    <img src="{{ $user->qr_code_url }}" alt="QR Code profil {{ $user->name }}" />
-                </div>
-            @endif
+            <div class="user-dashboard-summary-qr">
+                <img src="{{ $user->qr_code_url }}" alt="QR Code profil {{ $user->name }}" />
+            </div>
         </section>
 
         <dl class="user-dashboard-summary-meta" style="grid-column: 1 / -1;">

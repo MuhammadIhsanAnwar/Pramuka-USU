@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PresensiController;
@@ -38,7 +39,12 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
     Route::get('/galeri', [PublicController::class, 'galleryIndex'])->name('gallery.index');
     Route::get('/galeri/{gallery}', [PublicController::class, 'galleryShow'])->name('gallery.show');
     Route::get('/kontak', [PublicController::class, 'contact'])->name('contact');
-    Route::get('/surat-masuk', [PublicController::class, 'suratMasuk'])->name('surat-masuk');
+    Route::get('/surat-masuk', [PublicController::class, 'suratMasuk'])
+        ->middleware('auth')
+        ->name('surat-masuk');
+    Route::get('/surat-masuk/{incomingLetter}/file', [IncomingLetterController::class, 'download'])
+        ->middleware('auth')
+        ->name('surat-masuk.file');
     Route::get('/member/{uuid}', [MemberController::class, 'show'])->name('member.show');
 });
 

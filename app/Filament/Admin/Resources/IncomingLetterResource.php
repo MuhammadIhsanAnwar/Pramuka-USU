@@ -40,12 +40,15 @@ class IncomingLetterResource extends Resource
                 DatePicker::make('letter_date')
                     ->label('Tanggal Surat')
                     ->required(),
+                DatePicker::make('received_date')
+                    ->label('Tanggal Diterima')
+                    ->required(),
                 TextInput::make('sender')
                     ->label('Asal Surat')
                     ->required()
                     ->maxLength(255),
                 TextInput::make('letter_number')
-                    ->label('Nomor Surat')
+                    ->label('Nomor')
                     ->required()
                     ->maxLength(255),
                 TextInput::make('classification')
@@ -61,13 +64,21 @@ class IncomingLetterResource extends Resource
                     ->required()
                     ->columnSpanFull()
                     ->rows(4),
+                Textarea::make('follow_up')
+                    ->label('Tindak Lanjut/Keterangan')
+                    ->columnSpanFull()
+                    ->rows(3),
                 FileUpload::make('file_path')
-                    ->label('Upload File')
+                    ->label('File Surat')
                     ->directory('surat_masuk')
-                    ->disk('public')
-                    ->visibility('public')
-                    ->acceptedFileTypes(['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+                    ->disk('local')
+                    ->acceptedFileTypes([
+                        'application/pdf',
+                        'application/msword',
+                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    ])
                     ->maxSize(4096)
+                    ->required(fn (string $operation): bool => $operation === 'create')
                     ->columnSpanFull(),
             ]);
     }
@@ -76,15 +87,22 @@ class IncomingLetterResource extends Resource
     {
         return $table
             ->columns([
+                TextColumn::make('id')
+                    ->label('No.')
+                    ->sortable(),
                 TextColumn::make('letter_date')
                     ->label('Tanggal Surat')
-                    ->date()
+                    ->date('d/m/Y')
+                    ->sortable(),
+                TextColumn::make('received_date')
+                    ->label('Tanggal Diterima')
+                    ->date('d/m/Y')
                     ->sortable(),
                 TextColumn::make('sender')
                     ->label('Asal Surat')
                     ->searchable(),
                 TextColumn::make('letter_number')
-                    ->label('Nomor Surat')
+                    ->label('Nomor')
                     ->searchable(),
                 TextColumn::make('classification')
                     ->label('Klasifikasi')
@@ -96,6 +114,17 @@ class IncomingLetterResource extends Resource
                     ->label('Perihal')
                     ->wrap()
                     ->searchable(),
+                TextColumn::make('follow_up')
+                    ->label('Tindak Lanjut/Keterangan')
+                    ->wrap()
+                    ->searchable(),
+                TextColumn::make('file_path')
+                    ->label('File Surat')
+                    ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Unduh File' : 'Tidak ada file')
+                    ->url(fn (IncomingLetter $record): ?string => filled($record->file_path)
+                        ? route('surat-masuk.file', $record)
+                        : null)
+                    ->openUrlInNewTab(),
             ])
             ->actions([
                 EditAction::make(),

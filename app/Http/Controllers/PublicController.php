@@ -7,6 +7,8 @@ use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
 use App\Models\HistoryPage;
+use App\Models\IncomingLetter;
+use App\Models\MabigusMember;
 use App\Models\NewsCategory;
 use App\Models\NewsPost;
 use App\Models\SiteSetting;
@@ -186,7 +188,6 @@ class PublicController extends Controller
     public function about(MemberQrCodeService $memberQrCodeService): View
     {
         $unitCategories = [
-            'Majelis Pembimbing Gugus Depan' => 'Majelis Pembimbing Gugus Depan',
             'Gugus Depan' => 'Gugus Depan',
             'Ambalan' => 'Ambalan',
             'Racana' => 'Racana',
@@ -213,11 +214,70 @@ class PublicController extends Controller
             fn (User $member) => $memberQrCodeService->generateFor($member),
         );
 
-        $teamGroups = collect($unitCategories)->map(
-            fn (string $prefix) => $teamMembers
-                ->filter(fn (User $member): bool => Str::startsWith((string) $member->satuan, $prefix))
-                ->groupBy('satuan'),
+        $teamGroups = collect([
+            'Majelis Pembimbing Gugus Depan' => collect([
+                'Anggota Majelis Pembimbing' => MabigusMember::query()->orderBy('name')->get(),
+            ]),
+        ])->merge(
+            collect($unitCategories)->map(
+                fn (string $prefix) => $teamMembers
+                    ->filter(fn (User $member): bool => Str::startsWith((string) $member->satuan, $prefix))
+                    ->groupBy('satuan'),
+            ),
         );
+
+        $preferredUnitOrder = [
+            'Ambalan' => [
+                'Ambalan Soetan Koemala Pontas' => 0,
+                'Ambalan Rasuna Said' => 1,
+            ],
+            'Racana' => [
+                'Racana Soetan Koemala Pontas' => 0,
+                'Racana Rasuna Said' => 1,
+            ],
+        ];
+        $positionOrder = [
+            'pradana' => 0,
+            'pemangku adat' => 1,
+            'kerani' => 2,
+            'bendahara' => 3,
+            'anggota' => 5,
+        ];
+        $positionRank = static function (User $member) use ($positionOrder): int {
+            $jabatan = Str::lower(trim((string) $member->jabatan));
+            $jabatan = $jabatan === '' ? 'anggota' : $jabatan;
+
+            foreach ($positionOrder as $position => $rank) {
+                if (Str::startsWith($jabatan, $position)) {
+                    return $rank;
+                }
+            }
+
+            return 4;
+        };
+
+        foreach ($preferredUnitOrder as $category => $unitOrder) {
+            $teamGroups->put(
+                $category,
+                $teamGroups->get($category)
+                    ->sortKeysUsing(fn (string $left, string $right): int => [
+                        $unitOrder[$left] ?? count($unitOrder),
+                        $left,
+                    ] <=> [
+                        $unitOrder[$right] ?? count($unitOrder),
+                        $right,
+                    ])
+                    ->map(fn (Collection $members): Collection => $members
+                        ->sort(fn (User $left, User $right): int => [
+                            $positionRank($left),
+                            Str::lower($left->name),
+                        ] <=> [
+                            $positionRank($right),
+                            Str::lower($right->name),
+                        ])
+                        ->values()),
+            );
+        }
 
         $tamuMembers = User::query()
             ->active()
@@ -475,7 +535,11 @@ class PublicController extends Controller
 
     public function suratMasuk(): View
     {
-        return view('public.surat-masuk');
+        return view('public.surat-masuk', [
+            'letters' => IncomingLetter::query()
+                ->latest('letter_date')
+                ->paginate(20),
+        ]);
     }
 
     private function pageView(string $title, string $lead, array $points): View

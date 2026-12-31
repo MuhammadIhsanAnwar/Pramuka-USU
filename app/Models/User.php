@@ -9,6 +9,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -59,6 +60,7 @@ class User extends Authenticatable implements FilamentUser
         'nama_omantaru',
         'golongan',
         'tingkatan',
+        'kta_path',
         'is_active',
         'uuid',
         'qr_code_path',
@@ -85,6 +87,7 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
         'jenis_user' => UserKind::class,
         'birth_date' => 'date',
         'is_active' => 'boolean',
@@ -121,6 +124,21 @@ class User extends Authenticatable implements FilamentUser
     public function guardians(): HasMany
     {
         return $this->hasMany(UserGuardian::class);
+    }
+
+    public function heregistrationSubmissions(): HasMany
+    {
+        return $this->hasMany(HeregistrationSubmission::class);
+    }
+
+    public function heregistrationCampaigns(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            HeregistrationCampaign::class,
+            'heregistration_campaign_user',
+            'user_id',
+            'campaign_id',
+        )->withTimestamps();
     }
 
     public function residentialAddress(): HasOne
@@ -189,10 +207,6 @@ class User extends Authenticatable implements FilamentUser
             'job',
             'avatar_path',
             'education_status',
-            'nim',
-            'kampus',
-            'fakultas',
-            'program_studi',
             'satuan',
             'jabatan',
             'nta',
@@ -206,6 +220,16 @@ class User extends Authenticatable implements FilamentUser
             if (! filled($this->{$field})) {
                 return true;
             }
+        }
+
+        if (\in_array($this->getAttribute('education_status'), ['Mahasiswa', 'Alumni'], true)) {
+            foreach (['nim', 'kampus', 'fakultas', 'program_studi'] as $field) {
+                if (! filled($this->{$field})) {
+                    return true;
+                }
+            }
+        } elseif (! filled($this->getAttribute('education_status'))) {
+            return true;
         }
 
         foreach ([

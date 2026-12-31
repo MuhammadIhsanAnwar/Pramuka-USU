@@ -4,16 +4,19 @@ namespace App\Providers\Filament;
 
 use App\Http\Middleware\RedirectFilamentToLogin;
 use App\Filament\User\Pages\EditProfile;
+use App\Filament\User\Pages\HeregistrationPage;
 use Filament\Actions\Action;
 use Filament\Enums\UserMenuPosition;
 use Filament\Facades\Filament;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
-use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -37,6 +40,17 @@ class UserPanelProvider extends PanelProvider
             ->topbar(true)
             ->darkMode(false)
             ->middleware(['maintenance'])
+            ->middleware([
+                DisableBladeIconComponents::class,
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                ShareErrorsFromSession::class,
+                PreventRequestForgery::class,
+                AuthenticateSession::class,
+                SubstituteBindings::class,
+                DispatchServingFilamentEvent::class,
+            ])
             ->renderHook('panels::topbar.start', fn() => view('filament.user.topbar-brand'))
             ->renderHook('panels::styles.after', fn() => view('filament.overrides'))
             ->renderHook('panels::scripts.after', fn() => view('filament.overrides-js'))
@@ -47,16 +61,10 @@ class UserPanelProvider extends PanelProvider
             ])
             ->font('Inter')
             ->discoverPages(in: app_path('Filament/User/Pages'), for: 'App\\Filament\\User\\Pages')
+            ->pages([
+                HeregistrationPage::class,
+            ])
             ->discoverWidgets(in: app_path('Filament/User/Widgets'), for: 'App\\Filament\\User\\Widgets')
-            ->authMiddleware([
-                RedirectFilamentToLogin::class,
-                EncryptCookies::class,
-                AddQueuedCookiesToResponse::class,
-                StartSession::class,
-                ShareErrorsFromSession::class,
-                ValidatePostSize::class,
-                ConvertEmptyStringsToNull::class,
-                SubstituteBindings::class,
-            ], isPersistent: true);
+            ->authMiddleware([RedirectFilamentToLogin::class], isPersistent: true);
     }
 }

@@ -1,0 +1,147 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\RoleName;
+use App\Enums\UserKind;
+use App\Filament\Admin\Resources\MabigusMemberResource\Pages\CreateMabigusMember;
+use App\Filament\Admin\Resources\UserDataResource\Pages\ListUserData;
+use App\Filament\Admin\Resources\UserResource\Pages\ListUsers;
+use App\Models\MabigusMember;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class AdminUserKindFilterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Role::query()->firstOrCreate([
+            'name' => RoleName::Admin->value,
+            'guard_name' => 'web',
+        ]);
+
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::Admin->value);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+    }
+
+    public function test_users_table_can_filter_to_pembina_and_peserta_didik(): void
+    {
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
+        $pesertaDidik = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+
+        Livewire::test(ListUsers::class)
+            ->assertTableFilterExists('jenis_user')
+            ->filterTable('jenis_user', UserKind::Pembina->value)
+            ->assertCanSeeTableRecords([$pembina])
+            ->assertCanNotSeeTableRecords([$pesertaDidik]);
+    }
+
+    public function test_user_data_table_can_filter_to_pembina_and_peserta_didik(): void
+    {
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
+        $pesertaDidik = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+
+        Livewire::test(ListUserData::class)
+            ->assertTableFilterExists('jenis_user')
+            ->filterTable('jenis_user', UserKind::PesertaDidik->value)
+            ->assertCanSeeTableRecords([$pesertaDidik])
+            ->assertCanNotSeeTableRecords([$pembina]);
+    }
+
+    public function test_users_table_can_filter_active_and_inactive_accounts(): void
+    {
+        $activeUser = User::factory()->create(['is_active' => true]);
+        $inactiveUser = User::factory()->create(['is_active' => false]);
+
+        Livewire::test(ListUsers::class)
+            ->assertTableFilterExists('is_active')
+            ->filterTable('is_active', '0')
+            ->assertCanSeeTableRecords([$inactiveUser])
+            ->assertCanNotSeeTableRecords([$activeUser]);
+    }
+
+    public function test_successful_login_records_the_last_login_timestamp(): void
+    {
+        $user = User::factory()->create();
+
+        Auth::guard('web')->login($user);
+
+        $this->assertNotNull($user->fresh()->last_login_at);
+    }
+
+    public function test_users_table_displays_last_login_time_or_never_logged_in_placeholder(): void
+    {
+        $lastLoginAt = now()->subHour()->startOfSecond();
+        $user = User::factory()->create();
+        $user->forceFill(['last_login_at' => $lastLoginAt])->saveQuietly();
+        $neverLoggedInUser = User::factory()->create();
+
+        Livewire::test(ListUsers::class)
+            ->assertTableColumnExists('last_login_at')
+            ->assertCanSeeTableRecords([$user, $neverLoggedInUser])
+            ->assertSee($user->fresh()->last_login_at->translatedFormat('d F Y H:i:s'))
+            ->assertSee('Belum pernah login');
+    }
+
+    public function test_user_data_table_only_shows_active_accounts(): void
+    {
+        $activeUser = User::factory()->create(['is_active' => true]);
+        $inactiveUser = User::factory()->create(['is_active' => false]);
+
+        Livewire::test(ListUserData::class)
+            ->assertCanSeeTableRecords([$activeUser])
+            ->assertCanNotSeeTableRecords([$inactiveUser]);
+    }
+
+    public function test_user_data_table_displays_kta_link_in_pramuka_data(): void
+    {
+        $user = User::factory()->create([
+            'is_active' => true,
+            'kta_path' => 'kta/kta-pramuka.pdf',
+        ]);
+
+        Livewire::test(ListUserData::class)
+            ->set('activeTab', 'data-pramuka')
+            ->assertCanSeeTableRecords([$user])
+            ->assertSee('KTA Pramuka')
+            ->assertSee('Lihat KTA')
+            ->assertSee('/storage/kta/kta-pramuka.pdf');
+    }
+
+    public function test_admin_can_add_mabigus_profile_with_photo_and_nta(): void
+    {
+        Storage::fake('public');
+
+        Livewire::test(CreateMabigusMember::class)
+            ->fillForm([
+                'name' => 'Pembina Mabigus',
+                'jabatan' => 'Ketua Mabigus',
+                'nta' => '08-137-001',
+                'photo_path' => UploadedFile::fake()->image('profile.jpg'),
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $member = MabigusMember::query()
+            ->where('name', 'Pembina Mabigus')
+            ->firstOrFail();
+
+        $this->assertSame('Ketua Mabigus', $member->jabatan);
+        $this->assertSame('08-137-001', $member->nta);
+        $this->assertTrue(Storage::disk('public')->exists($member->photo_path));
+    }
+}
