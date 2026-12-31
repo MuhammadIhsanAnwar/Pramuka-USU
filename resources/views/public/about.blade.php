@@ -47,7 +47,7 @@
                             <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['anggota_ambalan_rasuna']) }}</div>
                         </div>
                         <div class="rounded-3xl bg-white p-4 shadow-sm">
-                            <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Tamu</div>
+                            <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Calon Anggota</div>
                             <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['tamu']) }}</div>
                         </div>
                     </div>
@@ -108,7 +108,10 @@
         @foreach ($teamGroups as $category => $units)
             <a
                 href="{{ route('about', ['kategori' => $category]) }}#anggota"
+                data-team-category="{{ $category }}"
                 aria-current="{{ $selectedTeamCategory === $category ? 'page' : 'false' }}"
+                data-active-class="border-[#5D4037] bg-[#5D4037] text-white"
+                data-inactive-class="border-[#5D4037]/20 bg-white text-[#5D4037] hover:bg-[#F5F5DC]"
                 class="inline-flex min-h-9 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037] sm:text-sm {{ $selectedTeamCategory === $category ? 'border-[#5D4037] bg-[#5D4037] text-white' : 'border-[#5D4037]/20 bg-white text-[#5D4037] hover:bg-[#F5F5DC]' }}"
             >
                 {{ $category }}
@@ -118,10 +121,9 @@
 
     <div class="mt-6">
         @foreach ($teamGroups as $category => $units)
-            @if ($selectedTeamCategory === $category)
-                @php($isManualMabigus = $category === 'Majelis Pembimbing Gugus Depan dan LPK')
-                <section aria-labelledby="team-category-title" class="overflow-hidden rounded-3xl border border-[#5D4037]/10 bg-white p-5 shadow-[0_24px_80px_rgba(93,64,55,0.08)] sm:p-6">
-                    <h3 id="team-category-title" class="mb-5 text-xl font-bold text-[#5D4037]">{{ $category }}</h3>
+            @php($isManualMabigus = $category === 'Majelis Pembimbing Gugus Depan dan LPK')
+                <section data-team-panel="{{ $category }}" aria-labelledby="team-category-title-{{ $loop->index }}" @if ($selectedTeamCategory !== $category) hidden @endif class="overflow-hidden rounded-3xl border border-[#5D4037]/10 bg-white p-5 shadow-[0_24px_80px_rgba(93,64,55,0.08)] sm:p-6">
+                    <h3 id="team-category-title-{{ $loop->index }}" class="mb-5 text-xl font-bold text-[#5D4037]">{{ $category }}</h3>
 
                     @forelse ($units as $satuan => $members)
                         <div @class(['mt-7 border-t border-[#5D4037]/10 pt-6' => ! $loop->first])>
@@ -129,7 +131,7 @@
                             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 @foreach ($members as $member)
                                     <article class="overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
-                                        <div class="h-28 overflow-hidden bg-[#F5F5DC] sm:h-32" style="height: 8rem;">
+                                        <div class="w-full overflow-hidden bg-[#F5F5DC]" style="aspect-ratio: 3 / 4;">
                                             <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
                                         </div>
                                         <div class="p-4">
@@ -140,15 +142,21 @@
                                                 @if (filled($member->qr_code_url))
                                                     <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                         <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 4rem; height: 4rem; flex: 0 0 4rem;">
-                                                        <span class="text-xs leading-5 text-slate-600">QR profil</span>
+                                                        <div class="min-w-0">
+                                                            <span class="block text-xs leading-5 text-slate-600">QR profil</span>
+                                                            <a href="{{ route('mabigus.show', ['uuid' => $member->uuid]) }}" class="mt-1 inline-flex min-h-8 items-center rounded-lg bg-[#5D4037] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3E271A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">Buka Profil</a>
+                                                        </div>
                                                     </div>
                                                 @endif
                                             @else
-                                                <p class="mt-1 text-xs leading-5 text-slate-600">{{ filled($member->satuan) ? $member->satuan : 'Tamu' }}</p>
+                                                <p class="mt-1 text-xs leading-5 text-slate-600">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : (filled($member->satuan) ? $member->satuan : 'Tamu') }}</p>
                                                 <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                     @if (filled($member->qr_code_url))
                                                         <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-24 w-24 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 6rem; height: 6rem; flex: 0 0 6rem;">
-                                                        <span class="text-xs leading-5 text-slate-600">QR profil</span>
+                                                        <div class="min-w-0">
+                                                            <span class="block text-xs leading-5 text-slate-600">QR profil</span>
+                                                            <a href="{{ route('member.show', ['uuid' => $member->uuid]) }}" class="mt-1 inline-flex min-h-8 items-center rounded-lg bg-[#5D4037] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3E271A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">Buka Profil</a>
+                                                        </div>
                                                     @else
                                                         <p class="text-xs text-slate-500">QR profil belum tersedia.</p>
                                                     @endif
@@ -163,8 +171,69 @@
                         <p class="rounded-2xl bg-[#F5F5DC] p-5 text-sm text-slate-700">Belum ada data anggota untuk bagian ini.</p>
                     @endforelse
                 </section>
-            @endif
         @endforeach
     </div>
 </section>
+
+<script>
+    (() => {
+        const navigation = document.querySelector('#anggota');
+
+        if (! navigation) {
+            return;
+        }
+
+        const links = Array.from(navigation.querySelectorAll('[data-team-category]'));
+        const panels = Array.from(document.querySelectorAll('[data-team-panel]'));
+
+        const activateCategory = (category, updateHistory = true) => {
+            const activeLink = links.find((link) => link.dataset.teamCategory === category) ?? links[0];
+
+            if (! activeLink) {
+                return;
+            }
+
+            const activeCategory = activeLink.dataset.teamCategory;
+
+            panels.forEach((panel) => {
+                panel.hidden = panel.dataset.teamPanel !== activeCategory;
+            });
+
+            links.forEach((link) => {
+                const isActive = link === activeLink;
+
+                link.setAttribute('aria-current', isActive ? 'page' : 'false');
+                link.classList.remove(...(isActive ? link.dataset.inactiveClass : link.dataset.activeClass).split(' '));
+                link.classList.add(...(isActive ? link.dataset.activeClass : link.dataset.inactiveClass).split(' '));
+            });
+
+            if (updateHistory) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('kategori', activeCategory);
+                url.hash = 'anggota';
+                window.history.pushState({ category: activeCategory }, '', url);
+            }
+        };
+
+        navigation.addEventListener('click', (event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            const link = event.target.closest('[data-team-category]');
+
+            if (! link || ! navigation.contains(link)) {
+                return;
+            }
+
+            event.preventDefault();
+            activateCategory(link.dataset.teamCategory);
+        });
+
+        window.addEventListener('popstate', () => {
+            const category = new URL(window.location.href).searchParams.get('kategori');
+            activateCategory(category, false);
+        });
+    })();
+</script>
 @endsection

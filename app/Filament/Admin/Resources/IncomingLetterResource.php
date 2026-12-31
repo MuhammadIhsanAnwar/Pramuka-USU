@@ -24,7 +24,7 @@ class IncomingLetterResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Kegiatan';
+    protected static string|UnitEnum|null $navigationGroup = 'Surat';
 
     protected static ?string $navigationLabel = 'Surat Masuk';
 

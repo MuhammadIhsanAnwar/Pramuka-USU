@@ -95,7 +95,7 @@ class IncomingLettersPage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Surat Masuk';
 
-    protected static string|UnitEnum|null $navigationGroup = 'User';
+    protected static string|UnitEnum|null $navigationGroup = 'Surat';
 
     protected string $view = 'filament.user.pages.incoming-letters';
 

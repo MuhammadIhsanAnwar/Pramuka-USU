@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\EventAgenda;
 use App\Models\Gallery;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PublicAgendaAndGalleryDetailTest extends TestCase
@@ -43,5 +46,28 @@ class PublicAgendaAndGalleryDetailTest extends TestCase
         $response->assertOk();
         $response->assertSee('Dokumentasi Kebersamaan', false);
         $response->assertSee('Kegiatan', false);
+    }
+
+    public function test_gallery_image_can_be_downloaded_from_its_detail_page(): void
+    {
+        Storage::fake('public');
+        UploadedFile::fake()
+            ->image('kegiatan.jpg')
+            ->storeAs('galeri', 'kegiatan.jpg', 'public');
+
+        $gallery = Gallery::query()->create([
+            'title' => 'Foto Kegiatan',
+            'image_path' => 'galeri/kegiatan.jpg',
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('gallery.show', $gallery))
+            ->assertOk()
+            ->assertSee('Unduh Foto')
+            ->assertSee(route('gallery.download', $gallery), false);
+
+        $this->get(route('gallery.download', $gallery))
+            ->assertOk()
+            ->assertDownload('kegiatan.jpg');
     }
 }

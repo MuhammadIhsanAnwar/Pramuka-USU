@@ -33,6 +33,7 @@ class PublicAboutTeamTest extends TestCase
             'nta' => '08-137-001',
             'photo_path' => 'mabigus/pembina-unit.jpg',
         ]);
+        $mabigusMember->forceFill(['uuid' => 'mabigus-profile-uuid'])->saveQuietly();
 
         User::factory()->create([
             'name' => 'Nonaktif Tidak Ditampilkan',
@@ -46,7 +47,7 @@ class PublicAboutTeamTest extends TestCase
 
         $qrCodeService = Mockery::mock(MemberQrCodeService::class);
         $qrCodeService->shouldReceive('generateFor')
-            ->times(10)
+            ->times(15)
             ->andReturnUsing(function (User|MabigusMember $member): string {
                 $path = $member instanceof MabigusMember
                     ? 'qr_profil/mabigus-'.$member->id.'.svg'
@@ -68,37 +69,49 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('Gugus Depan')
             ->assertSee('Ambalan')
             ->assertSee('Racana')
-            ->assertSee('Tamu')
+            ->assertSee('Calon Anggota')
             ->assertSee($mabigusMember->name)
             ->assertSee($mabigusMember->jabatan)
             ->assertSee('NTA: '.$mabigusMember->nta)
             ->assertSee(asset('storage/'.$mabigusMember->photo_path))
             ->assertSee(asset('storage/qr_profil/mabigus-'.$mabigusMember->id.'.svg'))
+            ->assertSee('href="'.route('mabigus.show', ['uuid' => $mabigusMember->uuid]).'"', false)
+            ->assertSee('href="'.route('member.show', ['uuid' => $members[2]->uuid]).'"', false)
+            ->assertSee('Buka Profil')
             ->assertSee('aria-label="Kategori anggota"', false)
             ->assertSee('aria-current="page"', false)
-            ->assertSee('h-28 overflow-hidden bg-[#F5F5DC] sm:h-32', false)
-            ->assertSee('style="height: 8rem;"', false)
+            ->assertSee('style="aspect-ratio: 3 / 4;"', false)
+            ->assertSee('history.pushState', false)
+            ->assertSee('data-team-category="Calon Anggota"', false)
             ->assertDontSee('name="about-member-category"', false)
             ->assertDontSee('Nonaktif Tidak Ditampilkan')
-            ->assertDontSee('Satuan Tidak Dikenali');
+            ->assertDontSee('Satuan Tidak Dikenali')
+            ->assertSee('Tamu Pramuka');
+
+        $this->assertCategoryPanelHidden($response->getContent(), 'Racana');
+        $this->assertCategoryPanelHidden($response->getContent(), 'Calon Anggota');
+        $this->assertCategoryPanelVisible($response->getContent(), 'Majelis Pembimbing Gugus Depan dan LPK');
 
         preg_match_all('/<a\b[^>]*href="[^"]*kategori=[^"]*"[^>]*>/', $response->getContent(), $categoryLinks);
         $this->assertCount(5, $categoryLinks[0]);
-
-        foreach ($members as $member) {
-            $response->assertDontSee($member->name);
-        }
 
         $racanaResponse = $this->get(route('about', ['kategori' => 'Racana']));
         $racanaResponse->assertOk()
             ->assertSee('Racana Unit')
             ->assertSee($members[2]->name)
             ->assertSee($members[2]->avatar_url)
-            ->assertSee($members[2]->qr_code_url)
-            ->assertDontSee('Pembina Unit')
-            ->assertDontSee('Gudep Unit')
-            ->assertDontSee('Ambalan Unit')
-            ->assertDontSee('Tamu Pramuka');
+            ->assertSee($members[2]->qr_code_url);
+
+        $this->assertCategoryPanelHidden($racanaResponse->getContent(), 'Majelis Pembimbing Gugus Depan dan LPK');
+        $this->assertCategoryPanelHidden($racanaResponse->getContent(), 'Gugus Depan');
+        $this->assertCategoryPanelHidden($racanaResponse->getContent(), 'Ambalan');
+        $this->assertCategoryPanelHidden($racanaResponse->getContent(), 'Calon Anggota');
+        $this->assertCategoryPanelVisible($racanaResponse->getContent(), 'Racana');
+
+        $prospectiveMembersResponse = $this->get(route('about', ['kategori' => 'Calon Anggota']));
+        $prospectiveMembersResponse->assertOk()
+            ->assertSee('Tamu Pramuka')
+            ->assertSee('Calon Anggota');
     }
 
     public function test_manual_about_team_tables_are_removed_by_migration(): void
@@ -196,7 +209,7 @@ class PublicAboutTeamTest extends TestCase
 
     public function test_gugus_depan_members_are_ordered_ketua_then_pembina(): void
     {
-        $members = collect([
+        collect([
             ['name' => 'Pembina Gudep Urutan', 'jabatan' => 'Pembina Gugus Depan'],
             ['name' => 'Ketua Gudep Urutan', 'jabatan' => 'Ketua Gugus Depan'],
         ])->map(fn (array $attributes): User => User::factory()->create([
@@ -254,6 +267,7 @@ class PublicAboutTeamTest extends TestCase
             ->times(count($members))
             ->andReturnUsing(function (MabigusMember $member): string {
                 $path = 'qr_profil/mabigus-'.$member->id.'.svg';
+                $member->setAttribute('uuid', 'mabigus-profile-'.$member->id);
                 $member->setAttribute('qr_code_path', $path);
 
                 return $path;
@@ -284,5 +298,30 @@ class PublicAboutTeamTest extends TestCase
             $this->assertGreaterThan($previousPosition, $position, "Expected member {$name} in the requested order.");
             $previousPosition = $position;
         }
+    }
+
+    private function assertCategoryPanelHidden(string $html, string $category): void
+    {
+        $attributes = $this->categoryPanelAttributes($html, $category);
+        $this->assertStringContainsString(' hidden ', ' '.$attributes.' ');
+    }
+
+    private function assertCategoryPanelVisible(string $html, string $category): void
+    {
+        $attributes = $this->categoryPanelAttributes($html, $category);
+        $this->assertStringNotContainsString(' hidden ', ' '.$attributes.' ');
+    }
+
+    private function categoryPanelAttributes(string $html, string $category): string
+    {
+        $matched = preg_match(
+            '/<section data-team-panel="'.preg_quote($category, '/').'"([^>]*)>/',
+            $html,
+            $matches,
+        );
+
+        $this->assertSame(1, $matched, "Expected panel {$category} to be rendered.");
+
+        return $matches[1];
     }
 }

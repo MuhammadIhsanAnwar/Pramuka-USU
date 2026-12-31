@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 
 class UserStatsOverviewWidget extends StatsOverviewWidget
 {
-    protected int|string|array $columnSpan = 1;
+    protected int|string|array $columnSpan = 'full';
 
     protected function getColumns(): int|array|null
     {

@@ -13,6 +13,9 @@
                 <div class="mt-8 text-base leading-7 text-slate-700">
                     {!! nl2br(e($gallery->description ?? 'Tidak ada deskripsi.')) !!}
                 </div>
+                <a href="{{ route('gallery.download', $gallery) }}" class="mt-6 inline-flex min-h-10 items-center rounded-xl bg-[#5D4037] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#3E271A]">
+                    Unduh Foto
+                </a>
             </div>
         </article>
     </section>

@@ -214,43 +214,22 @@ class PublicController extends Controller
             fn (User $member) => $memberQrCodeService->generateFor($member),
         );
 
-        $mabigusPositionOrder = [
-            'kamabigus' => 0,
-            'ketua mabigus' => 0,
-            'ketua harian' => 1,
-            'wakamabigus' => 2,
-            'waka mabigus' => 2,
-            'wakil kamabigus' => 2,
-            'sekretaris' => 3,
-            'bendahara' => 4,
-            'bidang' => 5,
-            'anggota lpk' => 8,
-            'ketua lpk' => 7,
-            'anggota' => 6,
-        ];
-        $mabigusPositionRank = static function (MabigusMember $member) use ($mabigusPositionOrder): int {
-            $jabatan = Str::lower(trim((string) $member->jabatan));
-
-            foreach ($mabigusPositionOrder as $position => $rank) {
-                if (Str::startsWith($jabatan, $position)) {
-                    return $rank;
-                }
-            }
-
-            return 9;
-        };
-
         /** @var \Illuminate\Database\Eloquent\Collection<int, MabigusMember> $mabigusMembers */
         $mabigusMembers = MabigusMember::query()
-            ->get()
-            ->sort(fn (MabigusMember $left, MabigusMember $right): int => [
-                $mabigusPositionRank($left),
-                Str::lower($left->name),
-            ] <=> [
-                $mabigusPositionRank($right),
-                Str::lower($right->name),
-            ])
-            ->values();
+            ->orderByRaw("CASE
+                WHEN LOWER(TRIM(jabatan)) LIKE 'kamabigus%' OR LOWER(TRIM(jabatan)) LIKE 'ketua mabigus%' THEN 0
+                WHEN LOWER(TRIM(jabatan)) LIKE 'ketua harian%' THEN 1
+                WHEN LOWER(TRIM(jabatan)) LIKE 'wakamabigus%' OR LOWER(TRIM(jabatan)) LIKE 'waka mabigus%' OR LOWER(TRIM(jabatan)) LIKE 'wakil kamabigus%' THEN 2
+                WHEN LOWER(TRIM(jabatan)) LIKE 'sekretaris%' THEN 3
+                WHEN LOWER(TRIM(jabatan)) LIKE 'bendahara%' THEN 4
+                WHEN LOWER(TRIM(jabatan)) LIKE 'bidang%' THEN 5
+                WHEN LOWER(TRIM(jabatan)) LIKE 'anggota lpk%' THEN 8
+                WHEN LOWER(TRIM(jabatan)) LIKE 'ketua lpk%' THEN 7
+                WHEN LOWER(TRIM(jabatan)) LIKE 'anggota%' THEN 6
+                ELSE 9
+            END")
+            ->orderBy('name')
+            ->get();
         $mabigusMembers->each(
             fn (MabigusMember $member) => $memberQrCodeService->generateFor($member),
         );
@@ -368,14 +347,16 @@ class PublicController extends Controller
         );
 
         $teamGroups->put(
-            'Tamu',
-            $tamuMembers->groupBy(
-                fn (User $member): string => filled($member->satuan) ? (string) $member->satuan : 'Anggota Tamu',
-            ),
+            'Calon Anggota',
+            $tamuMembers->groupBy(fn (): string => 'Calon Anggota'),
         );
 
         $defaultTeamCategory = 'Majelis Pembimbing Gugus Depan dan LPK';
         $selectedTeamCategory = request()->query('kategori');
+
+        if ($selectedTeamCategory === 'Tamu') {
+            $selectedTeamCategory = 'Calon Anggota';
+        }
 
         if (! is_string($selectedTeamCategory) || ! $teamGroups->has($selectedTeamCategory)) {
             $selectedTeamCategory = $defaultTeamCategory;

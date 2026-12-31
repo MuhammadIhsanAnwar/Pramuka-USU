@@ -27,7 +27,7 @@
 
     .user-dashboard-summary-card .user-dashboard-summary-layout {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 144px;
+        grid-template-columns: minmax(0, 1fr) 128px;
         align-items: start;
         gap: 0.75rem;
         padding: 1rem;
@@ -42,7 +42,7 @@
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-avatar {
-        width: 5.5rem;
+        width: 4.125rem;
         height: 5.5rem;
         flex-shrink: 0;
         overflow: hidden;
@@ -81,7 +81,7 @@
 
     .user-dashboard-summary-card .user-dashboard-summary-qr {
         width: 100%;
-        max-width: 144px;
+        max-width: 128px;
         margin: 0;
         border-radius: 1rem;
         border: 1px solid rgb(226 232 240);
@@ -105,11 +105,11 @@
 
     @container (max-width: 380px) {
         .user-dashboard-summary-card .user-dashboard-summary-layout {
-            grid-template-columns: minmax(0, 1fr) 120px;
+            grid-template-columns: minmax(0, 1fr) 112px;
         }
 
         .user-dashboard-summary-card .user-dashboard-summary-qr {
-            max-width: 120px;
+            max-width: 112px;
         }
     }
 
@@ -120,6 +120,7 @@
 
         .user-dashboard-summary-card .user-dashboard-summary-qr {
             justify-self: center;
+            max-width: 112px;
         }
 
         .user-dashboard-summary-card .user-dashboard-summary-meta {

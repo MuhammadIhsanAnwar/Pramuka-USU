@@ -209,7 +209,17 @@
                     <a href="{{ route('agenda.index') }}" class="transition hover:text-[#5D4037]">Agenda</a>
                     <a href="{{ route('gallery.index') }}" class="transition hover:text-[#5D4037]">Galeri</a>
                     @auth
-                        <a href="{{ route('surat-masuk') }}" class="transition hover:text-[#5D4037]">Surat Masuk</a>
+                        <a href="{{ route('archive.index') }}" class="transition hover:text-[#5D4037]">Arsip</a>
+                        @php
+                            $outgoingLettersUrl = auth()->user()->hasRole('Admin') ? url('/admin/outgoing-letters') : url('/user/surat-keluar');
+                        @endphp
+                        <details class="relative">
+                            <summary class="cursor-pointer list-none transition hover:text-[#5D4037]">Surat <span class="text-xs">▾</span></summary>
+                            <div class="absolute left-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-white py-2 text-sm shadow-xl">
+                                <a href="{{ route('surat-masuk') }}" class="block px-4 py-3 text-slate-700 transition hover:bg-[#F5F5DC]">Surat Masuk</a>
+                                <a href="{{ $outgoingLettersUrl }}" class="block px-4 py-3 text-slate-700 transition hover:bg-[#F5F5DC]">Surat Keluar</a>
+                            </div>
+                        </details>
                     @endauth
                     <a href="{{ route('contact') }}" class="transition hover:text-[#5D4037]">Kontak</a>
                     @auth
@@ -220,7 +230,7 @@
 
                         <details class="relative">
                             <summary class="inline-flex items-center gap-2 rounded-full border border-[#5D4037]/10 bg-white px-3 py-2 text-sm font-semibold text-[#5D4037] shadow-sm transition hover:border-[#5D4037]/20">
-                                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}" class="h-10 w-10 rounded-2xl object-cover" />
+                                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}" class="h-10 w-[30px] shrink-0 rounded-lg object-cover" />
                                 <span class="hidden truncate md:inline-block max-w-[10rem]">{{ auth()->user()->name }}</span>
                                 <span class="text-xs">▾</span>
                             </summary>
@@ -283,7 +293,7 @@
                          style="max-height: calc(100vh - 6rem); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;">
                         @auth
                             <div class="mb-3 rounded-2xl border border-[#E5E7EB] bg-slate-50 px-3 py-3 text-center">
-                                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}" class="mx-auto mb-3 h-10 w-10 rounded-2xl object-cover" />
+                                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}" class="mx-auto mb-3 h-10 w-[30px] shrink-0 rounded-lg object-cover" />
                                 <p class="text-sm font-semibold text-slate-900 leading-5 break-words">{{ auth()->user()->name }}</p>
                                 <p class="mt-1 text-xs text-slate-500 leading-4 break-words">{{ auth()->user()->email }}</p>
                             </div>
@@ -294,7 +304,17 @@
                         <a href="{{ route('agenda.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Agenda</a>
                         <a href="{{ route('gallery.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Galeri</a>
                         @auth
-                            <a href="{{ route('surat-masuk') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Surat Masuk</a>
+                            <a href="{{ route('archive.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Arsip</a>
+                            @php
+                                $outgoingLettersUrl = auth()->user()->hasRole('Admin') ? url('/admin/outgoing-letters') : url('/user/surat-keluar');
+                            @endphp
+                            <details class="rounded-xl">
+                                <summary class="cursor-pointer list-none rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC]">Surat <span class="float-right text-xs">▾</span></summary>
+                                <div class="pb-2 pl-3">
+                                    <a href="{{ route('surat-masuk') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC]">Surat Masuk</a>
+                                    <a href="{{ $outgoingLettersUrl }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC]">Surat Keluar</a>
+                                </div>
+                            </details>
                         @endauth
                         <a href="{{ route('contact') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Kontak</a>
                         @auth
@@ -531,7 +551,13 @@
                         <a href="{{ route('news.index') }}">Berita</a>
                         <a href="{{ route('agenda.index') }}">Agenda</a>
                         @auth
-                            <a href="{{ route('surat-masuk') }}">Surat Masuk</a>
+                            @php
+                                $outgoingLettersUrl = auth()->user()->hasRole('Admin') ? url('/admin/outgoing-letters') : url('/user/surat-keluar');
+                            @endphp
+                            <a href="{{ route('archive.index') }}">Arsip</a>
+                            <span class="font-semibold text-slate-700">Surat</span>
+                            <a href="{{ route('surat-masuk') }}" class="pl-3">Surat Masuk</a>
+                            <a href="{{ $outgoingLettersUrl }}" class="pl-3">Surat Keluar</a>
                         @endauth
                     </div>
                 </div>

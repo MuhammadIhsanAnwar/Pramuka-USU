@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\UserKind;
 use App\Filament\Admin\Resources\OutgoingLetterResource\Pages\CreateOutgoingLetter;
 use App\Filament\Admin\Resources\OutgoingLetterResource\Pages\EditOutgoingLetter;
+use App\Filament\User\Pages\OutgoingLettersPage;
 use App\Models\OutgoingLetter;
 use App\Models\User;
 use App\Notifications\OutgoingLetterAdded;
@@ -163,6 +164,62 @@ class OutgoingLetterTest extends TestCase
         Notification::assertNotSentTo($inactiveUser, OutgoingLetterAdded::class);
     }
 
+    public function test_user_panel_shows_only_outgoing_letters_for_the_current_user(): void
+    {
+        $user = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+        $otherUser = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+
+        $allUsersLetter = $this->createStoredLetter('SD/006/2026', 'all');
+        $pembinaLetter = $this->createStoredLetter('SD/007/2026', 'pembina');
+        $selectedUserLetter = $this->createStoredLetter('SD/008/2026', 'specific', [$user->getKey()]);
+        $otherUserLetter = $this->createStoredLetter('SD/009/2026', 'specific', [$otherUser->getKey()]);
+        $pesertaDidikLetter = $this->createStoredLetter('SD/010/2026', 'peserta_didik');
+        $inactiveUserLetter = $this->createStoredLetter('SD/011/2026', 'all');
+
+        $userRole = Role::query()->firstOrCreate([
+            'name' => RoleName::User->value,
+            'guard_name' => 'web',
+        ]);
+        $user->assignRole($userRole);
+        $inactiveUser = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($user);
+        Filament::setCurrentPanel(Filament::getPanel('user'));
+
+        $this->get('/user/surat-keluar')
+            ->assertOk()
+            ->assertSee('Surat Keluar');
+
+        Livewire::test(OutgoingLettersPage::class)
+            ->assertCanSeeTableRecords([$allUsersLetter, $pembinaLetter, $selectedUserLetter])
+            ->assertCanNotSeeTableRecords([$otherUserLetter, $pesertaDidikLetter]);
+
+        $this->assertFalse(
+            OutgoingLetter::query()
+                ->accessibleBy($inactiveUser)
+                ->whereKey($inactiveUserLetter->getKey())
+                ->exists(),
+        );
+    }
+
+    public function test_authenticated_public_navbar_groups_incoming_and_outgoing_letters(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Surat')
+            ->assertSee(route('surat-masuk'), false)
+            ->assertSee(url('/admin/outgoing-letters'), false);
+    }
+
     /**
      * @param  array<int, string>  $recipientIds
      */
@@ -191,5 +248,25 @@ class OutgoingLetterTest extends TestCase
             ->assertHasNoFormErrors();
 
         return OutgoingLetter::query()->where('number', $number)->firstOrFail();
+    }
+
+    /**
+     * @param  array<int, int|string>  $recipientIds
+     */
+    private function createStoredLetter(string $number, string $audience, array $recipientIds = []): OutgoingLetter
+    {
+        return OutgoingLetter::create([
+            'issued_at' => '2026-12-15',
+            'letter_type' => 'surat_dinas',
+            'number' => $number,
+            'classification' => 'Penting',
+            'attachment' => '1 berkas',
+            'subject' => 'Pemberitahuan',
+            'destination' => 'Anggota',
+            'notes' => 'Informasi surat',
+            'file_path' => 'surat_keluar/'.str_replace('/', '-', $number).'.pdf',
+            'notification_audience' => $audience,
+            'notification_user_ids' => $audience === 'specific' ? $recipientIds : null,
+        ]);
     }
 }

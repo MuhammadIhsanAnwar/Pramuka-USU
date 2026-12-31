@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RoleName;
 use App\Enums\UserKind;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -74,6 +75,33 @@ class OutgoingLetter extends Model
 
             if ($letter->notification_audience !== 'specific') {
                 $letter->notification_user_ids = null;
+            }
+        });
+    }
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        if ($user->hasRole(RoleName::Admin->value)) {
+            return $query;
+        }
+
+        if (! $user->is_active || blank($user->email)) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->where(function (Builder $query) use ($user): void {
+            $query->where('notification_audience', 'all')
+                ->orWhere(function (Builder $query) use ($user): void {
+                    $query->where('notification_audience', 'specific')
+                        ->whereJsonContains('notification_user_ids', $user->getKey());
+                });
+
+            if ($user->jenis_user === UserKind::Pembina) {
+                $query->orWhere('notification_audience', 'pembina');
+            }
+
+            if ($user->jenis_user === UserKind::PesertaDidik) {
+                $query->orWhere('notification_audience', 'peserta_didik');
             }
         });
     }

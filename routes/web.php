@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\GalleryDownloadController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\OutgoingLetterController;
@@ -39,6 +41,7 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
     Route::get('/agenda', [PublicController::class, 'agendaIndex'])->name('agenda.index');
     Route::get('/agenda/{eventAgenda}', [PublicController::class, 'agendaShow'])->name('agenda.show');
     Route::get('/galeri', [PublicController::class, 'galleryIndex'])->name('gallery.index');
+    Route::get('/galeri/{gallery}/download', GalleryDownloadController::class)->name('gallery.download');
     Route::get('/galeri/{gallery}', [PublicController::class, 'galleryShow'])->name('gallery.show');
     Route::get('/kontak', [PublicController::class, 'contact'])->name('contact');
     Route::get('/search', PublicSearchController::class)
@@ -53,6 +56,13 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
     Route::get('/surat-keluar/{outgoingLetter}/file', [OutgoingLetterController::class, 'download'])
         ->middleware('auth')
         ->name('surat-keluar.file');
+    Route::get('/arsip', [ArchiveController::class, 'index'])
+        ->middleware('auth')
+        ->name('archive.index');
+    Route::get('/arsip/{archiveFolder}/file/{fileIndex}', [ArchiveController::class, 'download'])
+        ->whereNumber('fileIndex')
+        ->middleware('auth')
+        ->name('archive.download');
     Route::get('/member/{uuid}', [MemberController::class, 'show'])->name('member.show');
     Route::get('/mabigus/{uuid}', [MemberController::class, 'showMabigus'])->name('mabigus.show');
 });
