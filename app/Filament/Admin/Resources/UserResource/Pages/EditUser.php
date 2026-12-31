@@ -54,6 +54,7 @@ class EditUser extends EditRecord
     {
         return [
             DeleteAction::make()
+                ->modalDescription('Akun akan diarsipkan. Riwayat presensi, agenda, berita, dan data terkait tetap disimpan.')
                 ->visible(fn (): bool => Filament::auth()->id() !== $this->record->id),
         ];
     }

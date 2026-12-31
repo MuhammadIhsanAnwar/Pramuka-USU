@@ -14,7 +14,7 @@ class ListMabigusMembers extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Tambah Anggota Mabigus'),
+                ->label('Tambah Anggota Mabigus dan LPK'),
         ];
     }
 }

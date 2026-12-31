@@ -16,7 +16,7 @@ class UserDashboardSummaryWidget extends Widget
 
     protected string $view = 'filament.widgets.user-dashboard-summary';
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 1;
 
     protected function getViewData(): array
     {

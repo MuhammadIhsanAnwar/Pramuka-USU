@@ -71,7 +71,7 @@ class UserResource extends Resource
                     ->options([
                         'pembina' => 'Pembina',
                         'peserta_didik' => 'Peserta Didik',
-                        'purna' => 'Purna',
+                        'purna' => 'Alumni',
                         'tamu' => 'Tamu',
                     ])
                     ->required(fn (callable $get): bool => $get('role_name') !== RoleName::Admin->value)
@@ -113,7 +113,17 @@ class UserResource extends Resource
                 TextColumn::make('jenis_user')
                     ->label('Jenis Pengguna')
                     ->badge()
-                    ->formatStateUsing(fn ($state): ?string => $state ? ucwords(str_replace('_', ' ', is_string($state) ? $state : $state->value)) : null),
+                    ->formatStateUsing(function ($state): ?string {
+                        if (! $state) {
+                            return null;
+                        }
+
+                        $value = \is_string($state) ? $state : $state->value;
+
+                        return $value === UserKind::Purna->value
+                            ? 'Alumni'
+                            : ucwords(str_replace('_', ' ', $value));
+                    }),
                 ToggleColumn::make('is_active')
                     ->label('Aktif')
                     ->disabled(fn (?User $record): bool => $record?->hasRole(RoleName::Admin->value)),
@@ -162,6 +172,7 @@ class UserResource extends Resource
                 EditAction::make()
                     ->visible(fn (User $record): bool => Filament::auth()->id() !== $record->id),
                 DeleteAction::make()
+                    ->modalDescription('Akun akan diarsipkan. Riwayat presensi, agenda, berita, dan data terkait tetap disimpan.')
                     ->visible(fn (User $record): bool => Filament::auth()->id() !== $record->id),
             ])
             ->bulkActions([]);

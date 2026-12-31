@@ -25,13 +25,14 @@ class HeregistrationCampaign extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
     }
 
     public function targetUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'heregistration_campaign_user', 'campaign_id', 'user_id')
-            ->withTimestamps();
+            ->withTimestamps()
+            ->withTrashed();
     }
 
     public function submissions(): HasMany

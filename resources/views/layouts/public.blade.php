@@ -264,6 +264,19 @@
                     @endauth
                 </nav>
 
+                <button
+                    type="button"
+                    data-search-open
+                    aria-label="Buka pencarian"
+                    aria-haspopup="dialog"
+                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                </button>
+
                 <details class="relative md:hidden">
                     <summary class="cursor-pointer list-none rounded-full border border-[#5D4037]/10 bg-white px-4 py-2 text-sm font-semibold text-[#5D4037] shadow-sm">Menu</summary>
                     <div class="absolute right-0 z-50 mt-3 w-56 rounded-xl border border-[#5D4037]/10 bg-white p-3 shadow-xl"
@@ -320,6 +333,52 @@
             </div>
         </header>
 
+        <dialog
+            id="site-search-dialog"
+            aria-labelledby="site-search-title"
+            class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-3xl border-0 bg-white p-0 text-left shadow-2xl backdrop:bg-slate-950/50"
+        >
+            <div class="flex items-center justify-between border-b border-[#5D4037]/10 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 id="site-search-title" class="text-lg font-bold text-[#5D4037]">Cari di Pramuka USU</h2>
+                    <p class="mt-1 text-xs text-slate-500">Pencarian semantik pada konten publik website.</p>
+                </div>
+                <form method="dialog">
+                    <button type="submit" aria-label="Tutup pencarian" class="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="h-4 w-4">
+                            <path d="m18 6-12 12M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+
+            <div class="p-5 sm:p-6">
+                <form id="site-search-form" action="{{ route('search') }}" method="GET" role="search">
+                    <label for="site-search-input" class="sr-only">Cari berita, agenda, sejarah, anggota, dan konten lainnya</label>
+                    <div class="flex items-center gap-3 rounded-2xl border border-[#5D4037]/20 bg-white px-4 py-3 shadow-sm focus-within:border-[#5D4037] focus-within:ring-2 focus-within:ring-[#5D4037]/10">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5 shrink-0 text-[#5D4037]">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="m20 20-4-4"></path>
+                        </svg>
+                        <input
+                            id="site-search-input"
+                            name="q"
+                            type="search"
+                            maxlength="120"
+                            autocomplete="off"
+                            placeholder="Contoh: jadwal kegiatan atau sejarah Pramuka"
+                            class="min-w-0 flex-1 border-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
+                        >
+                    </div>
+                </form>
+
+                <p id="site-search-status" role="status" aria-live="polite" class="mt-4 text-sm text-slate-500">
+                    Ketik minimal 2 karakter untuk mencari.
+                </p>
+                <div id="site-search-results" class="mt-3 max-h-[60vh] space-y-2 overflow-y-auto" aria-live="polite"></div>
+            </div>
+        </dialog>
+
         <script>
             function updateHeaderPadding() {
                 var header = document.getElementById('site-header');
@@ -333,6 +392,122 @@
             } else {
                 document.addEventListener('DOMContentLoaded', updateHeaderPadding);
             }
+
+            (function () {
+                var dialog = document.getElementById('site-search-dialog');
+                var form = document.getElementById('site-search-form');
+                var input = document.getElementById('site-search-input');
+                var status = document.getElementById('site-search-status');
+                var results = document.getElementById('site-search-results');
+                var searchTimer;
+                var activeRequest;
+
+                if (!dialog || !form || !input || !status || !results) {
+                    return;
+                }
+
+                document.querySelectorAll('[data-search-open]').forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        dialog.showModal();
+                        input.focus();
+                    });
+                });
+
+                function renderResults(items) {
+                    results.replaceChildren();
+
+                    items.forEach(function (item) {
+                        var resultUrl = new URL(item.url, window.location.origin);
+
+                        if (resultUrl.origin !== window.location.origin) {
+                            return;
+                        }
+
+                        var link = document.createElement('a');
+                        link.href = resultUrl.toString();
+                        link.className = 'block rounded-2xl border border-[#5D4037]/10 px-4 py-3 transition hover:border-[#5D4037]/30 hover:bg-[#F5F5DC]/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5D4037]';
+
+                        var section = document.createElement('span');
+                        section.className = 'text-xs font-semibold uppercase tracking-wide text-[#5D4037]';
+                        section.textContent = item.section;
+
+                        var title = document.createElement('span');
+                        title.className = 'mt-1 block text-sm font-semibold text-slate-900';
+                        title.textContent = item.title;
+
+                        var excerpt = document.createElement('span');
+                        excerpt.className = 'mt-1 block text-sm leading-5 text-slate-600';
+                        excerpt.textContent = item.excerpt;
+
+                        link.append(section, title, excerpt);
+                        results.append(link);
+                    });
+                }
+
+                function search() {
+                    var query = input.value.trim();
+                    window.clearTimeout(searchTimer);
+
+                    if (activeRequest) {
+                        activeRequest.abort();
+                    }
+
+                    results.replaceChildren();
+
+                    if (query.length < 2) {
+                        status.textContent = 'Ketik minimal 2 karakter untuk mencari.';
+
+                        return;
+                    }
+
+                    var controller = new AbortController();
+                    activeRequest = controller;
+                    var searchUrl = new URL(form.action, window.location.origin);
+                    searchUrl.searchParams.set('q', query);
+                    status.textContent = 'Mencari konten yang relevan...';
+
+                    fetch(searchUrl.toString(), {
+                        headers: { Accept: 'application/json' },
+                        signal: controller.signal
+                    })
+                        .then(function (response) {
+                            if (!response.ok) {
+                                throw new Error('Search request failed.');
+                            }
+
+                            return response.json();
+                        })
+                        .then(function (payload) {
+                            renderResults(payload.results || []);
+                            status.textContent = payload.total
+                                ? payload.total + ' hasil paling relevan'
+                                : 'Belum ada hasil yang cocok. Coba kata kunci lain.';
+                        })
+                        .catch(function (error) {
+                            if (error.name !== 'AbortError') {
+                                status.textContent = 'Pencarian belum dapat diproses. Silakan coba lagi.';
+                            }
+                        });
+                }
+
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    search();
+                });
+
+                input.addEventListener('input', function () {
+                    window.clearTimeout(searchTimer);
+                    searchTimer = window.setTimeout(search, 220);
+                });
+
+                dialog.addEventListener('close', function () {
+                    window.clearTimeout(searchTimer);
+
+                    if (activeRequest) {
+                        activeRequest.abort();
+                    }
+                });
+            })();
         </script>
 
         {{-- Add top padding to main content so fixed header doesn't overlap --}}

@@ -5,7 +5,7 @@
         <article class="surface-card overflow-hidden">
             <img src="{{ $gallery->image_url }}" alt="{{ $gallery->title }}" class="h-96 w-full object-cover">
             <div class="p-8 sm:p-10">
-                <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">{{ $gallery->album ?? 'Umum' }}</div>
+                <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">{{ $gallery->folder?->name ?? $gallery->album ?? 'Umum' }}</div>
                 <h1 class="mt-4 text-4xl font-extrabold text-slate-900">{{ $gallery->title }}</h1>
                 <div class="mt-4 text-sm text-slate-600">
                     <div>Diunggah oleh {{ $gallery->uploader?->name ?? 'Admin' }}</div>

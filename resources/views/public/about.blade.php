@@ -50,10 +50,6 @@
                             <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Tamu</div>
                             <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['tamu']) }}</div>
                         </div>
-                        <div class="rounded-3xl bg-white p-4 shadow-sm">
-                            <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Purna</div>
-                            <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['purna']) }}</div>
-                        </div>
                     </div>
                 </div>
 
@@ -108,32 +104,45 @@
         </div>
     </div>
 
-    <div class="mt-6 space-y-3">
+    <nav id="anggota" aria-label="Kategori anggota" class="mt-5 flex flex-wrap gap-2">
         @foreach ($teamGroups as $category => $units)
-            <details id="unit-{{ $loop->index }}" name="about-member-category" class="group overflow-hidden rounded-4xl border border-[#5D4037]/10 bg-white shadow-[0_24px_80px_rgba(93,64,55,0.08)]">
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-xl font-bold text-[#5D4037] transition hover:bg-[#FFFEF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#5D4037] sm:p-6">
-                    <span>{{ $category }}</span>
-                    <svg class="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                        <path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-                    </svg>
-                </summary>
-                <div class="border-t border-[#5D4037]/10 p-5 sm:p-6">
-                    @php($isManualMabigus = $category === 'Majelis Pembimbing Gugus Depan')
+            <a
+                href="{{ route('about', ['kategori' => $category]) }}#anggota"
+                aria-current="{{ $selectedTeamCategory === $category ? 'page' : 'false' }}"
+                class="inline-flex min-h-9 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037] sm:text-sm {{ $selectedTeamCategory === $category ? 'border-[#5D4037] bg-[#5D4037] text-white' : 'border-[#5D4037]/20 bg-white text-[#5D4037] hover:bg-[#F5F5DC]' }}"
+            >
+                {{ $category }}
+            </a>
+        @endforeach
+    </nav>
+
+    <div class="mt-6">
+        @foreach ($teamGroups as $category => $units)
+            @if ($selectedTeamCategory === $category)
+                @php($isManualMabigus = $category === 'Majelis Pembimbing Gugus Depan dan LPK')
+                <section aria-labelledby="team-category-title" class="overflow-hidden rounded-3xl border border-[#5D4037]/10 bg-white p-5 shadow-[0_24px_80px_rgba(93,64,55,0.08)] sm:p-6">
+                    <h3 id="team-category-title" class="mb-5 text-xl font-bold text-[#5D4037]">{{ $category }}</h3>
 
                     @forelse ($units as $satuan => $members)
-                        <div @class(['mt-7' => ! $loop->first])>
-                            <h4 class="mb-4 border-b border-[#5D4037]/10 pb-3 text-lg font-semibold text-slate-800">{{ $satuan }}</h4>
+                        <div @class(['mt-7 border-t border-[#5D4037]/10 pt-6' => ! $loop->first])>
+                            <h4 class="mb-4 text-lg font-semibold text-slate-800">{{ $satuan }}</h4>
                             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 @foreach ($members as $member)
                                     <article class="overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
-                                        <div class="h-36 overflow-hidden bg-[#F5F5DC] sm:h-40">
-                                            <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top">
+                                        <div class="h-28 overflow-hidden bg-[#F5F5DC] sm:h-32" style="height: 8rem;">
+                                            <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
                                         </div>
                                         <div class="p-4">
                                             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $member->jabatan ?: 'Anggota' }}</p>
                                             <h5 class="mt-1 text-base font-bold text-slate-900">{{ $member->name }}</h5>
                                             @if ($isManualMabigus)
                                                 <p class="mt-1 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
+                                                @if (filled($member->qr_code_url))
+                                                    <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
+                                                        <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 4rem; height: 4rem; flex: 0 0 4rem;">
+                                                        <span class="text-xs leading-5 text-slate-600">QR profil</span>
+                                                    </div>
+                                                @endif
                                             @else
                                                 <p class="mt-1 text-xs leading-5 text-slate-600">{{ filled($member->satuan) ? $member->satuan : 'Tamu' }}</p>
                                                 <div class="mt-3 flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
@@ -144,8 +153,8 @@
                                                         <p class="text-xs text-slate-500">QR profil belum tersedia.</p>
                                                     @endif
                                                 </div>
-                                            </div>
-                                        @endif
+                                            @endif
+                                        </div>
                                     </article>
                                 @endforeach
                             </div>
@@ -153,8 +162,8 @@
                     @empty
                         <p class="rounded-2xl bg-[#F5F5DC] p-5 text-sm text-slate-700">Belum ada data anggota untuk bagian ini.</p>
                     @endforelse
-                </div>
-            </details>
+                </section>
+            @endif
         @endforeach
     </div>
 </section>

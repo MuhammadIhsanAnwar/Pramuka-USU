@@ -20,15 +20,15 @@ class IncomingLettersPage extends Page implements HasTable
     use InteractsWithTable;
     use YearFilterable;
 
-    protected function getTableHeader(): View | Htmlable | null
+    protected function getTableHeader(): View|Htmlable|null
     {
         return $this->getYearFilterHeader();
     }
 
-    protected function getTableQuery(): Builder | Relation
+    protected function getTableQuery(): Builder|Relation
     {
         return $this->applyYearFilter(
-            IncomingLetter::query()->latest('letter_date'),
+            IncomingLetter::query()->orderBy('letter_date')->orderBy('id'),
             'letter_date',
         );
     }
@@ -88,17 +88,23 @@ class IncomingLettersPage extends Page implements HasTable
     }
 
     protected static ?string $title = 'Surat Masuk';
+
     protected static ?string $slug = 'surat-masuk';
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-envelope';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
+
     protected static ?string $navigationLabel = 'Surat Masuk';
-    protected static string | UnitEnum | null $navigationGroup = 'User';
+
+    protected static string|UnitEnum|null $navigationGroup = 'User';
+
     protected string $view = 'filament.user.pages.incoming-letters';
 
     public function getViewData(): array
     {
         return [
             'letters' => IncomingLetter::query()
-                ->latest('letter_date')
+                ->orderBy('letter_date')
+                ->orderBy('id')
                 ->get(),
         ];
     }

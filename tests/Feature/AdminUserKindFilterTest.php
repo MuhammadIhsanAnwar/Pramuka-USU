@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\RoleName;
 use App\Enums\UserKind;
+use App\Filament\Admin\Widgets\AdminStatsOverview;
 use App\Filament\Admin\Resources\MabigusMemberResource\Pages\CreateMabigusMember;
 use App\Filament\Admin\Resources\UserDataResource\Pages\ListUserData;
 use App\Filament\Admin\Resources\UserResource\Pages\ListUsers;
@@ -48,6 +49,22 @@ class AdminUserKindFilterTest extends TestCase
             ->filterTable('jenis_user', UserKind::Pembina->value)
             ->assertCanSeeTableRecords([$pembina])
             ->assertCanNotSeeTableRecords([$pesertaDidik]);
+    }
+
+    public function test_legacy_purna_accounts_are_labeled_alumni_in_the_users_table(): void
+    {
+        $alumni = User::factory()->create(['jenis_user' => UserKind::Purna->value]);
+
+        Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$alumni])
+            ->assertSee('Alumni')
+            ->assertDontSee('Purna');
+    }
+
+    public function test_admin_stats_do_not_show_a_purna_count(): void
+    {
+        Livewire::test(AdminStatsOverview::class)
+            ->assertDontSee('Purna');
     }
 
     public function test_user_data_table_can_filter_to_pembina_and_peserta_didik(): void

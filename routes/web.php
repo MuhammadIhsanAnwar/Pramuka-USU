@@ -3,9 +3,11 @@
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\OutgoingLetterController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\PublicSearchController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RouteController;
 use App\Http\Middleware\TrackWebsiteVisit;
@@ -39,13 +41,20 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
     Route::get('/galeri', [PublicController::class, 'galleryIndex'])->name('gallery.index');
     Route::get('/galeri/{gallery}', [PublicController::class, 'galleryShow'])->name('gallery.show');
     Route::get('/kontak', [PublicController::class, 'contact'])->name('contact');
+    Route::get('/search', PublicSearchController::class)
+        ->middleware('throttle:60,1')
+        ->name('search');
     Route::get('/surat-masuk', [PublicController::class, 'suratMasuk'])
         ->middleware('auth')
         ->name('surat-masuk');
     Route::get('/surat-masuk/{incomingLetter}/file', [IncomingLetterController::class, 'download'])
         ->middleware('auth')
         ->name('surat-masuk.file');
+    Route::get('/surat-keluar/{outgoingLetter}/file', [OutgoingLetterController::class, 'download'])
+        ->middleware('auth')
+        ->name('surat-keluar.file');
     Route::get('/member/{uuid}', [MemberController::class, 'show'])->name('member.show');
+    Route::get('/mabigus/{uuid}', [MemberController::class, 'showMabigus'])->name('mabigus.show');
 });
 
 // Incoming letters are managed by Filament resource pages. Add a compatibility

@@ -23,7 +23,6 @@ class AdminStatsOverview extends StatsOverviewWidget
                 ->where('is_active', true)
                 ->whereDoesntHave('roles', fn ($query) => $query->where('name', RoleName::Admin->value))
                 ->count(),
-            'purna' => User::query()->where('jenis_user', UserKind::Purna->value)->count(),
             'pembina_08_137' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count(),
             'pembina_08_138' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count(),
             'anggota_racana_soetan' => User::query()
@@ -54,7 +53,6 @@ class AdminStatsOverview extends StatsOverviewWidget
             Stat::make('Ambalan Soetan Koemala Pontas', $counts['anggota_ambalan_soetan']),
             Stat::make('Ambalan Rasuna Said', $counts['anggota_ambalan_rasuna']),
             Stat::make('Tamu', $counts['tamu']),
-            Stat::make('Purna', $counts['purna']),
         ];
     }
 }

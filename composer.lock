@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "81bbf55395514832a8cfccdfe6ca3fa3",
+    "content-hash": "961e805b8ff5a90c522e264a3272635e",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -6914,6 +6914,80 @@
                 }
             ],
             "time": "2022-12-17T21:53:22+00:00"
+        },
+        {
+            "name": "semsol/arc2",
+            "version": "3.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/semsol/arc2.git",
+                "reference": "702d7b1ace0e09cefd36852836cfcc7a3ca6e837"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/semsol/arc2/zipball/702d7b1ace0e09cefd36852836cfcc7a3ca6e837",
+                "reference": "702d7b1ace0e09cefd36852836cfcc7a3ca6e837",
+                "shasum": ""
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "php": "^8.0.0"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3",
+                "phpunit/phpunit": "^9"
+            },
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "./ARC2.php",
+                    "./ARC2_Class.php",
+                    "./ARC2_getFormat.php",
+                    "./ARC2_getPreferredFormat.php",
+                    "./ARC2_Graph.php",
+                    "./ARC2_Reader.php",
+                    "./ARC2_Resource.php"
+                ],
+                "psr-4": {
+                    "ARC2\\": [
+                        "src/ARC2/"
+                    ]
+                },
+                "classmap": [
+                    "parsers/",
+                    "serializers/",
+                    "store/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later",
+                "W3C"
+            ],
+            "authors": [
+                {
+                    "name": "Benji Nowack",
+                    "homepage": "http://bnowack.de/",
+                    "role": "Creator, Developer"
+                },
+                {
+                    "name": "Konrad Abicht",
+                    "email": "hi@inspirito.de",
+                    "homepage": "https://inspirito.de",
+                    "role": "Maintainer, Developer"
+                }
+            ],
+            "description": "ARC2 is a PHP library for working with RDF. It also provides a MySQL-based triplestore with SPARQL support.",
+            "homepage": "https://github.com/semsol/arc2",
+            "keywords": [
+                "RDF",
+                "sparql"
+            ],
+            "support": {
+                "issues": "https://github.com/semsol/arc2/issues",
+                "source": "https://github.com/semsol/arc2/tree/3.1.0"
+            },
+            "time": "2024-08-16T06:44:49+00:00"
         },
         {
             "name": "spatie/invade",

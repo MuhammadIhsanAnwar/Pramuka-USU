@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\MabigusMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -25,5 +26,27 @@ class PublicMemberProfileTest extends TestCase
             ->assertSee('navigator.clipboard.writeText', false)
             ->assertSee('document.execCommand', false)
             ->assertSee('Link profil berhasil disalin.', false);
+    }
+
+    public function test_mabigus_qr_profile_page_displays_manual_member_details_and_qr(): void
+    {
+        $member = MabigusMember::query()->create([
+            'name' => 'Pembina Mabigus LPK',
+            'jabatan' => 'Ketua',
+            'nta' => '08-137-001',
+            'photo_path' => 'mabigus/pembina.jpg',
+        ]);
+        $member->forceFill([
+            'uuid' => '123e4567-e89b-12d3-a456-426614174001',
+            'qr_code_path' => 'qr_profil/pembina-mabigus.svg',
+        ])->saveQuietly();
+
+        $this->get(route('mabigus.show', ['uuid' => $member->uuid]))
+            ->assertOk()
+            ->assertSee('Majelis Pembimbing Gugus Depan dan LPK')
+            ->assertSee($member->name)
+            ->assertSee($member->jabatan)
+            ->assertSee($member->nta)
+            ->assertSee(asset('storage/'.$member->qr_code_path));
     }
 }

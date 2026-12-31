@@ -8,6 +8,7 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -24,16 +25,16 @@ class ArchiveLinkResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Manajemen Konten';
 
-    protected static ?string $navigationLabel = 'Arsip';
+    protected static ?string $navigationLabel = 'Tautan Arsip';
 
     public static function getPluralModelLabel(): string
     {
-        return 'Arsip';
+        return 'Tautan Arsip';
     }
 
     public static function getSingularModelLabel(): string
     {
-        return 'Arsip';
+        return 'Tautan Arsip';
     }
 
     public static function form(Schema $schema): Schema
@@ -45,6 +46,12 @@ class ArchiveLinkResource extends Resource
                     ->label('Nama Arsip')
                     ->required()
                     ->maxLength(255),
+                Select::make('archive_folder_id')
+                    ->label('Folder')
+                    ->relationship('folder', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->nullable(),
                 TextInput::make('url')
                     ->label('Tautan Arsip')
                     ->required()
@@ -66,6 +73,10 @@ class ArchiveLinkResource extends Resource
                     ->label('Nama Arsip')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('folder.name')
+                    ->label('Folder')
+                    ->placeholder('Tanpa folder')
+                    ->searchable(),
                 TextColumn::make('url')
                     ->label('Tautan')
                     ->url(fn (ArchiveLink $record): string => $record->url)

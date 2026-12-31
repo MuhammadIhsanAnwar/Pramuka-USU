@@ -214,9 +214,50 @@ class PublicController extends Controller
             fn (User $member) => $memberQrCodeService->generateFor($member),
         );
 
+        $mabigusPositionOrder = [
+            'kamabigus' => 0,
+            'ketua mabigus' => 0,
+            'ketua harian' => 1,
+            'wakamabigus' => 2,
+            'waka mabigus' => 2,
+            'wakil kamabigus' => 2,
+            'sekretaris' => 3,
+            'bendahara' => 4,
+            'bidang' => 5,
+            'anggota lpk' => 8,
+            'ketua lpk' => 7,
+            'anggota' => 6,
+        ];
+        $mabigusPositionRank = static function (MabigusMember $member) use ($mabigusPositionOrder): int {
+            $jabatan = Str::lower(trim((string) $member->jabatan));
+
+            foreach ($mabigusPositionOrder as $position => $rank) {
+                if (Str::startsWith($jabatan, $position)) {
+                    return $rank;
+                }
+            }
+
+            return 9;
+        };
+
+        /** @var \Illuminate\Database\Eloquent\Collection<int, MabigusMember> $mabigusMembers */
+        $mabigusMembers = MabigusMember::query()
+            ->get()
+            ->sort(fn (MabigusMember $left, MabigusMember $right): int => [
+                $mabigusPositionRank($left),
+                Str::lower($left->name),
+            ] <=> [
+                $mabigusPositionRank($right),
+                Str::lower($right->name),
+            ])
+            ->values();
+        $mabigusMembers->each(
+            fn (MabigusMember $member) => $memberQrCodeService->generateFor($member),
+        );
+
         $teamGroups = collect([
-            'Majelis Pembimbing Gugus Depan' => collect([
-                'Anggota Majelis Pembimbing' => MabigusMember::query()->orderBy('name')->get(),
+            'Majelis Pembimbing Gugus Depan dan LPK' => collect([
+                'Anggota Mabigus dan LPK' => $mabigusMembers,
             ]),
         ])->merge(
             collect($unitCategories)->map(
@@ -236,25 +277,61 @@ class PublicController extends Controller
                 'Racana Rasuna Said' => 1,
             ],
         ];
+        $gugusDepanPositionRank = static function (User $member): int {
+            $jabatan = Str::lower(trim((string) $member->jabatan));
+
+            if (Str::startsWith($jabatan, 'ketua')) {
+                return 0;
+            }
+
+            if (Str::startsWith($jabatan, 'pembina')) {
+                return 1;
+            }
+
+            return 2;
+        };
         $positionOrder = [
-            'pradana' => 0,
-            'pemangku adat' => 1,
-            'kerani' => 2,
-            'bendahara' => 3,
-            'anggota' => 5,
+            'Ambalan' => [
+                'pradana' => 0,
+                'pemangku adat' => 1,
+                'kerani' => 2,
+                'bendahara' => 3,
+                'anggota' => 4,
+            ],
+            'Racana' => [
+                'ketua' => 0,
+                'pemangku adat' => 1,
+                'sekretaris' => 2,
+                'bendahara' => 3,
+                'anggota' => 4,
+            ],
         ];
-        $positionRank = static function (User $member) use ($positionOrder): int {
+        $positionRank = static function (User $member, string $category) use ($positionOrder): int {
             $jabatan = Str::lower(trim((string) $member->jabatan));
             $jabatan = $jabatan === '' ? 'anggota' : $jabatan;
 
-            foreach ($positionOrder as $position => $rank) {
+            foreach ($positionOrder[$category] as $position => $rank) {
                 if (Str::startsWith($jabatan, $position)) {
                     return $rank;
                 }
             }
 
-            return 4;
+            return 5;
         };
+
+        $teamGroups->put(
+            'Gugus Depan',
+            $teamGroups->get('Gugus Depan')
+                ->map(fn (Collection $members): Collection => $members
+                    ->sort(fn (User $left, User $right): int => [
+                        $gugusDepanPositionRank($left),
+                        Str::lower($left->name),
+                    ] <=> [
+                        $gugusDepanPositionRank($right),
+                        Str::lower($right->name),
+                    ])
+                    ->values()),
+        );
 
         foreach ($preferredUnitOrder as $category => $unitOrder) {
             $teamGroups->put(
@@ -269,10 +346,10 @@ class PublicController extends Controller
                     ])
                     ->map(fn (Collection $members): Collection => $members
                         ->sort(fn (User $left, User $right): int => [
-                            $positionRank($left),
+                            $positionRank($left, $category),
                             Str::lower($left->name),
                         ] <=> [
-                            $positionRank($right),
+                            $positionRank($right, $category),
                             Str::lower($right->name),
                         ])
                         ->values()),
@@ -297,8 +374,14 @@ class PublicController extends Controller
             ),
         );
 
+        $defaultTeamCategory = 'Majelis Pembimbing Gugus Depan dan LPK';
+        $selectedTeamCategory = request()->query('kategori');
+
+        if (! is_string($selectedTeamCategory) || ! $teamGroups->has($selectedTeamCategory)) {
+            $selectedTeamCategory = $defaultTeamCategory;
+        }
+
         $memberStats = [
-            'purna' => User::query()->where('jenis_user', UserKind::Purna->value)->count(),
             'pembina_08_137' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count(),
             'pembina_08_138' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count(),
             'anggota_racana_soetan' => User::query()
@@ -323,6 +406,7 @@ class PublicController extends Controller
         return view('public.about', [
             'siteName' => $this->siteName(),
             'teamGroups' => $teamGroups,
+            'selectedTeamCategory' => $selectedTeamCategory,
             'memberStats' => $memberStats,
             'aboutVision' => $this->settingValue('about_vision', 'Menjadi wadah Pramuka kampus yang unggul, beretika, dan berpengaruh dalam pembangunan karakter bangsa.'),
             'aboutMission' => $this->settingValue('about_mission', 'Membina kader berjiwa luhur, disiplin, mandiri, dan berbakti kepada masyarakat.'),
@@ -499,7 +583,7 @@ class PublicController extends Controller
     public function galleryIndex(): View
     {
         $galleries = Gallery::query()
-            ->with('uploader')
+            ->with(['uploader', 'folder'])
             ->latest()
             ->paginate(12);
 
@@ -511,6 +595,8 @@ class PublicController extends Controller
 
     public function galleryShow(Gallery $gallery): View
     {
+        $gallery->loadMissing(['uploader', 'folder']);
+
         return view('public.gallery.show', [
             'siteName' => $this->siteName(),
             'gallery' => $gallery,
@@ -537,7 +623,8 @@ class PublicController extends Controller
     {
         return view('public.surat-masuk', [
             'letters' => IncomingLetter::query()
-                ->latest('letter_date')
+                ->orderBy('letter_date')
+                ->orderBy('id')
                 ->paginate(20),
         ]);
     }

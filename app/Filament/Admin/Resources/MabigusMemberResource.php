@@ -4,7 +4,9 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\MabigusMemberResource\Pages;
 use App\Models\MabigusMember;
+use App\Services\MemberQrCodeService;
 use BackedEnum;
+use Filament\Actions\Action as TableAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -25,18 +27,18 @@ class MabigusMemberResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Manajemen Anggota';
 
-    protected static ?string $navigationLabel = 'Anggota Mabigus';
+    protected static ?string $navigationLabel = 'Anggota Mabigus dan LPK';
 
     protected static ?int $navigationSort = 3;
 
     public static function getPluralModelLabel(): string
     {
-        return 'Anggota Mabigus';
+        return 'Anggota Mabigus dan LPK';
     }
 
     public static function getSingularModelLabel(): string
     {
-        return 'Anggota Mabigus';
+        return 'Anggota Mabigus dan LPK';
     }
 
     public static function form(Schema $schema): Schema
@@ -72,6 +74,11 @@ class MabigusMemberResource extends Resource
     {
         return $table
             ->columns([
+                ImageColumn::make('qr_code_url')
+                    ->label('QR Code')
+                    ->height(80)
+                    ->width(80)
+                    ->toggleable(false),
                 ImageColumn::make('photo_path')
                     ->label('Foto Profil')
                     ->square(),
@@ -89,6 +96,23 @@ class MabigusMemberResource extends Resource
                     ->sortable(),
             ])
             ->actions([
+                TableAction::make('generateQr')
+                    ->label('Generate QR')
+                    ->color('secondary')
+                    ->action(static function (MabigusMember $record): void {
+                        app(MemberQrCodeService::class)->generateFor($record);
+                    })
+                    ->successNotificationTitle('QR Code dibuat')
+                    ->visible(fn (MabigusMember $record): bool => blank($record->qr_code_path)),
+                TableAction::make('regenerateQr')
+                    ->label('Regenerate QR')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Regenerate QR Code')
+                    ->action(static function (MabigusMember $record): void {
+                        app(MemberQrCodeService::class)->regenerateFor($record);
+                    })
+                    ->successNotificationTitle('QR Code berhasil digenerate ulang'),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

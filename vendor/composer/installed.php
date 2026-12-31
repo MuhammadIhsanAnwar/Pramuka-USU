@@ -3,7 +3,7 @@
         'name' => 'laravel/laravel',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '80eabb8ce31ebf4eae2a950051782b38755e67f7',
+        'reference' => '60cca991f7d4c8ed787ce99ce9ed5e045f1a27bd',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -730,7 +730,7 @@
         'laravel/laravel' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '80eabb8ce31ebf4eae2a950051782b38755e67f7',
+            'reference' => '60cca991f7d4c8ed787ce99ce9ed5e045f1a27bd',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -1508,6 +1508,15 @@
             'install_path' => __DIR__ . '/../sebastian/version',
             'aliases' => array(),
             'dev_requirement' => true,
+        ),
+        'semsol/arc2' => array(
+            'pretty_version' => '3.1.0',
+            'version' => '3.1.0.0',
+            'reference' => '702d7b1ace0e09cefd36852836cfcc7a3ca6e837',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../semsol/arc2',
+            'aliases' => array(),
+            'dev_requirement' => false,
         ),
         'spatie/invade' => array(
             'pretty_version' => '2.2.0',

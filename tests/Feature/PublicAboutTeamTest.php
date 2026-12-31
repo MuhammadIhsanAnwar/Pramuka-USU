@@ -46,9 +46,11 @@ class PublicAboutTeamTest extends TestCase
 
         $qrCodeService = Mockery::mock(MemberQrCodeService::class);
         $qrCodeService->shouldReceive('generateFor')
-            ->times(4)
-            ->andReturnUsing(function (User $member): string {
-                $path = 'qr_profil/member-'.$member->id.'.svg';
+            ->times(10)
+            ->andReturnUsing(function (User|MabigusMember $member): string {
+                $path = $member instanceof MabigusMember
+                    ? 'qr_profil/mabigus-'.$member->id.'.svg'
+                    : 'qr_profil/member-'.$member->id.'.svg';
                 $member->setAttribute('qr_code_path', $path);
 
                 return $path;
@@ -58,43 +60,45 @@ class PublicAboutTeamTest extends TestCase
         $response = $this->get(route('about'));
 
         $response->assertOk()
+            ->assertDontSee('Purna')
             ->assertSee('Anggota Pramuka Universitas Sumatera Utara')
             ->assertDontSee('Pilih kategori untuk melihat anggota. Data ditampilkan otomatis dari profil pengguna.')
-            ->assertSee('name="about-member-category"', false)
-            ->assertSee('Majelis Pembimbing Gugus Depan')
+            ->assertSee('Majelis Pembimbing Gugus Depan dan LPK')
+            ->assertSee('Anggota Mabigus dan LPK')
             ->assertSee('Gugus Depan')
             ->assertSee('Ambalan')
             ->assertSee('Racana')
-            ->assertSee('Anggota Tamu')
+            ->assertSee('Tamu')
             ->assertSee($mabigusMember->name)
             ->assertSee($mabigusMember->jabatan)
             ->assertSee('NTA: '.$mabigusMember->nta)
             ->assertSee(asset('storage/'.$mabigusMember->photo_path))
-            ->assertSee('id="unit-0"', false)
-            ->assertSee('id="unit-1"', false)
-            ->assertSee('id="unit-2"', false)
-            ->assertSee('id="unit-3"', false)
-            ->assertSee('id="unit-4"', false)
-            ->assertSee('sm:h-40', false)
-            ->assertSee('h-24 w-24', false)
-            ->assertSee('width: 6rem; height: 6rem; flex: 0 0 6rem;', false)
+            ->assertSee(asset('storage/qr_profil/mabigus-'.$mabigusMember->id.'.svg'))
+            ->assertSee('aria-label="Kategori anggota"', false)
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('h-28 overflow-hidden bg-[#F5F5DC] sm:h-32', false)
+            ->assertSee('style="height: 8rem;"', false)
+            ->assertDontSee('name="about-member-category"', false)
             ->assertDontSee('Nonaktif Tidak Ditampilkan')
             ->assertDontSee('Satuan Tidak Dikenali');
 
-        preg_match_all('/<details\b[^>]*name="about-member-category"[^>]*>/', $response->getContent(), $categoryDetails);
-        $this->assertCount(5, $categoryDetails[0]);
-
-        foreach ($categoryDetails[0] as $categoryDetail) {
-            $this->assertFalse((bool) preg_match('/\sopen(?:\s|>)/i', $categoryDetail));
-        }
+        preg_match_all('/<a\b[^>]*href="[^"]*kategori=[^"]*"[^>]*>/', $response->getContent(), $categoryLinks);
+        $this->assertCount(5, $categoryLinks[0]);
 
         foreach ($members as $member) {
-            $response->assertSee($member->name)
-                ->assertSee($member->jabatan)
-                ->assertSee(filled($member->satuan) ? $member->satuan : 'Tamu')
-                ->assertSee($member->avatar_url)
-                ->assertSee($member->qr_code_url);
+            $response->assertDontSee($member->name);
         }
+
+        $racanaResponse = $this->get(route('about', ['kategori' => 'Racana']));
+        $racanaResponse->assertOk()
+            ->assertSee('Racana Unit')
+            ->assertSee($members[2]->name)
+            ->assertSee($members[2]->avatar_url)
+            ->assertSee($members[2]->qr_code_url)
+            ->assertDontSee('Pembina Unit')
+            ->assertDontSee('Gudep Unit')
+            ->assertDontSee('Ambalan Unit')
+            ->assertDontSee('Tamu Pramuka');
     }
 
     public function test_manual_about_team_tables_are_removed_by_migration(): void
@@ -113,16 +117,27 @@ class PublicAboutTeamTest extends TestCase
             'Ambalan Soetan Koemala Pontas' => 'Ambalan Soetan',
         ];
         $positions = [
-            'Anggota' => 'Anggota',
-            'Bendahara' => 'Bendahara',
-            'Kerani' => 'Kerani',
-            'Pemangku' => 'Pemangku Adat',
-            'Pradana' => 'Pradana',
+            'Ambalan' => [
+                'Anggota' => 'Anggota',
+                'Bendahara' => 'Bendahara',
+                'Kerani' => 'Kerani',
+                'Pemangku' => 'Pemangku Adat',
+                'Pradana' => 'Pradana',
+            ],
+            'Racana' => [
+                'Anggota' => 'Anggota',
+                'Bendahara' => 'Bendahara',
+                'Ketua' => 'Ketua Racana',
+                'Pemangku' => 'Pemangku Adat',
+                'Sekretaris' => 'Sekretaris',
+            ],
         ];
         $attributes = [];
 
         foreach ($units as $satuan => $unitLabel) {
-            foreach ($positions as $namePosition => $jabatan) {
+            $category = str_starts_with($satuan, 'Ambalan') ? 'Ambalan' : 'Racana';
+
+            foreach ($positions[$category] as $namePosition => $jabatan) {
                 $attributes[] = [
                     'name' => $unitLabel.' '.$namePosition,
                     'satuan' => $satuan,
@@ -136,9 +151,109 @@ class PublicAboutTeamTest extends TestCase
 
         $qrCodeService = Mockery::mock(MemberQrCodeService::class);
         $qrCodeService->shouldReceive('generateFor')
-            ->times($members->count())
+            ->times($members->count() * 2)
             ->andReturnUsing(function (User $member): string {
                 $path = 'qr_profil/member-'.$member->id.'.svg';
+                $member->setAttribute('qr_code_path', $path);
+
+                return $path;
+            });
+        $this->app->instance(MemberQrCodeService::class, $qrCodeService);
+
+        foreach ([
+            'Ambalan' => [
+                'units' => ['Ambalan Soetan', 'Ambalan Rasuna'],
+                'positions' => ['Pradana', 'Pemangku', 'Kerani', 'Bendahara', 'Anggota'],
+            ],
+            'Racana' => [
+                'units' => ['Racana Soetan', 'Racana Rasuna'],
+                'positions' => ['Ketua', 'Pemangku', 'Sekretaris', 'Bendahara', 'Anggota'],
+            ],
+        ] as $category => $unitLabels) {
+            $html = $this->get(route('about', ['kategori' => $category]))
+                ->assertOk()
+                ->getContent();
+
+            $expectedOrder = [];
+
+            foreach ($unitLabels['units'] as $unitLabel) {
+                foreach ($unitLabels['positions'] as $namePosition) {
+                    $expectedOrder[] = $unitLabel.' '.$namePosition;
+                }
+            }
+
+            $previousPosition = -1;
+
+            foreach ($expectedOrder as $name) {
+                $position = strpos($html, $name);
+
+                $this->assertNotFalse($position, "Expected member {$name} to be displayed.");
+                $this->assertGreaterThan($previousPosition, $position, "Expected member {$name} in the requested order.");
+                $previousPosition = $position;
+            }
+        }
+    }
+
+    public function test_gugus_depan_members_are_ordered_ketua_then_pembina(): void
+    {
+        $members = collect([
+            ['name' => 'Pembina Gudep Urutan', 'jabatan' => 'Pembina Gugus Depan'],
+            ['name' => 'Ketua Gudep Urutan', 'jabatan' => 'Ketua Gugus Depan'],
+        ])->map(fn (array $attributes): User => User::factory()->create([
+            ...$attributes,
+            'satuan' => 'Gugus Depan Gerakan Pramuka Kota Medan 08-137',
+        ]));
+
+        $qrCodeService = Mockery::mock(MemberQrCodeService::class);
+        $qrCodeService->shouldReceive('generateFor')
+            ->twice()
+            ->andReturnUsing(function (User $member): string {
+                $path = 'qr_profil/member-'.$member->id.'.svg';
+                $member->setAttribute('qr_code_path', $path);
+
+                return $path;
+            });
+        $this->app->instance(MemberQrCodeService::class, $qrCodeService);
+
+        $html = $this->get(route('about', ['kategori' => 'Gugus Depan']))
+            ->assertOk()
+            ->getContent();
+
+        $ketuaPosition = strpos($html, 'Ketua Gudep Urutan');
+        $pembinaPosition = strpos($html, 'Pembina Gudep Urutan');
+
+        $this->assertNotFalse($ketuaPosition);
+        $this->assertNotFalse($pembinaPosition);
+        $this->assertLessThan($pembinaPosition, $ketuaPosition);
+    }
+
+    public function test_mabigus_and_lpk_members_are_ordered_by_position(): void
+    {
+        $members = [
+            ['name' => 'Urut Anggota LPK', 'jabatan' => 'Anggota LPK'],
+            ['name' => 'Urut Ketua LPK', 'jabatan' => 'Ketua LPK'],
+            ['name' => 'Urut Anggota', 'jabatan' => 'Anggota'],
+            ['name' => 'Urut Bidang', 'jabatan' => 'Bidang Organisasi'],
+            ['name' => 'Urut Bendahara', 'jabatan' => 'Bendahara'],
+            ['name' => 'Urut Sekretaris', 'jabatan' => 'Sekretaris'],
+            ['name' => 'Urut Wakamabigus', 'jabatan' => 'Wakamabigus'],
+            ['name' => 'Urut Ketua Harian', 'jabatan' => 'Ketua Harian'],
+            ['name' => 'Urut Kamabigus', 'jabatan' => 'Kamabigus'],
+        ];
+
+        foreach ($members as $member) {
+            MabigusMember::query()->create([
+                ...$member,
+                'nta' => '08-137-001',
+                'photo_path' => 'mabigus/'.str_replace(' ', '-', strtolower($member['name'])).'.jpg',
+            ]);
+        }
+
+        $qrCodeService = Mockery::mock(MemberQrCodeService::class);
+        $qrCodeService->shouldReceive('generateFor')
+            ->times(count($members))
+            ->andReturnUsing(function (MabigusMember $member): string {
+                $path = 'qr_profil/mabigus-'.$member->id.'.svg';
                 $member->setAttribute('qr_code_path', $path);
 
                 return $path;
@@ -149,25 +264,17 @@ class PublicAboutTeamTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $expectedOrder = [];
-
-        foreach ([
-            'Ambalan Soetan',
-            'Ambalan Rasuna',
-            'Racana Soetan',
-            'Racana Rasuna',
-        ] as $unitLabel) {
-            foreach ([
-                'Pradana',
-                'Pemangku',
-                'Kerani',
-                'Bendahara',
-                'Anggota',
-            ] as $namePosition) {
-                $expectedOrder[] = $unitLabel.' '.$namePosition;
-            }
-        }
-
+        $expectedOrder = [
+            'Urut Kamabigus',
+            'Urut Ketua Harian',
+            'Urut Wakamabigus',
+            'Urut Sekretaris',
+            'Urut Bendahara',
+            'Urut Bidang',
+            'Urut Anggota',
+            'Urut Ketua LPK',
+            'Urut Anggota LPK',
+        ];
         $previousPosition = -1;
 
         foreach ($expectedOrder as $name) {

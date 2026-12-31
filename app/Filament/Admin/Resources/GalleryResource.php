@@ -4,18 +4,20 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\GalleryResource\Pages;
 use App\Models\Gallery;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use BackedEnum;
 use UnitEnum;
 
 class GalleryResource extends Resource
@@ -26,16 +28,16 @@ class GalleryResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Manajemen Konten';
 
-    protected static ?string $navigationLabel = 'Galeri';
+    protected static ?string $navigationLabel = 'Foto Galeri';
 
     public static function getPluralModelLabel(): string
     {
-        return 'Galeri';
+        return 'Foto Galeri';
     }
 
     public static function getSingularModelLabel(): string
     {
-        return 'Galeri';
+        return 'Foto Galeri';
     }
 
     public static function form(Schema $schema): Schema
@@ -50,6 +52,12 @@ class GalleryResource extends Resource
                 TextInput::make('album')
                     ->label('Album')
                     ->maxLength(255),
+                Select::make('gallery_folder_id')
+                    ->label('Folder')
+                    ->relationship('folder', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->nullable(),
                 FileUpload::make('image_path')
                     ->label('Foto')
                     ->image()
@@ -75,13 +83,23 @@ class GalleryResource extends Resource
                 TextColumn::make('title')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('album')
-                    ->badge(),
+                TextColumn::make('folder.name')
+                    ->label('Folder')
+                    ->state(fn (Gallery $record): string => $record->folder?->name ?: ($record->album ?: 'Umum'))
+                    ->badge()
+                    ->searchable(),
                 TextColumn::make('uploader.name')
                     ->label('Upload Oleh'),
                 TextColumn::make('created_at')
                     ->dateTime('d F Y H:i:s')
                     ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('gallery_folder_id')
+                    ->label('Folder')
+                    ->relationship('folder', 'name')
+                    ->searchable()
+                    ->preload(),
             ])
             ->actions([
                 EditAction::make(),

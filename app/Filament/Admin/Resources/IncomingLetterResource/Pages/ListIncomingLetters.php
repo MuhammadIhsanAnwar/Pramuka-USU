@@ -4,25 +4,30 @@ namespace App\Filament\Admin\Resources\IncomingLetterResource\Pages;
 
 use App\Filament\Admin\Resources\IncomingLetterResource;
 use App\Filament\Concerns\YearFilterable;
+use Filament\Actions\CreateAction;
+use Filament\Resources\Pages\ListRecords;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\Relation;
-use Filament\Actions\CreateAction;
-use Filament\Resources\Pages\ListRecords;
 
 class ListIncomingLetters extends ListRecords
 {
     use YearFilterable;
 
-    protected function getTableHeader(): View | Htmlable | null
+    protected function getTableHeader(): View|Htmlable|null
     {
         return $this->getYearFilterHeader();
     }
 
-    protected function getTableQuery(): Builder | Relation
+    public function table(Table $table): Table
     {
-        return $this->applyYearFilter(parent::getTableQuery(), 'letter_date');
+        return parent::table($table)
+            ->modifyQueryUsing(function (Builder $query): Builder {
+                $this->applyYearFilter($query, 'letter_date');
+
+                return $query;
+            });
     }
 
     protected static string $resource = IncomingLetterResource::class;

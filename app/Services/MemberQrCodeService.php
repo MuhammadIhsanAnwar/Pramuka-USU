@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MabigusMember;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -11,7 +12,7 @@ class MemberQrCodeService
 {
     public const STORAGE_DIRECTORY = 'qr_profil';
 
-    public function generateFor(User $member, bool $force = false): string
+    public function generateFor(User|MabigusMember $member, bool $force = false): string
     {
         if (blank($member->uuid)) {
             $member->uuid = (string) Str::uuid();
@@ -40,7 +41,8 @@ class MemberQrCodeService
         }
 
         $appUrl = rtrim(config('app.url', env('APP_URL', 'http://localhost')), '/');
-        $qrUrl = sprintf('%s/member/%s', $appUrl, $member->uuid);
+        $profilePath = $member instanceof MabigusMember ? 'mabigus' : 'member';
+        $qrUrl = sprintf('%s/%s/%s', $appUrl, $profilePath, $member->uuid);
 
         app(QrCodeService::class)->generateSvg($qrUrl, $relativePath);
 
@@ -54,12 +56,12 @@ class MemberQrCodeService
         return public_path('storage/' . $relativePath);
     }
 
-    public function regenerateFor(User $member): string
+    public function regenerateFor(User|MabigusMember $member): string
     {
         return $this->generateFor($member, true);
     }
 
-    private function resolveRelativePath(User $member): string
+    private function resolveRelativePath(User|MabigusMember $member): string
     {
         $filename = Str::slug($member->name ?? 'anggota');
         $filename = Str::substr($filename, 0, 50);

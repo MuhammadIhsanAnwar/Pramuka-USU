@@ -62,5 +62,12 @@ return array(
     'ce9671a430e4846b44e1c68c7611f9f5' => $vendorDir . '/mockery/mockery/library/Mockery.php',
     'a1cfe24d14977df6878b9bf804af2d1c' => $vendorDir . '/nunomaduro/collision/src/Adapters/Phpunit/Autoload.php',
     'ec07570ca5a812141189b1fa81503674' => $vendorDir . '/phpunit/phpunit/src/Framework/Assert/Functions.php',
+    '20540fee703fb26b5e46ea2c1cb78d78' => $vendorDir . '/semsol/arc2/ARC2.php',
+    'e98ae83aaf42bb653417458ae576b2d4' => $vendorDir . '/semsol/arc2/ARC2_Class.php',
+    'c1bf40f92dcf21e0b8a469c0c90a013a' => $vendorDir . '/semsol/arc2/ARC2_getFormat.php',
+    '3310f2d48ccb6a1d63ace2ff9974c51f' => $vendorDir . '/semsol/arc2/ARC2_getPreferredFormat.php',
+    'ee274324607689550f35d8b41e0249a5' => $vendorDir . '/semsol/arc2/ARC2_Graph.php',
+    '0a98b16bf36d5a42930e1567faf36d4a' => $vendorDir . '/semsol/arc2/ARC2_Reader.php',
+    '9a394445f90dac3d0543f751921bfbce' => $vendorDir . '/semsol/arc2/ARC2_Resource.php',
     '377b22b161c09ed6e5152de788ca020a' => $vendorDir . '/spatie/laravel-permission/src/helpers.php',
 );

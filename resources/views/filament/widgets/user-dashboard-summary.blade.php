@@ -1,5 +1,6 @@
 <style>
     .user-dashboard-summary-card {
+        container-type: inline-size;
         overflow: hidden;
         border-radius: 28px;
         border: 1px solid rgb(226 232 240);
@@ -18,7 +19,7 @@
 
     .user-dashboard-summary-card .user-dashboard-summary-topbar {
         background: #3E271A;
-        padding: 1.25rem 1.5rem;
+        padding: 1rem 1.25rem;
         color: #ffffff;
         font-size: 1rem;
         font-weight: 700;
@@ -26,45 +27,32 @@
 
     .user-dashboard-summary-card .user-dashboard-summary-layout {
         display: grid;
-        gap: 1.25rem;
-        padding: 1.25rem;
-    }
-
-    @media (min-width: 640px) {
-        .user-dashboard-summary-card .user-dashboard-summary-layout {
-            grid-template-columns: minmax(0, 1fr) minmax(240px, 280px);
-            align-items: start;
-            padding: 1.5rem;
-        }
+        grid-template-columns: minmax(0, 1fr) 144px;
+        align-items: start;
+        gap: 0.75rem;
+        padding: 1rem;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-identity {
         display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        align-items: center;
-        text-align: center;
-    }
-
-    @media (min-width: 640px) {
-        .user-dashboard-summary-card .user-dashboard-summary-identity {
-            align-items: flex-start;
-            text-align: left;
-        }
+        min-width: 0;
+        align-items: flex-start;
+        gap: 0.75rem;
+        text-align: left;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-avatar {
-        width: 11rem;
-        height: 11rem;
+        width: 5.5rem;
+        height: 5.5rem;
         flex-shrink: 0;
         overflow: hidden;
-        border-radius: 1.25rem;
+        border-radius: 1rem;
         background: #F5F5DC;
-        border: 4px solid #F5F5DC;
+        border: 3px solid #F5F5DC;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.75rem;
+        font-size: 1.25rem;
         font-weight: 800;
         color: #3E271A;
     }
@@ -77,28 +65,28 @@
 
     .user-dashboard-summary-card .user-dashboard-summary-name {
         margin: 0;
-        font-size: 1.25rem;
-        line-height: 1.3;
+        font-size: 1rem;
+        line-height: 1.25;
         font-weight: 800;
         color: #0f172a;
         word-break: break-word;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-email {
-        margin: 0.35rem 0 0;
-        font-size: 0.875rem;
+        margin: 0.25rem 0 0;
+        font-size: 0.75rem;
         color: #64748b;
         word-break: break-word;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-qr {
         width: 100%;
-        max-width: 250px;
-        margin: 0 auto;
-        border-radius: 1.5rem;
+        max-width: 144px;
+        margin: 0;
+        border-radius: 1rem;
         border: 1px solid rgb(226 232 240);
         background: #f8fafc;
-        padding: 0.75rem;
+        padding: 0.5rem;
         box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
     }
 
@@ -110,13 +98,32 @@
 
     .user-dashboard-summary-card .user-dashboard-summary-meta {
         display: grid;
-        gap: 1rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
         margin: 0;
     }
 
-    @media (min-width: 640px) {
+    @container (max-width: 380px) {
+        .user-dashboard-summary-card .user-dashboard-summary-layout {
+            grid-template-columns: minmax(0, 1fr) 120px;
+        }
+
+        .user-dashboard-summary-card .user-dashboard-summary-qr {
+            max-width: 120px;
+        }
+    }
+
+    @container (max-width: 340px) {
+        .user-dashboard-summary-card .user-dashboard-summary-layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .user-dashboard-summary-card .user-dashboard-summary-qr {
+            justify-self: center;
+        }
+
         .user-dashboard-summary-card .user-dashboard-summary-meta {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: minmax(0, 1fr);
         }
     }
 

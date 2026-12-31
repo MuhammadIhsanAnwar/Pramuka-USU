@@ -14,6 +14,13 @@ use Illuminate\Support\Facades\Auth;
 
 class UserStatsOverviewWidget extends StatsOverviewWidget
 {
+    protected int|string|array $columnSpan = 1;
+
+    protected function getColumns(): int|array|null
+    {
+        return 2;
+    }
+
     protected function getStats(): array
     {
         $user = Auth::user();
@@ -24,8 +31,6 @@ class UserStatsOverviewWidget extends StatsOverviewWidget
                 ->whereHas('roles', fn ($query) => $query->where('name', RoleName::User->value))
                 ->count())
                 ->color('success'),
-            Stat::make('Jumlah Purna', User::query()->where('jenis_user', UserKind::Purna->value)->count())
-                ->color('warning'),
             Stat::make('Jumlah Pembina 08-137', User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count())
                 ->color('primary'),
             Stat::make('Jumlah Pembina 08-138', User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count())

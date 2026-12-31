@@ -10,8 +10,8 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -27,9 +27,10 @@ class IncomingLetterResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Manajemen Kegiatan';
 
     protected static ?string $navigationLabel = 'Surat Masuk';
-    
+
     // Ensure Filament shows the label consistently
     protected static ?string $label = 'Surat Masuk';
+
     protected static ?string $pluralLabel = 'Surat Masuk';
 
     public static function form(Schema $schema): Schema
@@ -86,6 +87,7 @@ class IncomingLetterResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('letter_date', 'asc')
             ->columns([
                 TextColumn::make('id')
                     ->label('No.')

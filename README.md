@@ -31,6 +31,20 @@ Penonaktifan akun Peserta Didik yang melewati tenggat dijalankan setiap menit ol
 
 Sebagai fallback, akun yang terlambat juga dinonaktifkan saat mencoba membuka panel pengguna.
 
+Akun yang dihapus dari panel menggunakan soft delete (`users.deleted_at`), sehingga akun tidak dapat digunakan lagi dan tidak muncul pada daftar normal, tetapi riwayat presensi, agenda, berita, galeri, heregistrasi, serta data profil tetap tersimpan beserta atribusinya. Menonaktifkan akun juga hanya mengubah status aktif dan tidak menghapus data terkait.
+
+## Pencarian Semantik
+
+Ikon pencarian di navbar mengindeks konten publik Tentang, Sejarah, Berita, Agenda, Galeri, dan Kontak. Pada MySQL/MariaDB, indeks RDF lokal dijalankan melalui SPARQL dengan ARC2; tabel triplestore dibuat otomatis saat pencarian pertama, jadi pengguna database aplikasi perlu memiliki izin membuat tabel. SQLite tetap didukung untuk pengujian dan memakai matcher semantik lokal.
+
+## Folder Arsip dan Galeri
+
+Admin dapat membuat folder dari menu Manajemen Konten. Folder Arsip menerima hingga 100 berkas (maksimal 20 MB per berkas), sedangkan folder Galeri menyediakan aksi untuk mengunggah hingga 100 foto sekaligus (maksimal 4 MB per foto). Foto yang diunggah tetap menjadi item galeri terpisah agar tampil di halaman publik; album galeri lama juga tetap dipertahankan sebagai folder.
+
+## Surat Masuk dan Surat Keluar
+
+Surat Masuk diurutkan dari tanggal surat yang paling lama ke paling baru, sehingga surat terbaru berada di bagian bawah. Admin dapat mengedit data maupun berkas surat masuk. Surat Keluar dikelola di panel admin dengan jenis Surat Dinas, Surat Keputusan, Nota Dinas, atau Surat UKM. Pemberitahuan email dapat ditujukan ke semua pengguna aktif, Pembina, Peserta Didik, atau pengguna yang dipilih; penerima dapat mengunduh berkas setelah masuk ke akun.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.

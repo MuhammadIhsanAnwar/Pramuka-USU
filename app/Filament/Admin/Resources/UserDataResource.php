@@ -248,6 +248,7 @@ class UserDataResource extends Resource
                     ->url(fn (User $record): string => UserResource::getUrl('edit', ['record' => $record]))
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'data-akun'),
                 DeleteAction::make()
+                    ->modalDescription('Akun akan diarsipkan. Riwayat presensi, agenda, berita, dan data terkait tetap disimpan.')
                     ->visible(fn (HasTable $livewire, User $record): bool => $livewire->activeTab === 'data-akun' && ! $record->hasRole(RoleName::Admin->value)),
             ])
             ->bulkActions([]);
