@@ -224,10 +224,11 @@ class PublicController extends Controller
                 WHEN LOWER(TRIM(jabatan)) LIKE 'sekretaris%' THEN 3
                 WHEN LOWER(TRIM(jabatan)) LIKE 'bendahara%' THEN 4
                 WHEN LOWER(TRIM(jabatan)) LIKE 'bidang%' THEN 5
-                WHEN LOWER(TRIM(jabatan)) LIKE 'anggota lpk%' THEN 8
-                WHEN LOWER(TRIM(jabatan)) LIKE 'ketua lpk%' THEN 7
+                WHEN LOWER(TRIM(jabatan)) LIKE 'kepala lpk%' THEN 7
+                WHEN LOWER(TRIM(jabatan)) LIKE 'ketua lpk%' THEN 8
+                WHEN LOWER(TRIM(jabatan)) LIKE 'anggota lpk%' THEN 9
                 WHEN LOWER(TRIM(jabatan)) LIKE 'anggota%' THEN 6
-                ELSE 9
+                ELSE 10
             END")
             ->orderBy('name')
             ->get();

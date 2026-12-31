@@ -148,6 +148,7 @@ class HeregistrationCampaignResource extends Resource
                     ->label('Lihat Status')
                     ->icon('heroicon-o-clipboard-document-list')
                     ->modalHeading('Status Heregistrasi')
+                    ->modalWidth('5xl')
                     ->modalContent(fn (HeregistrationCampaign $record) => view(
                         'filament.admin.heregistration-progress',
                         [

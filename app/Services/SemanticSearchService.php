@@ -3,14 +3,17 @@
 namespace App\Services;
 
 use App\Enums\UserKind;
+use App\Models\ArchiveFolder;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
+use App\Models\GoogleForm;
 use App\Models\HistoryPage;
 use App\Models\MabigusMember;
 use App\Models\NewsPost;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,15 +21,17 @@ use RuntimeException;
 
 class SemanticSearchService
 {
-    private const CONTENT_GRAPH = 'urn:pramuka:public-content';
+    private const PUBLIC_CONTENT_GRAPH = 'urn:pramuka:public-content';
 
-    private const DOCUMENT_CACHE_KEY = 'public.semantic-search.documents.v1';
+    private const AUTHENTICATED_CONTENT_GRAPH = 'urn:pramuka:authenticated-content';
 
-    private const GRAPH_HASH_CACHE_KEY = 'public.semantic-search.graph-hash.v1';
+    private const DOCUMENT_CACHE_KEY = 'public.semantic-search.documents.v2';
+
+    private const GRAPH_HASH_CACHE_KEY = 'public.semantic-search.graph-hash.v2';
 
     private const SEARCH_LIMIT = 24;
 
-    private const SPARQL_RESULT_LIMIT = 200;
+    private const SPARQL_RESULT_LIMIT = 2000;
 
     private const SEARCH_TEXT_CHUNK_BYTES = 12000;
 
@@ -38,7 +43,9 @@ class SemanticSearchService
     private const SEMANTIC_GROUPS = [
         ['berita', 'kabar', 'artikel', 'informasi'],
         ['agenda', 'jadwal', 'kegiatan', 'acara', 'aktivitas'],
+        ['forms', 'form', 'formulir', 'pendaftaran', 'registrasi', 'google forms'],
         ['galeri', 'foto', 'dokumentasi', 'album'],
+        ['arsip', 'dokumen', 'berkas', 'file', 'unduhan'],
         ['sejarah', 'riwayat', 'perjalanan'],
         ['kontak', 'hubungi', 'email', 'alamat', 'media sosial'],
         ['anggota', 'pembina', 'peserta didik', 'mabigus', 'lpk'],
@@ -59,11 +66,16 @@ class SemanticSearchService
             return [];
         }
 
-        $documents = $this->documents();
+        $canSeeArchives = Auth::check();
+        $documents = $this->documents($canSeeArchives);
         $driver = DB::connection()->getDriverName();
 
         $matches = in_array($driver, ['mysql', 'mariadb'], true)
-            ? $this->querySparqlStore($documents, $queryTerms)
+            ? $this->querySparqlStore(
+                $documents,
+                $queryTerms,
+                $canSeeArchives ? self::AUTHENTICATED_CONTENT_GRAPH : self::PUBLIC_CONTENT_GRAPH,
+            )
             : $this->queryLocalGraph($documents, $queryTerms);
 
         $queryWords = $this->queryWords($query);
@@ -89,19 +101,21 @@ class SemanticSearchService
     /**
      * @return array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>
      */
-    private function documents(): array
+    private function documents(bool $includeArchives): array
     {
+        $cacheKey = self::DOCUMENT_CACHE_KEY.($includeArchives ? '.authenticated' : '.public');
+
         return Cache::remember(
-            self::DOCUMENT_CACHE_KEY,
+            $cacheKey,
             now()->addMinutes(3),
-            fn (): array => $this->buildDocuments(),
+            fn (): array => $this->buildDocuments($includeArchives),
         );
     }
 
     /**
      * @return array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>
      */
-    private function buildDocuments(): array
+    private function buildDocuments(bool $includeArchives): array
     {
         $documents = [];
         /** @var EloquentCollection<string, SiteSetting> $settings */
@@ -167,6 +181,37 @@ class SemanticSearchService
                 $historyPage?->content ?? 'Sejarah organisasi dan kegiatan kepramukaan.',
             ],
         );
+
+        /** @var EloquentCollection<int, GoogleForm> $googleForms */
+        $googleForms = GoogleForm::query()
+            ->available()
+            ->orderBy('starts_at')
+            ->get(['id', 'name', 'description', 'starts_at', 'ends_at']);
+
+        $documents[] = $this->makeDocument(
+            'page:forms',
+            'https://schema.org/CollectionPage',
+            'Forms',
+            'Forms dan Formulir Online',
+            route('forms.index'),
+            ['Pendaftaran dan registrasi online Pramuka USU.'],
+        );
+
+        foreach ($googleForms as $googleForm) {
+            $documents[] = $this->makeDocument(
+                'form:'.$googleForm->getKey(),
+                'https://schema.org/Form',
+                'Forms',
+                $googleForm->name,
+                route('forms.show', ['googleForm' => $googleForm->getKey()]),
+                [
+                    $googleForm->description,
+                    $googleForm->starts_at?->translatedFormat('d F Y H:i'),
+                    $googleForm->ends_at?->translatedFormat('d F Y H:i'),
+                    'formulir pendaftaran registrasi Google Forms',
+                ],
+            );
+        }
 
         $documents[] = $this->makeDocument(
             'page:agenda',
@@ -269,6 +314,61 @@ class SemanticSearchService
                 route('gallery.show', ['gallery' => $gallery->getKey()]),
                 [$gallery->album ?? 'Umum', $gallery->uploader?->name ?? 'Admin', $gallery->description ?? 'Tidak ada deskripsi.'],
             );
+        }
+
+        $documents[] = $this->makeDocument(
+            'page:archive',
+            'https://schema.org/CollectionPage',
+            'Arsip',
+            'Arsip Pramuka USU',
+            route('archive.index'),
+            ['Dokumen, berkas, file, dan tautan arsip organisasi.'],
+        );
+
+        if ($includeArchives) {
+            /** @var EloquentCollection<int, ArchiveFolder> $archiveFolders */
+            $archiveFolders = ArchiveFolder::query()
+                ->with('links:id,archive_folder_id,title,url,description')
+                ->orderBy('name')
+                ->get(['id', 'name', 'description', 'files']);
+
+            foreach ($archiveFolders as $folder) {
+                $folderUrl = route('archive.index');
+                $documents[] = $this->makeDocument(
+                    'archive-folder:'.$folder->getKey(),
+                    'https://schema.org/Collection',
+                    'Arsip',
+                    $folder->name,
+                    $folderUrl,
+                    [$folder->description, 'folder arsip dokumen berkas'],
+                );
+
+                foreach ($folder->files ?? [] as $fileIndex => $filePath) {
+                    if (! is_string($filePath) || blank($filePath)) {
+                        continue;
+                    }
+
+                    $documents[] = $this->makeDocument(
+                        'archive-file:'.$folder->getKey().':'.$fileIndex,
+                        'https://schema.org/DigitalDocument',
+                        'Arsip',
+                        basename($filePath),
+                        $folderUrl,
+                        [$folder->name, $folder->description, 'dokumen berkas arsip'],
+                    );
+                }
+
+                foreach ($folder->links as $link) {
+                    $documents[] = $this->makeDocument(
+                        'archive-link:'.$link->getKey(),
+                        'https://schema.org/CreativeWork',
+                        'Arsip',
+                        $link->title,
+                        $link->url,
+                        [$folder->name, $folder->description, $link->description, 'tautan dokumen arsip'],
+                    );
+                }
+            }
         }
 
         $unitCategories = ['Gugus Depan', 'Ambalan', 'Racana'];
@@ -443,12 +543,12 @@ class SemanticSearchService
      * @param  array<int, string>  $terms
      * @return array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>
      */
-    private function querySparqlStore(array $documents, array $terms): array
+    private function querySparqlStore(array $documents, array $terms, string $graph): array
     {
         $store = $this->createSparqlStore();
-        $this->syncSparqlGraph($store, $documents);
+        $this->syncSparqlGraph($store, $documents, $graph);
         $documentBySubject = collect($documents)->keyBy('subject');
-        $rows = $store->query($this->buildSparqlQuery($terms), 'rows');
+        $rows = $store->query($this->buildSparqlQuery($terms, $graph), 'rows');
         $this->throwOnSparqlErrors($store->getErrors());
 
         if (! is_array($rows)) {
@@ -471,13 +571,21 @@ class SemanticSearchService
     /**
      * @param  array<int, string>  $terms
      */
-    private function buildSparqlQuery(array $terms): string
+    private function buildSparqlQuery(array $terms, string $graph): string
     {
-        $pattern = implode('|', array_map(
-            static fn (string $term): string => preg_replace('/\s+/u', '\\s+', preg_quote($term, '/')) ?? preg_quote($term, '/'),
+        $tokens = array_values(array_unique(array_merge(...array_map(
+            fn (string $term): array => $this->queryWords($term),
             $terms,
+        ))));
+
+        if ($tokens === []) {
+            return '';
+        }
+
+        $tokenValues = implode(' ', array_map(
+            static fn (string $token): string => json_encode($token, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $tokens,
         ));
-        $patternLiteral = json_encode($pattern, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $query = sprintf(
             <<<'SPARQL'
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -487,18 +595,17 @@ SELECT DISTINCT ?subject ?section ?title ?snippet ?url
 FROM <%s>
 WHERE {
     ?subject rdf:type schema:CreativeWork ;
-        schema:additionalType ?kind ;
         schema:name ?title ;
         schema:description ?snippet ;
         schema:url ?url ;
         ps:section ?section ;
-        ps:searchText ?searchText .
-    FILTER (REGEX(STR(?searchText), %s, "i"))
+        ps:token ?token .
+    VALUES ?token { %s }
 }
 LIMIT %d
 SPARQL,
-            self::CONTENT_GRAPH,
-            $patternLiteral,
+            $graph,
+            $tokenValues,
             self::SPARQL_RESULT_LIMIT,
         );
 
@@ -541,15 +648,16 @@ SPARQL,
     /**
      * @param  array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>  $documents
      */
-    private function syncSparqlGraph(object $store, array $documents): void
+    private function syncSparqlGraph(object $store, array $documents, string $graph): void
     {
         $graphHash = hash('sha256', serialize($documents));
+        $graphHashCacheKey = self::GRAPH_HASH_CACHE_KEY.'.'.hash('sha256', $graph);
 
-        if (Cache::get(self::GRAPH_HASH_CACHE_KEY) === $graphHash) {
+        if (Cache::get($graphHashCacheKey) === $graphHash) {
             return;
         }
 
-        $store->delete('', self::CONTENT_GRAPH);
+        $store->delete('', $graph);
         $this->throwOnSparqlErrors($store->getErrors());
 
         $triples = [];
@@ -562,17 +670,17 @@ SPARQL,
             $triples[] = $this->triple($subject, 'https://schema.org/description', $document['snippet']);
             $triples[] = $this->triple($subject, 'https://schema.org/url', $document['url'], true);
             $triples[] = $this->triple($subject, 'urn:pramuka:search#section', $document['section']);
-            foreach ($this->splitSearchText($document['search_text']) as $textChunk) {
-                $triples[] = $this->triple($subject, 'urn:pramuka:search#searchText', $textChunk);
+            foreach (array_unique($this->queryWords($document['search_text'])) as $token) {
+                $triples[] = $this->triple($subject, 'urn:pramuka:search#token', $token);
             }
         }
 
         foreach (array_chunk($triples, 250) as $tripleBatch) {
-            $store->insert($tripleBatch, self::CONTENT_GRAPH);
+            $store->insert($tripleBatch, $graph);
             $this->throwOnSparqlErrors($store->getErrors());
         }
 
-        Cache::put(self::GRAPH_HASH_CACHE_KEY, $graphHash, now()->addDay());
+        Cache::put($graphHashCacheKey, $graphHash, now()->addDay());
     }
 
     /**

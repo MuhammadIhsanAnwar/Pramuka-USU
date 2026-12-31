@@ -325,6 +325,7 @@ class PublicAboutTeamTest extends TestCase
         $members = [
             ['name' => 'Urut Anggota LPK', 'jabatan' => 'Anggota LPK'],
             ['name' => 'Urut Ketua LPK', 'jabatan' => 'Ketua LPK'],
+            ['name' => 'Urut Kepala LPK', 'jabatan' => 'Kepala LPK'],
             ['name' => 'Urut Anggota', 'jabatan' => 'Anggota'],
             ['name' => 'Urut Bidang', 'jabatan' => 'Bidang Organisasi'],
             ['name' => 'Urut Bendahara', 'jabatan' => 'Bendahara'],
@@ -366,6 +367,7 @@ class PublicAboutTeamTest extends TestCase
             'Urut Bendahara',
             'Urut Bidang',
             'Urut Anggota',
+            'Urut Kepala LPK',
             'Urut Ketua LPK',
             'Urut Anggota LPK',
         ];

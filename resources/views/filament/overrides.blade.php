@@ -55,6 +55,229 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
 }
 </style>
 
+<style>
+.heregistration-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: #334155;
+}
+
+.heregistration-progress__intro,
+.heregistration-progress__identity,
+.heregistration-progress__card-heading,
+.heregistration-progress__card-footer {
+  display: flex;
+  align-items: center;
+}
+
+.heregistration-progress__intro {
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0 0.25rem 0.15rem;
+}
+
+.heregistration-progress__title {
+  margin: 0;
+  color: #3e271a;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.heregistration-progress__subtitle {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.heregistration-progress__target-count {
+  flex: 0 0 auto;
+  border: 1px solid #e7dcd3;
+  border-radius: 999px;
+  background: #fbf6f4;
+  color: #5d4037;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.heregistration-progress__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.heregistration-progress__metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  background: #f8fafc;
+  padding: 0.8rem 1rem;
+}
+
+.heregistration-progress__metric--complete {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.heregistration-progress__metric--pending {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.heregistration-progress__metric-label {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.heregistration-progress__metric-value {
+  color: #334155;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.heregistration-progress__metric--complete .heregistration-progress__metric-value {
+  color: #15803d;
+}
+
+.heregistration-progress__metric--pending .heregistration-progress__metric-value {
+  color: #a16207;
+}
+
+.heregistration-progress__table-wrap {
+  max-height: min(58vh, 38rem);
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.heregistration-progress__table {
+  width: 100%;
+  min-width: 48rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+.heregistration-progress__table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  padding: 0.8rem 0.9rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.heregistration-progress__table th:nth-child(1) { width: 25%; }
+.heregistration-progress__table th:nth-child(2) { width: 32%; }
+.heregistration-progress__table th:nth-child(3) { width: 25%; }
+.heregistration-progress__table th:nth-child(4) { width: 18%; }
+
+.heregistration-progress__table td {
+  border-bottom: 1px solid #f1f5f9;
+  padding: 0.7rem 0.9rem;
+  vertical-align: middle;
+}
+
+.heregistration-progress__table tbody tr:last-child td { border-bottom: 0; }
+.heregistration-progress__table tbody tr:hover { background: #faf8f6; }
+.heregistration-progress__name { color: #1e293b; font-weight: 600; overflow-wrap: anywhere; }
+.heregistration-progress__email { color: #64748b; overflow-wrap: anywhere; }
+
+.heregistration-progress__badge,
+.heregistration-progress__account {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.heregistration-progress__badge--complete,
+.heregistration-progress__account--active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.heregistration-progress__badge--pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.heregistration-progress__account--inactive {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.heregistration-progress__badge-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.heregistration-progress__cards { display: none; }
+
+.heregistration-progress__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 1rem;
+  background: #f8fafc;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.heregistration-progress__empty strong { color: #334155; font-size: 0.9rem; }
+.heregistration-progress__empty span { color: #64748b; font-size: 0.78rem; }
+
+@media (max-width: 767px) {
+  .heregistration-progress { gap: 0.8rem; }
+  .heregistration-progress__intro { align-items: flex-start; }
+  .heregistration-progress__title { font-size: 0.95rem; }
+  .heregistration-progress__subtitle { font-size: 0.75rem; }
+  .heregistration-progress__target-count { padding: 0.35rem 0.55rem; font-size: 0.68rem; }
+  .heregistration-progress__summary { gap: 0.45rem; }
+  .heregistration-progress__metric { padding: 0.65rem 0.6rem; }
+  .heregistration-progress__metric-label { font-size: 0.63rem; }
+  .heregistration-progress__metric-value { font-size: 1.15rem; }
+  .heregistration-progress__table-wrap { display: none; }
+  .heregistration-progress__cards { display: grid; max-height: 52vh; gap: 0.65rem; overflow-y: auto; padding: 0.1rem 0.15rem 0.35rem; }
+  .heregistration-progress__card { border: 1px solid #e2e8f0; border-radius: 0.9rem; background: #fff; padding: 0.8rem; }
+  .heregistration-progress__card-heading { justify-content: space-between; gap: 0.5rem; }
+  .heregistration-progress__identity { min-width: 0; gap: 0.65rem; }
+  .heregistration-progress__avatar { display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 auto; place-items: center; border-radius: 0.7rem; background: #f5ede8; color: #5d4037; font-size: 0.9rem; font-weight: 700; }
+  .heregistration-progress__person { min-width: 0; }
+  .heregistration-progress__person h4 { margin: 0; color: #1e293b; font-size: 0.78rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+  .heregistration-progress__person p { margin: 0.2rem 0 0; color: #64748b; font-size: 0.68rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .heregistration-progress__card-footer { align-items: stretch; flex-direction: column; gap: 0.5rem; margin-top: 0.7rem; border-top: 1px solid #f1f5f9; padding-top: 0.6rem; color: #64748b; font-size: 0.68rem; }
+  .heregistration-progress__card-status-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .heregistration-progress__badge { padding: 0.3rem 0.45rem; font-size: 0.62rem; }
+}
+</style>
+
 @once
     <link
         rel="stylesheet"

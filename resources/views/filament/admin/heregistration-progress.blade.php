@@ -1,45 +1,113 @@
-<div class="space-y-4">
-    <p class="text-sm text-slate-600">
-        {{ $campaign->name }} · {{ $users->count() }} {{ $campaign->targetTypeLabel() }}
-    </p>
+@php
+    $completedCount = $users->filter(fn ($user) => $user->heregistrationSubmissions->isNotEmpty())->count();
+    $pendingCount = $users->count() - $completedCount;
+@endphp
+
+<div class="heregistration-progress">
+    <div class="heregistration-progress__intro">
+        <div>
+            <h3 class="heregistration-progress__title">{{ $campaign->name }}</h3>
+            <p class="heregistration-progress__subtitle">Daftar {{ $campaign->targetTypeLabel() }} yang menjadi sasaran jadwal ini.</p>
+        </div>
+        <span class="heregistration-progress__target-count">{{ $users->count() }} akun sasaran</span>
+    </div>
+
+    <div class="heregistration-progress__summary" aria-label="Ringkasan status heregistrasi">
+        <div class="heregistration-progress__metric">
+            <span class="heregistration-progress__metric-label">Total Sasaran</span>
+            <strong class="heregistration-progress__metric-value">{{ $users->count() }}</strong>
+        </div>
+        <div class="heregistration-progress__metric heregistration-progress__metric--complete">
+            <span class="heregistration-progress__metric-label">Sudah Heregistrasi</span>
+            <strong class="heregistration-progress__metric-value">{{ $completedCount }}</strong>
+        </div>
+        <div class="heregistration-progress__metric heregistration-progress__metric--pending">
+            <span class="heregistration-progress__metric-label">Belum Heregistrasi</span>
+            <strong class="heregistration-progress__metric-value">{{ $pendingCount }}</strong>
+        </div>
+    </div>
 
     @if ($users->isEmpty())
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-600">
-            Belum ada anggota yang menjadi sasaran.
+        <div class="heregistration-progress__empty">
+            <strong>Belum ada peserta sasaran</strong>
+            <span>Ubah sasaran jadwal heregistrasi untuk menampilkan daftar peserta.</span>
         </div>
     @else
-        <div class="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
-            <table class="w-full min-w-[640px] divide-y divide-slate-200 text-left text-sm">
-                <thead class="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div class="heregistration-progress__table-wrap">
+            <table class="heregistration-progress__table">
+                <thead>
                     <tr>
-                        <th class="px-4 py-3">Nama</th>
-                        <th class="px-4 py-3">Email</th>
-                        <th class="px-4 py-3">Status Heregistrasi</th>
-                        <th class="px-4 py-3">Status Akun</th>
+                        <th scope="col">Nama</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Status Heregistrasi</th>
+                        <th scope="col">Status Akun</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody>
                     @foreach ($users as $user)
                         @php($completed = $user->heregistrationSubmissions->isNotEmpty())
                         <tr>
-                            <td class="px-4 py-3 font-medium text-slate-900">{{ $user->name }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
-                            <td class="px-4 py-3">
+                            <td class="heregistration-progress__name">{{ $user->name }}</td>
+                            <td class="heregistration-progress__email">{{ $user->email }}</td>
+                            <td>
                                 <span @class([
-                                    'inline-flex rounded-full px-3 py-1 text-xs font-semibold',
-                                    'bg-emerald-100 text-emerald-700' => $completed,
-                                    'bg-amber-100 text-amber-800' => ! $completed,
+                                    'heregistration-progress__badge',
+                                    'heregistration-progress__badge--complete' => $completed,
+                                    'heregistration-progress__badge--pending' => ! $completed,
                                 ])>
+                                    <span class="heregistration-progress__badge-dot" aria-hidden="true"></span>
                                     {{ $completed ? 'Sudah Heregistrasi' : 'Belum Heregistrasi' }}
                                 </span>
                             </td>
-                            <td class="px-4 py-3">
-                                {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
+                            <td>
+                                <span @class([
+                                    'heregistration-progress__account',
+                                    'heregistration-progress__account--active' => $user->is_active,
+                                    'heregistration-progress__account--inactive' => ! $user->is_active,
+                                ])>{{ $user->is_active ? 'Aktif' : 'Nonaktif' }}</span>
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
+        </div>
+
+        <div class="heregistration-progress__cards">
+            @foreach ($users as $user)
+                @php($completed = $user->heregistrationSubmissions->isNotEmpty())
+                <article class="heregistration-progress__card">
+                    <div class="heregistration-progress__card-heading">
+                        <div class="heregistration-progress__identity">
+                            <span class="heregistration-progress__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                            <div class="heregistration-progress__person">
+                                <h4>{{ $user->name }}</h4>
+                                <p>{{ $user->email }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="heregistration-progress__card-footer">
+                        <div class="heregistration-progress__card-status-row">
+                            <span>Status Heregistrasi</span>
+                            <span @class([
+                                'heregistration-progress__badge',
+                                'heregistration-progress__badge--complete' => $completed,
+                                'heregistration-progress__badge--pending' => ! $completed,
+                            ])>
+                                <span class="heregistration-progress__badge-dot" aria-hidden="true"></span>
+                                {{ $completed ? 'Sudah Heregistrasi' : 'Belum Heregistrasi' }}
+                            </span>
+                        </div>
+                        <div class="heregistration-progress__card-status-row">
+                            <span>Status Akun</span>
+                            <span @class([
+                                'heregistration-progress__account',
+                                'heregistration-progress__account--active' => $user->is_active,
+                                'heregistration-progress__account--inactive' => ! $user->is_active,
+                            ])>{{ $user->is_active ? 'Aktif' : 'Nonaktif' }}</span>
+                        </div>
+                    </div>
+                </article>
+            @endforeach
         </div>
     @endif
 </div>
