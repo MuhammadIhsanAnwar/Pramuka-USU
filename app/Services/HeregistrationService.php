@@ -11,7 +11,13 @@ class HeregistrationService
 {
     public function pendingCampaignFor(User $user): ?HeregistrationCampaign
     {
-        if (! $user->is_active || $user->jenis_user !== UserKind::PesertaDidik) {
+        $targetType = match ($user->jenis_user) {
+            UserKind::PesertaDidik => UserKind::PesertaDidik->value,
+            UserKind::Pembina => UserKind::Pembina->value,
+            default => null,
+        };
+
+        if (! $user->is_active || $targetType === null) {
             return null;
         }
 
@@ -20,6 +26,7 @@ class HeregistrationService
         return HeregistrationCampaign::query()
             ->where('opens_at', '<=', $now)
             ->where('deadline_at', '>=', $now)
+            ->where('target_type', $targetType)
             ->whereHas('targetUsers', fn (Builder $query): Builder => $query->whereKey($user->getKey()))
             ->whereDoesntHave('submissions', fn (Builder $query): Builder => $query->where('user_id', $user->getKey()))
             ->orderBy('deadline_at')
@@ -34,8 +41,12 @@ class HeregistrationService
             ->get();
 
         foreach ($campaigns as $campaign) {
+            if (! \in_array($campaign->target_type, [UserKind::PesertaDidik->value, UserKind::Pembina->value], true)) {
+                continue;
+            }
+
             $users = $campaign->targetUsers()
-                ->where('jenis_user', UserKind::PesertaDidik->value)
+                ->where('jenis_user', $campaign->target_type)
                 ->where('is_active', true)
                 ->whereDoesntHave(
                     'heregistrationSubmissions',

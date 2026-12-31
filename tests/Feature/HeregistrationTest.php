@@ -11,6 +11,7 @@ use App\Models\HeregistrationSubmission;
 use App\Models\User;
 use App\Services\HeregistrationService;
 use DateTimeInterface;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -84,6 +85,88 @@ class HeregistrationTest extends TestCase
             ->assertSee('Buat Jadwal Heregistrasi');
     }
 
+    public function test_admin_can_target_a_pembina_and_the_pembina_can_open_heregistration(): void
+    {
+        Role::query()->firstOrCreate([
+            'name' => 'Admin',
+            'guard_name' => 'web',
+        ]);
+
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole('Admin');
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $pembina = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+        $pembina->assignRole('User');
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(CreateHeregistrationCampaign::class)
+            ->fillForm([
+                'name' => 'Heregistrasi Pembina',
+                'opens_at' => now()->subHour()->format('Y-m-d H:i:s'),
+                'deadline_at' => now()->addDay()->format('Y-m-d H:i:s'),
+                'target_type' => UserKind::Pembina->value,
+                'target_all' => false,
+                'target_user_ids' => [$pembina->getKey()],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $campaign = HeregistrationCampaign::query()
+            ->where('name', 'Heregistrasi Pembina')
+            ->firstOrFail();
+
+        $this->assertSame(UserKind::Pembina->value, $campaign->target_type);
+        $this->assertDatabaseHas('heregistration_campaign_user', [
+            'campaign_id' => $campaign->getKey(),
+            'user_id' => $pembina->getKey(),
+        ]);
+        $this->assertDatabaseMissing('heregistration_campaign_user', [
+            'campaign_id' => $campaign->getKey(),
+            'user_id' => $student->getKey(),
+        ]);
+        $this->assertSame($campaign->getKey(), app(HeregistrationService::class)->pendingCampaignFor($pembina)?->getKey());
+        $this->assertNull(app(HeregistrationService::class)->pendingCampaignFor($student));
+
+        $this->actingAs($pembina);
+        Filament::setCurrentPanel(Filament::getPanel('user'));
+
+        $this->get('/user/heregistrasi')
+            ->assertOk()
+            ->assertSee('Heregistrasi Wajib');
+    }
+
+    public function test_admin_can_view_campaign_progress_with_targeted_students(): void
+    {
+        Role::query()->firstOrCreate([
+            'name' => 'Admin',
+            'guard_name' => 'web',
+        ]);
+
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole('Admin');
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $campaign = $this->createCampaign();
+        $campaign->targetUsers()->attach($student->getKey());
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(ListHeregistrationCampaigns::class)
+            ->assertActionExists(TestAction::make('progress')->table($campaign))
+            ->callAction(TestAction::make('progress')->table($campaign));
+    }
+
     public function test_expired_campaign_deactivates_only_targeted_students_who_did_not_submit(): void
     {
         $student = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value, 'is_active' => true]);
@@ -102,6 +185,22 @@ class HeregistrationTest extends TestCase
         $this->assertFalse($student->fresh()->is_active);
         $this->assertTrue($submittedStudent->fresh()->is_active);
         $this->assertTrue($pembina->fresh()->is_active);
+    }
+
+    public function test_expired_pembina_campaign_deactivates_targeted_pembina_who_did_not_submit(): void
+    {
+        $pembina = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+        $campaign = $this->createCampaign(
+            deadline: now()->subMinute(),
+            targetType: UserKind::Pembina->value,
+        );
+        $campaign->targetUsers()->attach($pembina->getKey());
+
+        $this->assertSame(1, app(HeregistrationService::class)->deactivateOverdueUsers());
+        $this->assertFalse($pembina->fresh()->is_active);
     }
 
     public function test_targeted_student_is_redirected_to_heregistration_until_submission(): void
@@ -141,6 +240,21 @@ class HeregistrationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_heregistration_form_does_not_show_parent_or_guardian_addresses(): void
+    {
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $student->assignRole('User');
+        $campaign = $this->createCampaign();
+        $campaign->targetUsers()->attach($student->getKey());
+        $this->actingAs($student);
+
+        Livewire::test(HeregistrationPage::class)
+            ->assertDontSee('Alamat Lengkap');
+    }
+
     public function test_student_can_submit_all_required_profile_sections_for_an_open_campaign(): void
     {
         Http::fake([
@@ -160,6 +274,7 @@ class HeregistrationTest extends TestCase
         Livewire::test(HeregistrationPage::class)
             ->fillForm([
                 'data' => [
+                    'nickname' => 'Nama Panggilan',
                     'birth_place' => 'Medan',
                     'birth_date' => '2002-05-10',
                     'gender' => 'Laki-laki',
@@ -201,12 +316,13 @@ class HeregistrationTest extends TestCase
                     ],
                     'father_name' => 'Nama Ayah',
                     'father_status' => 'Hidup',
-                    'father_address' => 'Alamat Ayah',
                     'father_phone' => '081111111111',
                     'mother_name' => 'Nama Ibu',
                     'mother_status' => 'Hidup',
-                    'mother_address' => 'Alamat Ibu',
                     'mother_phone' => '082222222222',
+                    'guardian_name' => 'Nama Wali',
+                    'guardian_status' => 'Kakek',
+                    'guardian_phone' => '083333333333',
                     'satuan' => 'Racana Soetan Koemala Pontas',
                     'jabatan' => 'Anggota',
                     'nta' => '08-137-001',
@@ -214,6 +330,7 @@ class HeregistrationTest extends TestCase
                     'nama_omantaru' => 'Omantaru 2020',
                     'golongan' => 'Penegak',
                     'tingkatan' => 'Penegak Bantara',
+                    'kta_path' => ['kta/student.pdf'],
                 ],
             ], 'form')
             ->call('submitHeregistration')
@@ -225,7 +342,7 @@ class HeregistrationTest extends TestCase
         ]);
         $this->assertDatabaseHas('users', [
             'id' => $student->getKey(),
-            'phone' => '081234567890',
+            'whatsapp_number' => '081234567891',
             'nta' => '08-137-001',
             'workplace' => 'Universitas Sumatera Utara',
         ]);
@@ -247,12 +364,15 @@ class HeregistrationTest extends TestCase
         ]);
     }
 
-    private function createCampaign(?DateTimeInterface $deadline = null): HeregistrationCampaign
-    {
+    private function createCampaign(
+        ?DateTimeInterface $deadline = null,
+        string $targetType = 'peserta_didik',
+    ): HeregistrationCampaign {
         return HeregistrationCampaign::query()->create([
             'name' => 'Heregistrasi 2026',
             'opens_at' => now()->subHour(),
             'deadline_at' => $deadline ?? now()->addHour(),
+            'target_type' => $targetType,
         ]);
     }
 }

@@ -41,7 +41,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Dq4jUgtu.css",
+    "file": "assets/app-a-Bda4lk.css",
     "name": "app",
     "names": [
       "app.css"
@@ -59,7 +59,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BE4qTzuS.js",
+    "file": "assets/app-BEMdsVhN.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

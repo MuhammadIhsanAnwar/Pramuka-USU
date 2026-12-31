@@ -15,7 +15,27 @@
     };
 
     const initializeMap = (root) => {
+        const disclosure = root.closest('details[data-presensi-map-disclosure]');
+
+        if (disclosure && !disclosure.dataset.presensiMapToggleReady) {
+            disclosure.dataset.presensiMapToggleReady = 'true';
+            disclosure.addEventListener('toggle', () => {
+                if (disclosure.open) {
+                    initializeMap(root);
+                    root.setPickerSelectionMode?.(true, 'Klik titik yang akan menjadi lokasi presensi.');
+                    window.requestAnimationFrame(() => root.presensiLeafletMap?.invalidateSize());
+                } else {
+                    root.setPickerSelectionMode?.(false, 'Pemilihan titik dibatalkan.');
+                }
+            });
+        }
+
+        if (disclosure && !disclosure.open) {
+            return;
+        }
+
         if (root.dataset.mapReady) {
+            window.requestAnimationFrame(() => root.presensiLeafletMap?.invalidateSize());
             return;
         }
 
@@ -83,6 +103,26 @@
         let userMarker = null;
         let accuracyCircle = null;
         let isSelectingLocation = false;
+
+        const setPickerSelectionMode = (active, message = null) => {
+            isSelectingLocation = active;
+
+            if (selectButton) {
+                selectButton.setAttribute('aria-pressed', String(active));
+                selectButton.textContent = active ? 'Klik titik di Peta…' : 'Pilih pada Peta';
+                selectButton.classList.toggle('bg-amber-500', !active);
+                selectButton.classList.toggle('hover:bg-amber-600', !active);
+                selectButton.classList.toggle('bg-emerald-700', active);
+                selectButton.classList.toggle('hover:bg-emerald-800', active);
+            }
+
+            if (message) {
+                status.textContent = message;
+            }
+        };
+
+        root.setPickerSelectionMode = setPickerSelectionMode;
+        root.presensiLeafletMap = map;
 
         const updateCoordinates = (latitude, longitude) => {
             latitudeInput.value = latitude.toFixed(7);
@@ -176,49 +216,19 @@
                 }
 
                 setPickerLocation(event.latlng.lat, event.latlng.lng);
-                isSelectingLocation = false;
-                if (selectButton) {
-                    selectButton.setAttribute('aria-pressed', 'false');
-                    selectButton.textContent = 'Pilih pada Peta';
-                    selectButton.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
-                    selectButton.classList.add('bg-amber-500', 'hover:bg-amber-600');
-                }
+                setPickerSelectionMode(false);
             });
             radiusInput?.addEventListener('input', updateRadius);
             status.textContent = hasTarget
                 ? 'Tekan “Pilih pada Peta” untuk menentukan titik baru, atau geser penanda yang ada.'
                 : 'Tekan “Pilih pada Peta” untuk menentukan titik, atau gunakan GPS perangkat.';
 
-            selectButton?.addEventListener('click', () => {
-                isSelectingLocation = !isSelectingLocation;
-                selectButton.setAttribute('aria-pressed', String(isSelectingLocation));
-
-                if (isSelectingLocation) {
-                    selectButton.textContent = 'Klik titik di Peta…';
-                    selectButton.classList.remove('bg-amber-500', 'hover:bg-amber-600');
-                    selectButton.classList.add('bg-emerald-700', 'hover:bg-emerald-800');
-                    status.textContent = 'Klik titik yang akan menjadi lokasi presensi.';
-                    canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } else {
-                    selectButton.textContent = 'Pilih pada Peta';
-                    selectButton.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
-                    selectButton.classList.add('bg-amber-500', 'hover:bg-amber-600');
-                    status.textContent = 'Pemilihan titik dibatalkan.';
-                }
-            });
-
             if (!locateButton) {
                 return;
             }
 
             locateButton.addEventListener('click', () => {
-                isSelectingLocation = false;
-                if (selectButton) {
-                    selectButton.setAttribute('aria-pressed', 'false');
-                    selectButton.textContent = 'Pilih pada Peta';
-                    selectButton.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
-                    selectButton.classList.add('bg-amber-500', 'hover:bg-amber-600');
-                }
+                setPickerSelectionMode(false);
 
                 if (!navigator.geolocation) {
                     status.textContent = 'Browser ini tidak mendukung GPS.';

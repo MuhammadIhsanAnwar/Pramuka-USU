@@ -42,5 +42,5 @@
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
         crossorigin=""
     ></script>
-    <script src="{{ asset('js/presensi-location-map.js') }}" defer></script>
+    <script src="{{ asset('js/presensi-location-map.js') }}?v={{ filemtime(public_path('js/presensi-location-map.js')) }}" defer></script>
 @endonce

@@ -4,6 +4,12 @@
 // Applying page-transition-enter on <html> would set opacity:0 on the
 // entire page once the animation ends (animation-fill-mode: both),
 // making all homepage content vanish after the loader disappears.
+window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+
+    document.documentElement.classList.remove('page-transition-enter', 'page-transition-exit');
+});
+
 document.addEventListener('DOMContentLoaded', function () {
     var isHomepage = !!document.getElementById('homepage-loader');
 

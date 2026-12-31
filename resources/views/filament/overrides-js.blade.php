@@ -25,5 +25,5 @@
         crossorigin=""
         defer
     ></script>
-    <script src="{{ asset('js/presensi-location-map.js') }}" defer></script>
+    <script src="{{ asset('js/presensi-location-map.js') }}?v={{ filemtime(public_path('js/presensi-location-map.js')) }}" defer></script>
 @endonce

@@ -28,7 +28,7 @@ class KtaProfileUploadTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('user'));
     }
 
-    public function test_user_can_upload_optional_kta_to_public_storage_kta_directory(): void
+    public function test_user_can_upload_required_kta_to_public_storage_kta_directory(): void
     {
         Storage::fake('public_storage');
 
@@ -40,18 +40,19 @@ class KtaProfileUploadTest extends TestCase
         Storage::disk('public_storage')->put('kta/kta-lama.pdf', 'berkas lama');
         $user->forceFill(['kta_path' => 'kta/kta-lama.pdf'])->save();
 
-        $profile->fillForm([
-            'data' => [
-                'satuan' => 'Racana Soetan Koemala Pontas',
-                'jabatan' => 'Anggota',
-                'nta' => '08-137-001',
-                'tahun_masuk_pramuka_usu' => 2024,
-                'nama_omantaru' => 'Omantaru 2024',
-                'golongan' => 'Penegak',
-                'tingkatan' => 'Penegak Bantara',
-                'kta_path' => UploadedFile::fake()->image('kta.jpg'),
-            ],
-        ], 'form')
+        $profile->set('activeProfileTab', 'data-pramuka')
+            ->fillForm([
+                'data' => [
+                    'satuan' => 'Racana Soetan Koemala Pontas',
+                    'jabatan' => 'Anggota',
+                    'nta' => '08-137-001',
+                    'tahun_masuk_pramuka_usu' => 2024,
+                    'nama_omantaru' => 'Omantaru 2024',
+                    'golongan' => 'Penegak',
+                    'tingkatan' => 'Penegak Bantara',
+                    'kta_path' => UploadedFile::fake()->image('kta.jpg'),
+                ],
+            ], 'form')
             ->call('saveSection', 'data-pramuka')
             ->assertHasNoErrors();
 
@@ -82,6 +83,7 @@ class KtaProfileUploadTest extends TestCase
             'avatar_path' => UploadedFile::fake()->image('profile.jpg', 300, 400),
             'data' => [
                 'birth_place' => 'Medan',
+                'nickname' => 'Dewi',
                 'birth_date' => '2000-01-01',
                 'gender' => 'Perempuan',
                 'religion' => 'Islam',

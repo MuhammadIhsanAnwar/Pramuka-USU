@@ -173,6 +173,9 @@ class GoogleFormsFeatureTest extends TestCase
             ->assertSee('<iframe', false)
             ->assertSee('title="Google Forms: Pendaftaran Peserta"', false)
             ->assertSee('src="https://docs.google.com/forms/d/e/exampleForm123/viewform?usp=sf_link&amp;embedded=true"', false)
+            ->assertSee('Buka Form di Google Forms')
+            ->assertSee('class="mt-8 rounded-3xl border border-[#5D4037]/10 bg-[#F5F5DC]/50 p-5 sm:p-6 md:hidden"', false)
+            ->assertSee('href="https://docs.google.com/forms/d/e/exampleForm123/viewform?usp=sf_link"', false)
             ->assertSee('Kembali ke Forms');
     }
 

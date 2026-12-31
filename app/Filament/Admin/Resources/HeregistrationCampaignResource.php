@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\UserKind;
 use App\Filament\Admin\Resources\Concerns\HasEmailNotificationFields;
 use App\Filament\Admin\Resources\HeregistrationCampaignResource\Pages;
 use App\Models\HeregistrationCampaign;
@@ -11,17 +12,19 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use UnitEnum;
 
 class HeregistrationCampaignResource extends Resource
@@ -65,25 +68,41 @@ class HeregistrationCampaignResource extends Resource
                     ->label('Batas Akhir')
                     ->required()
                     ->rules(['after:opens_at']),
+                ToggleButtons::make('target_type')
+                    ->label('Jenis Sasaran')
+                    ->options([
+                        UserKind::PesertaDidik->value => 'Peserta Didik',
+                        UserKind::Pembina->value => 'Pembina',
+                    ])
+                    ->default(UserKind::PesertaDidik->value)
+                    ->inline()
+                    ->live()
+                    ->required()
+                    ->rules(['in:peserta_didik,pembina'])
+                    ->afterStateUpdated(fn (Set $set) => $set('target_user_ids', []))
+                    ->helperText('Satu jadwal heregistrasi menargetkan satu jenis anggota.')
+                    ->columnSpanFull(),
                 Toggle::make('target_all')
-                    ->label('Sasaran untuk seluruh Peserta Didik')
+                    ->label(fn (Get $get): string => 'Sasaran untuk seluruh '.self::targetTypeLabel($get('target_type')))
                     ->default(true)
                     ->live()
-                    ->helperText('Aktif: semua Peserta Didik aktif menjadi sasaran. Nonaktif: pilih akun Peserta Didik tertentu.')
+                    ->helperText(fn (Get $get): string => 'Aktif: semua '.self::targetTypeLabel($get('target_type')).' aktif menjadi sasaran. Nonaktif: pilih akun '.self::targetTypeLabel($get('target_type')).' tertentu.')
                     ->columnSpanFull(),
-                Select::make('target_user_ids')
-                    ->label('Pilih Peserta Didik')
-                    ->multiple()
-                    ->searchable()
-                    ->options(fn (): array => User::query()
+                CheckboxList::make('target_user_ids')
+                    ->label(fn (Get $get): string => 'Pilih '.self::targetTypeLabel($get('target_type')))
+                    ->options(fn (Get $get): array => User::query()
                         ->active()
-                        ->pesertaDidik()
+                        ->where('jenis_user', self::targetUserKind($get('target_type')))
                         ->orderBy('name')
                         ->pluck('name', 'id')
                         ->all())
+                    ->searchable()
+                    ->bulkToggleable()
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->extraAttributes(['class' => 'max-h-72 overflow-y-auto'])
                     ->visible(fn (Get $get): bool => ! $get('target_all'))
                     ->required(fn (Get $get): bool => ! $get('target_all'))
-                    ->helperText('Pilih satu atau beberapa akun Peserta Didik yang menjadi sasaran.')
+                    ->helperText(fn (Get $get): string => 'Pilih satu atau beberapa akun '.self::targetTypeLabel($get('target_type')).' yang menjadi sasaran.')
                     ->columnSpanFull(),
                 ...static::emailNotificationFields(),
             ]);
@@ -114,7 +133,9 @@ class HeregistrationCampaignResource extends Resource
                 TextColumn::make('target_all')
                     ->label('Sasaran')
                     ->badge()
-                    ->formatStateUsing(fn (bool $state): string => $state ? 'Semua Peserta Didik' : 'Akun Tertentu'),
+                    ->formatStateUsing(fn (bool $state, HeregistrationCampaign $record): string => $state
+                        ? 'Semua '.$record->targetTypeLabel()
+                        : 'Akun '.$record->targetTypeLabel().' tertentu'),
                 TextColumn::make('target_users_count')
                     ->label('Jumlah Sasaran')
                     ->numeric(),
@@ -131,9 +152,9 @@ class HeregistrationCampaignResource extends Resource
                         'filament.admin.heregistration-progress',
                         [
                             'campaign' => $record,
-                            'students' => $record->targetUsers()
+                            'users' => $record->targetUsers()
                                 ->with([
-                                    'heregistrationSubmissions' => fn (Builder $query): Builder => $query
+                                    'heregistrationSubmissions' => fn (HasMany $query) => $query
                                         ->where('campaign_id', $record->getKey()),
                                 ])
                                 ->orderBy('name')
@@ -157,5 +178,17 @@ class HeregistrationCampaignResource extends Resource
             'create' => Pages\CreateHeregistrationCampaign::route('/create'),
             'edit' => Pages\EditHeregistrationCampaign::route('/{record}/edit'),
         ];
+    }
+
+    private static function targetTypeLabel(mixed $targetType): string
+    {
+        return $targetType === UserKind::Pembina->value ? 'Pembina' : 'Peserta Didik';
+    }
+
+    private static function targetUserKind(mixed $targetType): string
+    {
+        return $targetType === UserKind::Pembina->value
+            ? UserKind::Pembina->value
+            : UserKind::PesertaDidik->value;
     }
 }

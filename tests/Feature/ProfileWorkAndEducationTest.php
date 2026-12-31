@@ -37,7 +37,9 @@ class ProfileWorkAndEducationTest extends TestCase
 
         Livewire::test(EditProfile::class)
             ->fillForm([
+                'avatar_path' => ['foto_profil/profil.jpg'],
                 'data' => [
+                    'name' => 'Nama User',
                     'nickname' => 'BUDI AZIZ',
                     'birth_place' => 'KOTA MEDAN',
                     'birth_date' => '2000-01-01',
@@ -56,6 +58,61 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->assertSame('Budi Aziz', $user->fresh()->nickname);
         $this->assertSame('Kota Medan', $user->fresh()->birth_place);
         $this->assertSame('Membaca Novel', $user->fresh()->hobby);
+    }
+
+    public function test_parent_details_without_address_rules_preserve_existing_addresses(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $user->guardians()->createMany([
+            [
+                'guardian_type' => 'father',
+                'name' => 'Nama Ayah Lama',
+                'status' => 'Hidup',
+                'address' => 'Alamat Ayah Lama',
+                'phone' => '081111111111',
+            ],
+            [
+                'guardian_type' => 'mother',
+                'name' => 'Nama Ibu Lama',
+                'status' => 'Hidup',
+                'address' => 'Alamat Ibu Lama',
+                'phone' => '082222222222',
+            ],
+        ]);
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'orang-tua')
+            ->assertDontSee('Alamat Lengkap')
+            ->fillForm([
+                'data' => [
+                    'father_name' => 'Nama Ayah Baru',
+                    'father_status' => 'Hidup',
+                    'father_phone' => '081111111111',
+                    'mother_name' => 'Nama Ibu Baru',
+                    'mother_status' => 'Hidup',
+                    'mother_phone' => '082222222222',
+                    'guardian_name' => 'Nama Wali',
+                    'guardian_status' => 'Kakek',
+                    'guardian_phone' => '083333333333',
+                ],
+            ], 'form')
+            ->call('saveSection', 'orang-tua')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('user_guardians', [
+            'user_id' => $user->getKey(),
+            'guardian_type' => 'father',
+            'name' => 'Nama Ayah Baru',
+            'address' => 'Alamat Ayah Lama',
+        ]);
+        $this->assertDatabaseHas('user_guardians', [
+            'user_id' => $user->getKey(),
+            'guardian_type' => 'mother',
+            'name' => 'Nama Ibu Baru',
+            'address' => 'Alamat Ibu Lama',
+        ]);
     }
 
     public function test_user_can_edit_name_without_changing_other_profile_data(): void
@@ -105,6 +162,7 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'data-pekerjaan')
             ->fillForm([
                 'data' => [
                     'job' => 'Mahasiswa',
@@ -128,6 +186,7 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'data-pramuka')
             ->fillForm([
                 'data' => [
                     'satuan' => 'Lembaga Pemeriksa Keuangan Gugus Depan',
@@ -137,6 +196,7 @@ class ProfileWorkAndEducationTest extends TestCase
                     'nama_omantaru' => 'Widantara',
                     'golongan' => 'Pembina',
                     'tingkatan' => 'KMD',
+                    'kta_path' => ['kta/anggota.pdf'],
                 ],
             ], 'form')
             ->call('saveSection', 'data-pramuka')
@@ -152,6 +212,7 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'riwayat-pendidikan')
             ->fillForm([
                 'data' => [
                     'education_status' => 'Mahasiswa',
@@ -193,23 +254,85 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->assertSame(2, $user->educations()->count());
     }
 
-    public function test_student_status_requires_at_least_one_education_history(): void
+    public function test_student_status_requires_sarjana_or_diploma_history(): void
     {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole('User');
         $this->actingAs($user);
 
         Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'riwayat-pendidikan')
             ->fillForm([
                 'data' => [
                     'education_status' => 'Mahasiswa',
+                    'education_magister' => [
+                        [
+                            'nim' => '987654321',
+                            'kampus' => 'Universitas Sumatera Utara',
+                            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+                            'program_studi' => 'Administrasi Publik',
+                        ],
+                    ],
+                ],
+            ], 'form')
+            ->call('saveSection', 'riwayat-pendidikan')
+            ->assertHasErrors(['data.data.education_sarjana']);
+
+        $this->assertNull($user->fresh()->education_status);
+        $this->assertDatabaseCount('user_educations', 0);
+    }
+
+    public function test_non_student_can_save_education_status_without_histories(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'riwayat-pendidikan')
+            ->fillForm([
+                'data' => [
+                    'education_status' => 'Bukan Mahasiswa',
                 ],
             ], 'form')
             ->call('saveSection', 'riwayat-pendidikan')
             ->assertHasNoErrors();
 
-        $this->assertNull($user->fresh()->education_status);
+        $this->assertSame('Bukan Mahasiswa', $user->fresh()->education_status);
         $this->assertDatabaseCount('user_educations', 0);
+    }
+
+    public function test_alumni_can_save_only_sarjana_or_diploma_history(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'riwayat-pendidikan')
+            ->fillForm([
+                'data' => [
+                    'education_status' => 'Alumni',
+                    'education_sarjana' => [
+                        [
+                            'nim' => '123456789',
+                            'kampus' => 'Universitas Sumatera Utara',
+                            'fakultas' => 'Ilmu Sosial dan Ilmu Politik',
+                            'program_studi' => 'Sosiologi',
+                        ],
+                    ],
+                ],
+            ], 'form')
+            ->call('saveSection', 'riwayat-pendidikan')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Alumni', $user->fresh()->education_status);
+        $this->assertDatabaseHas('user_educations', [
+            'user_id' => $user->getKey(),
+            'education_level' => 'Sarjana',
+            'nim' => '123456789',
+        ]);
+        $this->assertSame(1, $user->educations()->count());
     }
 
     public function test_profile_tabs_show_work_and_education_fields(): void
@@ -236,11 +359,11 @@ class ProfileWorkAndEducationTest extends TestCase
             ->set('activeProfileTab', 'data-pramuka')
             ->assertSee('Lembaga Pemeriksa Keuangan Gugus Depan')
             ->set('activeProfileTab', 'riwayat-pendidikan')
-            ->assertSee('Pendidikan Sarjana')
+            ->assertSee('Pendidikan Sarjana/ Diploma')
             ->assertSee('Pendidikan Magister')
             ->assertSee('Pendidikan Doktor')
             ->assertSee('Pendidikan Profesi')
-            ->assertSee('Tambah Riwayat Sarjana')
+            ->assertSee('Tambah Riwayat Sarjana/ Diploma')
             ->assertDontSee('Jenjang Pendidikan');
     }
 
@@ -268,8 +391,9 @@ class ProfileWorkAndEducationTest extends TestCase
 
         $this->assertStringContainsString('Pindahkan riwayat pendidikan', $profileHtml);
         $this->assertStringContainsString('Hapus riwayat pendidikan', $profileHtml);
-        $this->assertStringContainsString('M3 7.5 7.5 3', $profileHtml);
-        $this->assertStringContainsString('M6 18 18 6M6 6l12 12', $profileHtml);
+        $this->assertStringContainsString('M12 4v16m0-16-4 4m4-4 4 4m-4 12-4-4m4 4 4-4', $profileHtml);
+        $this->assertStringContainsString('m6 6 12 12M18 6 6 18', $profileHtml);
+        $this->assertStringContainsString('stroke="#fff"', $profileHtml);
     }
 
     public function test_legacy_education_data_is_backfilled_into_education_histories(): void

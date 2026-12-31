@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\AdminContentCreated;
 use App\Services\EmailNotificationService;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Validation\ValidationException;
 
 class CreateHeregistrationCampaign extends CreateRecord
 {
@@ -45,25 +46,31 @@ class CreateHeregistrationCampaign extends CreateRecord
                 'Mulai: '.$campaign->opens_at?->format('d/m/Y H:i'),
                 'Batas akhir: '.$campaign->deadline_at?->format('d/m/Y H:i'),
                 'Sasaran: '.($campaign->target_all
-                    ? 'Semua Peserta Didik'
-                    : \count($this->targetUserIds).' Peserta Didik terpilih'),
+                    ? 'Semua '.$campaign->targetTypeLabel()
+                    : \count($this->targetUserIds).' '.$campaign->targetTypeLabel().' terpilih'),
             ]),
         );
     }
 
     private function resolveTargetUserIds(array $data): array
     {
-        if ($data['target_all'] ?? false) {
-            return User::query()
-                ->active()
-                ->where('jenis_user', UserKind::PesertaDidik->value)
-                ->pluck('id')
-                ->all();
+        $targetType = $data['target_type'] ?? UserKind::PesertaDidik->value;
+
+        if (! \in_array($targetType, [UserKind::PesertaDidik->value, UserKind::Pembina->value], true)) {
+            throw ValidationException::withMessages([
+                'target_type' => 'Jenis sasaran tidak valid.',
+            ]);
         }
 
-        return User::query()
+        $users = User::query()
             ->active()
-            ->where('jenis_user', UserKind::PesertaDidik->value)
+            ->where('jenis_user', $targetType);
+
+        if ($data['target_all'] ?? false) {
+            return $users->pluck('id')->all();
+        }
+
+        return $users
             ->whereKey(array_map('intval', $data['target_user_ids'] ?? []))
             ->pluck('id')
             ->all();

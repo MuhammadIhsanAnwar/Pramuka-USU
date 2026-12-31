@@ -97,14 +97,13 @@ class PostalCodeLookupTest extends TestCase
         Livewire::actingAs($user)
             ->test(EditProfile::class)
             ->set('activeProfileTab', 'alamat')
-            ->fillForm([
-                'data' => [
-                    'domisili_postal_code' => '20153',
-                    'domisili_rt' => '001',
-                    'domisili_rw' => '002',
-                    'domisili_street' => 'Jalan Suka Baru',
-                ],
-            ], 'form')
+            ->assertSee('<circle cx="11" cy="11" r="7"/>', false)
+            ->assertSee('stroke="#fff"', false)
+            ->set('data.data.same_as_domisili', true)
+            ->set('data.data.domisili_rt', '001')
+            ->set('data.data.domisili_rw', '002')
+            ->set('data.data.domisili_street', 'Jalan Suka Baru')
+            ->set('data.data.domisili_postal_code', '20153')
             ->assertSet('data.data.domisili_village', 'Merdeka')
             ->assertSet('data.data.domisili_district', 'Medan Baru')
             ->assertSet('data.data.domisili_city', 'Kota Medan')

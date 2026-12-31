@@ -1,11 +1,11 @@
 <div class="space-y-4">
     <p class="text-sm text-slate-600">
-        {{ $campaign->name }} · {{ $students->count() }} Peserta Didik
+        {{ $campaign->name }} · {{ $users->count() }} {{ $campaign->targetTypeLabel() }}
     </p>
 
-    @if ($students->isEmpty())
+    @if ($users->isEmpty())
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-600">
-            Belum ada Peserta Didik yang menjadi sasaran.
+            Belum ada anggota yang menjadi sasaran.
         </div>
     @else
         <div class="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
@@ -19,11 +19,11 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @foreach ($students as $student)
-                        @php($completed = $student->heregistrationSubmissions->isNotEmpty())
+                    @foreach ($users as $user)
+                        @php($completed = $user->heregistrationSubmissions->isNotEmpty())
                         <tr>
-                            <td class="px-4 py-3 font-medium text-slate-900">{{ $student->name }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ $student->email }}</td>
+                            <td class="px-4 py-3 font-medium text-slate-900">{{ $user->name }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
                             <td class="px-4 py-3">
                                 <span @class([
                                     'inline-flex rounded-full px-3 py-1 text-xs font-semibold',
@@ -34,7 +34,7 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3">
-                                {{ $student->is_active ? 'Aktif' : 'Nonaktif' }}
+                                {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                             </td>
                         </tr>
                     @endforeach

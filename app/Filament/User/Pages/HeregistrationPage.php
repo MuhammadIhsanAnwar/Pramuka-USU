@@ -61,7 +61,10 @@ class HeregistrationPage extends EditProfile
     {
         $user = auth()->user();
 
-        if (! $user instanceof User || $user->jenis_user !== UserKind::PesertaDidik) {
+        if (
+            ! $user instanceof User ||
+            ! \in_array($user->jenis_user, [UserKind::PesertaDidik, UserKind::Pembina], true)
+        ) {
             abort(403);
         }
 
@@ -150,9 +153,9 @@ class HeregistrationPage extends EditProfile
             'asal_rt', 'asal_rw', 'asal_postal_code', 'asal_street',
         ];
         $guardianFields = [
-            'father_name', 'father_status', 'father_address', 'father_phone',
-            'mother_name', 'mother_status', 'mother_address', 'mother_phone',
-            'guardian_name', 'guardian_status', 'guardian_address', 'guardian_phone',
+            'father_name', 'father_status', 'father_phone',
+            'mother_name', 'mother_status', 'mother_phone',
+            'guardian_name', 'guardian_status', 'guardian_phone',
         ];
 
         DB::transaction(function () use ($user, $campaign, $validated, $userFields, $addressFields, $guardianFields): void {

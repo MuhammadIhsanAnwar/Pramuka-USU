@@ -22,7 +22,17 @@
             </a>
         </div>
 
-        <div class="mt-8 overflow-hidden rounded-3xl border border-[#5D4037]/10 bg-white shadow-[0_18px_50px_rgba(93,64,55,0.08)]">
+        <div class="mt-8 rounded-3xl border border-[#5D4037]/10 bg-[#F5F5DC]/50 p-5 sm:p-6 md:hidden">
+            <p class="text-sm leading-6 text-slate-700">Buka formulir langsung di Google Forms untuk mengisinya melalui ponsel.</p>
+            <a
+                href="{{ $googleForm->google_forms_url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#3E271A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037] sm:w-auto"
+            >Buka Form di Google Forms</a>
+        </div>
+
+        <div class="mt-8 hidden overflow-hidden rounded-3xl border border-[#5D4037]/10 bg-white shadow-[0_18px_50px_rgba(93,64,55,0.08)] md:block">
             <iframe
                 src="{{ $embeddedUrl }}"
                 title="Google Forms: {{ $googleForm->name }}"
@@ -31,5 +41,9 @@
                 referrerpolicy="strict-origin-when-cross-origin"
             ></iframe>
         </div>
+
+        <p class="mt-4 text-center text-sm text-slate-600 md:text-right">
+            Jika formulir tidak tampil, <a href="{{ $googleForm->google_forms_url }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#5D4037] underline underline-offset-2">buka langsung di Google Forms</a>.
+        </p>
     </section>
 @endsection
