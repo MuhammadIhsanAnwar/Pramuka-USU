@@ -33,6 +33,8 @@ Sebagai fallback, akun yang terlambat juga dinonaktifkan saat mencoba membuka pa
 
 Akun yang dihapus dari panel menggunakan soft delete (`users.deleted_at`), sehingga akun tidak dapat digunakan lagi dan tidak muncul pada daftar normal, tetapi riwayat presensi, agenda, berita, galeri, heregistrasi, serta data profil tetap tersimpan beserta atribusinya. Menonaktifkan akun juga hanya mengubah status aktif dan tidak menghapus data terkait.
 
+Saat memperbarui instalasi lama, jalankan `php artisan migrate` agar migrasi kompatibilitas menambahkan `users.deleted_at` bila kolom tersebut belum tersedia.
+
 ## Pencarian Semantik
 
 Ikon pencarian di navbar mengindeks konten publik Tentang, Sejarah, Berita, Agenda, Galeri, dan Kontak. Pada MySQL/MariaDB, indeks RDF lokal dijalankan melalui SPARQL dengan ARC2; tabel triplestore dibuat otomatis saat pencarian pertama, jadi pengguna database aplikasi perlu memiliki izin membuat tabel. SQLite tetap didukung untuk pengujian dan memakai matcher semantik lokal.

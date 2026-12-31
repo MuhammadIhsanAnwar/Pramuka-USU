@@ -12,12 +12,27 @@ use App\Models\NewsPost;
 use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class UserDeletionPreservesHistoryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_compatibility_migration_adds_missing_user_soft_delete_column(): void
+    {
+        Schema::table('users', function (Blueprint $table): void {
+            $table->dropSoftDeletes();
+        });
+
+        $migration = require base_path('database/migrations/2026_12_31_000013_add_deleted_at_to_users_table.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('users', 'deleted_at'));
+    }
 
     public function test_deactivating_or_deleting_a_user_preserves_related_records_and_attribution(): void
     {
