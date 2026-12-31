@@ -106,16 +106,16 @@
 
     <nav id="anggota" aria-label="Kategori anggota" class="mt-5 flex flex-wrap gap-2">
         @foreach ($teamGroups as $category => $units)
-            <a
-                href="{{ route('about', ['kategori' => $category]) }}#anggota"
+            <button
+                type="button"
                 data-team-category="{{ $category }}"
-                aria-current="{{ $selectedTeamCategory === $category ? 'page' : 'false' }}"
+                aria-pressed="{{ $selectedTeamCategory === $category ? 'true' : 'false' }}"
                 data-active-class="border-[#5D4037] bg-[#5D4037] text-white"
                 data-inactive-class="border-[#5D4037]/20 bg-white text-[#5D4037] hover:bg-[#F5F5DC]"
                 class="inline-flex min-h-9 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037] sm:text-sm {{ $selectedTeamCategory === $category ? 'border-[#5D4037] bg-[#5D4037] text-white' : 'border-[#5D4037]/20 bg-white text-[#5D4037] hover:bg-[#F5F5DC]' }}"
             >
                 {{ $category }}
-            </a>
+            </button>
         @endforeach
     </nav>
 
@@ -128,14 +128,14 @@
                     @forelse ($units as $satuan => $members)
                         <div @class(['mt-7 border-t border-[#5D4037]/10 pt-6' => ! $loop->first])>
                             <h4 class="mb-4 text-lg font-semibold text-slate-800">{{ $satuan }}</h4>
-                            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                                 @foreach ($members as $member)
                                     <article class="overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
                                         <div class="w-full overflow-hidden bg-[#F5F5DC]" style="aspect-ratio: 3 / 4;">
                                             <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
                                         </div>
                                         <div class="p-4">
-                                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $member->jabatan ?: 'Anggota' }}</p>
+                                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">{{ $category === 'Calon Anggota' ? 'Calon Anggota' : ($member->jabatan ?: 'Anggota') }}</p>
                                             <h5 class="mt-1 text-base font-bold text-slate-900">{{ $member->name }}</h5>
                                             @if ($isManualMabigus)
                                                 <p class="mt-1 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
@@ -185,6 +185,7 @@
 
         const links = Array.from(navigation.querySelectorAll('[data-team-category]'));
         const panels = Array.from(document.querySelectorAll('[data-team-panel]'));
+        let currentCategory = null;
 
         const activateCategory = (category, updateHistory = true) => {
             const activeLink = links.find((link) => link.dataset.teamCategory === category) ?? links[0];
@@ -194,6 +195,7 @@
             }
 
             const activeCategory = activeLink.dataset.teamCategory;
+            const categoryChanged = activeCategory !== currentCategory;
 
             panels.forEach((panel) => {
                 panel.hidden = panel.dataset.teamPanel !== activeCategory;
@@ -202,18 +204,28 @@
             links.forEach((link) => {
                 const isActive = link === activeLink;
 
-                link.setAttribute('aria-current', isActive ? 'page' : 'false');
+                link.setAttribute('aria-pressed', isActive ? 'true' : 'false');
                 link.classList.remove(...(isActive ? link.dataset.inactiveClass : link.dataset.activeClass).split(' '));
                 link.classList.add(...(isActive ? link.dataset.activeClass : link.dataset.inactiveClass).split(' '));
             });
 
-            if (updateHistory) {
+            currentCategory = activeCategory;
+
+            if (updateHistory && categoryChanged) {
                 const url = new URL(window.location.href);
                 url.searchParams.set('kategori', activeCategory);
                 url.hash = 'anggota';
                 window.history.pushState({ category: activeCategory }, '', url);
             }
         };
+
+        const initialCategory = new URL(window.location.href).searchParams.get('kategori') ?? links[0]?.dataset.teamCategory;
+        activateCategory(initialCategory, false);
+        const currentState = window.history.state;
+        window.history.replaceState({
+            ...(currentState && typeof currentState === 'object' ? currentState : {}),
+            category: currentCategory,
+        }, '', window.location.href);
 
         navigation.addEventListener('click', (event) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -230,8 +242,10 @@
             activateCategory(link.dataset.teamCategory);
         });
 
-        window.addEventListener('popstate', () => {
-            const category = new URL(window.location.href).searchParams.get('kategori');
+        window.addEventListener('popstate', (event) => {
+            const category = event.state?.category
+                ?? new URL(window.location.href).searchParams.get('kategori')
+                ?? links[0]?.dataset.teamCategory;
             activateCategory(category, false);
         });
     })();

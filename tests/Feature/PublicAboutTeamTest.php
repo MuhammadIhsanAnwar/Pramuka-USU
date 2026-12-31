@@ -70,6 +70,7 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('Ambalan')
             ->assertSee('Racana')
             ->assertSee('Calon Anggota')
+            ->assertSee('grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5', false)
             ->assertSee($mabigusMember->name)
             ->assertSee($mabigusMember->jabatan)
             ->assertSee('NTA: '.$mabigusMember->nta)
@@ -79,7 +80,7 @@ class PublicAboutTeamTest extends TestCase
             ->assertSee('href="'.route('member.show', ['uuid' => $members[2]->uuid]).'"', false)
             ->assertSee('Buka Profil')
             ->assertSee('aria-label="Kategori anggota"', false)
-            ->assertSee('aria-current="page"', false)
+            ->assertSee('aria-pressed="true"', false)
             ->assertSee('style="aspect-ratio: 3 / 4;"', false)
             ->assertSee('history.pushState', false)
             ->assertSee('data-team-category="Calon Anggota"', false)
@@ -92,8 +93,8 @@ class PublicAboutTeamTest extends TestCase
         $this->assertCategoryPanelHidden($response->getContent(), 'Calon Anggota');
         $this->assertCategoryPanelVisible($response->getContent(), 'Majelis Pembimbing Gugus Depan dan LPK');
 
-        preg_match_all('/<a\b[^>]*href="[^"]*kategori=[^"]*"[^>]*>/', $response->getContent(), $categoryLinks);
-        $this->assertCount(5, $categoryLinks[0]);
+        preg_match_all('/<button\b[^>]*data-team-category="[^"]+"[^>]*>/', $response->getContent(), $categoryButtons);
+        $this->assertCount(5, $categoryButtons[0]);
 
         $racanaResponse = $this->get(route('about', ['kategori' => 'Racana']));
         $racanaResponse->assertOk()
@@ -111,7 +112,8 @@ class PublicAboutTeamTest extends TestCase
         $prospectiveMembersResponse = $this->get(route('about', ['kategori' => 'Calon Anggota']));
         $prospectiveMembersResponse->assertOk()
             ->assertSee('Tamu Pramuka')
-            ->assertSee('Calon Anggota');
+            ->assertSee('Calon Anggota')
+            ->assertSee('<p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">Calon Anggota</p>', false);
     }
 
     public function test_manual_about_team_tables_are_removed_by_migration(): void

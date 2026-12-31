@@ -210,16 +210,6 @@
                     <a href="{{ route('gallery.index') }}" class="transition hover:text-[#5D4037]">Galeri</a>
                     @auth
                         <a href="{{ route('archive.index') }}" class="transition hover:text-[#5D4037]">Arsip</a>
-                        @php
-                            $outgoingLettersUrl = auth()->user()->hasRole('Admin') ? url('/admin/outgoing-letters') : url('/user/surat-keluar');
-                        @endphp
-                        <details class="relative">
-                            <summary class="cursor-pointer list-none transition hover:text-[#5D4037]">Surat <span class="text-xs">▾</span></summary>
-                            <div class="absolute left-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-white py-2 text-sm shadow-xl">
-                                <a href="{{ route('surat-masuk') }}" class="block px-4 py-3 text-slate-700 transition hover:bg-[#F5F5DC]">Surat Masuk</a>
-                                <a href="{{ $outgoingLettersUrl }}" class="block px-4 py-3 text-slate-700 transition hover:bg-[#F5F5DC]">Surat Keluar</a>
-                            </div>
-                        </details>
                     @endauth
                     <a href="{{ route('contact') }}" class="transition hover:text-[#5D4037]">Kontak</a>
                     @auth
@@ -272,6 +262,18 @@
                     @else
                         <a href="{{ route('login') }}" class="btn-primary">Masuk</a>
                     @endauth
+                    <button
+                        type="button"
+                        data-search-open
+                        aria-label="Buka pencarian"
+                        aria-haspopup="dialog"
+                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="m20 20-4-4"></path>
+                        </svg>
+                    </button>
                 </nav>
 
                 <button
@@ -279,7 +281,7 @@
                     data-search-open
                     aria-label="Buka pencarian"
                     aria-haspopup="dialog"
-                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037] md:hidden"
                 >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
                         <circle cx="11" cy="11" r="7"></circle>
@@ -305,16 +307,6 @@
                         <a href="{{ route('gallery.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Galeri</a>
                         @auth
                             <a href="{{ route('archive.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Arsip</a>
-                            @php
-                                $outgoingLettersUrl = auth()->user()->hasRole('Admin') ? url('/admin/outgoing-letters') : url('/user/surat-keluar');
-                            @endphp
-                            <details class="rounded-xl">
-                                <summary class="cursor-pointer list-none rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC]">Surat <span class="float-right text-xs">▾</span></summary>
-                                <div class="pb-2 pl-3">
-                                    <a href="{{ route('surat-masuk') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC]">Surat Masuk</a>
-                                    <a href="{{ $outgoingLettersUrl }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC]">Surat Keluar</a>
-                                </div>
-                            </details>
                         @endauth
                         <a href="{{ route('contact') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Kontak</a>
                         @auth
@@ -551,13 +543,7 @@
                         <a href="{{ route('news.index') }}">Berita</a>
                         <a href="{{ route('agenda.index') }}">Agenda</a>
                         @auth
-                            @php
-                                $outgoingLettersUrl = auth()->user()->hasRole('Admin') ? url('/admin/outgoing-letters') : url('/user/surat-keluar');
-                            @endphp
                             <a href="{{ route('archive.index') }}">Arsip</a>
-                            <span class="font-semibold text-slate-700">Surat</span>
-                            <a href="{{ route('surat-masuk') }}" class="pl-3">Surat Masuk</a>
-                            <a href="{{ $outgoingLettersUrl }}" class="pl-3">Surat Keluar</a>
                         @endauth
                     </div>
                 </div>

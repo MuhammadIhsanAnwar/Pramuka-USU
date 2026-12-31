@@ -211,13 +211,14 @@ class OutgoingLetterTest extends TestCase
         );
     }
 
-    public function test_authenticated_public_navbar_groups_incoming_and_outgoing_letters(): void
+    public function test_authenticated_public_navigation_does_not_show_letter_links(): void
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Surat')
-            ->assertSee(route('surat-masuk'), false)
-            ->assertSee(url('/admin/outgoing-letters'), false);
+            ->assertDontSee('Surat Masuk')
+            ->assertDontSee('Surat Keluar')
+            ->assertDontSee(route('surat-masuk'), false)
+            ->assertDontSee(url('/admin/outgoing-letters'), false);
     }
 
     /**
