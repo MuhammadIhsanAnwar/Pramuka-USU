@@ -5,6 +5,7 @@ namespace App\Filament\User\Pages;
 use App\Filament\Concerns\YearFilterable;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
+use App\Support\DashboardAttendanceChartCache;
 use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
@@ -17,6 +18,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class AttendancePage extends Page implements HasTable
@@ -24,15 +26,13 @@ class AttendancePage extends Page implements HasTable
     use InteractsWithTable;
     use YearFilterable;
 
-    protected function getTableHeader(): View | Htmlable | null
+    protected function getTableHeader(): View|Htmlable|null
     {
         return $this->getYearFilterHeader();
     }
 
-    protected function getTableQuery(): Builder | Relation
+    protected function getTableQuery(): Builder|Relation
     {
-        $this->createExpiredAttendancesForCurrentUser();
-
         return $this->applyYearFilter(
             EventAgenda::query()
                 ->published()
@@ -40,6 +40,11 @@ class AttendancePage extends Page implements HasTable
                 ->orderBy('starts_at'),
             'starts_at',
         );
+    }
+
+    public function mount(): void
+    {
+        $this->createExpiredAttendancesForCurrentUser();
     }
 
     private function createExpiredAttendancesForCurrentUser(): void
@@ -50,25 +55,35 @@ class AttendancePage extends Page implements HasTable
             return;
         }
 
-        $expiredAgendas = EventAgenda::published()
+        $insertedRows = false;
+        $timestamp = now();
+
+        EventAgenda::published()
             ->whereNotNull('ends_at')
             ->where('ends_at', '<', now())
             ->whereDoesntHave('attendances', fn ($query) => $query->where('user_id', $userId))
-            ->get();
-
-        foreach ($expiredAgendas as $agenda) {
-            Attendance::firstOrCreate(
-                [
+            ->select('id')
+            ->chunkById(100, function ($agendas) use ($userId, $timestamp, &$insertedRows): void {
+                $records = $agendas->map(static fn ($agenda): array => [
+                    'id' => (string) Str::uuid(),
                     'user_id' => $userId,
                     'event_agenda_id' => $agenda->id,
-                ],
-                [
                     'status' => 'tidak',
                     'scanned_at' => null,
                     'method' => 'auto',
                     'notes' => 'Presensi otomatis ditandai tidak hadir karena melewati batas waktu.',
-                ],
-            );
+                    'created_at' => $timestamp,
+                    'updated_at' => $timestamp,
+                ])->all();
+
+                if ($records !== []) {
+                    Attendance::query()->insertOrIgnore($records);
+                    $insertedRows = true;
+                }
+            });
+
+        if ($insertedRows) {
+            DashboardAttendanceChartCache::invalidate();
         }
     }
 
@@ -121,6 +136,7 @@ class AttendancePage extends Page implements HasTable
                 ->label('Lakukan Presensi')
                 ->modalHeading('Lakukan Presensi')
                 ->modalWidth('4xl')
+                ->extraModalWindowAttributes(['class' => 'user-attendance-modal'])
                 ->disabled(fn (EventAgenda $record): bool => $record->attendances->isNotEmpty()
                     || ($record->ends_at !== null && now()->greaterThan($record->ends_at)))
                 ->modalContent(fn (EventAgenda $record) => view('filament.user.partials.presensi-gps-modal', ['eventAgenda' => $record])),
@@ -133,10 +149,14 @@ class AttendancePage extends Page implements HasTable
     }
 
     protected static ?string $title = 'Presensi';
-    protected static ?string $slug = 'presensi';
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-qr-code';
-    protected static ?string $navigationLabel = 'Presensi';
-    protected static string | UnitEnum | null $navigationGroup = 'User';
-    protected string $view = 'filament.user.pages.attendance';
 
+    protected static ?string $slug = 'presensi';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-qr-code';
+
+    protected static ?string $navigationLabel = 'Presensi';
+
+    protected static string|UnitEnum|null $navigationGroup = 'User';
+
+    protected string $view = 'filament.user.pages.attendance';
 }

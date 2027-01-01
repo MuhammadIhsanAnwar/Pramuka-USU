@@ -68,6 +68,12 @@ class MemberAttendanceActivityServiceTest extends TestCase
             'user_id' => $user->id,
             'status' => 'alpha',
         ]);
+        $externalExtraPresent = $this->createLegacyActivity('external');
+        Attendance::query()->create([
+            'event_agenda_id' => $externalExtraPresent->id,
+            'user_id' => $user->id,
+            'status' => 'hadir',
+        ]);
 
         $service = app(MemberAttendanceActivityService::class);
         $summary = $service->forUser($user);
@@ -75,11 +81,13 @@ class MemberAttendanceActivityServiceTest extends TestCase
         $this->assertSame(50, $summary['internal']['percentage']);
         $this->assertSame(1, $summary['internal']['attended']);
         $this->assertSame(2, $summary['internal']['total']);
-        $this->assertSame('Kurang Aktif', $summary['internal']['label']);
-        $this->assertSame(50, $summary['external']['percentage']);
-        $this->assertSame(1, $summary['external']['attended']);
-        $this->assertSame(2, $summary['external']['total']);
-        $this->assertSame('Kurang Aktif', $summary['external']['label']);
+        $this->assertSame('Aktif', $summary['internal']['label']);
+        $this->assertSame(67, $summary['external']['percentage']);
+        $this->assertSame(2, $summary['external']['attended']);
+        $this->assertSame(3, $summary['external']['total']);
+        $this->assertSame('Sangat Aktif', $summary['external']['label']);
+        $this->assertSame(67, $summary['overall']['percentage']);
+        $this->assertSame('Sangat Aktif', $summary['overall']['label']);
 
         $this->setThreshold('attendance_activity_very_active_min', 75);
         $this->setThreshold('attendance_activity_active_min', 50);
@@ -89,6 +97,34 @@ class MemberAttendanceActivityServiceTest extends TestCase
 
         $this->assertSame('Aktif', $summary['internal']['label']);
         $this->assertSame('Aktif', $summary['external']['label']);
+        $this->assertSame('Aktif', $summary['overall']['label']);
+    }
+
+    public function test_overall_activity_uses_the_highest_internal_or_external_percentage(): void
+    {
+        SiteSetting::ensureAttendanceActivityThresholdSettings();
+        $user = User::factory()->create(['jenis_user' => 'peserta_didik']);
+
+        $internalActivity = $this->createLegacyActivity('internal');
+        Attendance::query()->create([
+            'event_agenda_id' => $internalActivity->id,
+            'user_id' => $user->id,
+            'status' => 'tidak',
+        ]);
+
+        $externalActivity = $this->createLegacyActivity('external');
+        Attendance::query()->create([
+            'event_agenda_id' => $externalActivity->id,
+            'user_id' => $user->id,
+            'status' => 'hadir',
+        ]);
+
+        $summary = app(MemberAttendanceActivityService::class)->forUser($user);
+
+        $this->assertSame(0, $summary['internal']['percentage']);
+        $this->assertSame('Tidak Aktif', $summary['internal']['label']);
+        $this->assertSame(100, $summary['external']['percentage']);
+        $this->assertSame('Sangat Aktif', $summary['overall']['label']);
     }
 
     public function test_user_without_completed_activities_is_zero_percent_and_inactive(): void
@@ -105,6 +141,7 @@ class MemberAttendanceActivityServiceTest extends TestCase
         $this->assertSame(0, $summary['external']['percentage']);
         $this->assertSame(0, $summary['external']['total']);
         $this->assertSame('Tidak Aktif', $summary['external']['label']);
+        $this->assertSame('Tidak Aktif', $summary['overall']['label']);
     }
 
     private function createSessionActivity(string $type, bool $future = false): PresensiSession

@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\EventAgendaResource\Pages;
 
 use App\Filament\Admin\Resources\EventAgendaResource;
+use App\Models\Attendance;
 use App\Models\User;
 use App\Services\QrCodeService;
 use Filament\Actions\Action;
@@ -112,17 +113,37 @@ class ViewEventAgenda extends ViewRecord
     public function form(Schema $schema): Schema
     {
         $eventAgenda = $this->getRecord();
-        $allUsers = User::query()
+        $eligibleUsers = User::query()
             ->where('is_active', true)
-            ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'Admin'))
-            ->with(['attendances' => fn ($query) => $query->where('event_agenda_id', $eventAgenda->id)])
+            ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'Admin'));
+        $attendanceCounts = Attendance::query()
+            ->where('event_agenda_id', $eventAgenda->id)
+            ->whereNull('deleted_at')
+            ->whereHas('user', fn ($query) => $query
+                ->where('users.is_active', true)
+                ->whereNull('users.deleted_at')
+                ->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'Admin')))
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+        $attendanceSummary = [
+            'total' => (clone $eligibleUsers)->count(),
+            'hadir' => (int) ($attendanceCounts['hadir'] ?? 0),
+            'terlambat' => (int) ($attendanceCounts['terlambat'] ?? 0),
+        ];
+        $users = (clone $eligibleUsers)
+            ->with(['attendances' => fn ($query) => $query
+                ->where('event_agenda_id', $eventAgenda->id)
+                ->whereNull('deleted_at')])
             ->orderBy('name')
-            ->get();
+            ->paginate(50)
+            ->withQueryString();
 
         return $schema->columns(1)->components([
             Html::make(fn (): string => view('filament.admin.event-agenda-view', [
                 'eventAgenda' => $eventAgenda,
-                'users' => $allUsers,
+                'users' => $users,
+                'attendanceSummary' => $attendanceSummary,
             ])->render()),
         ]);
     }

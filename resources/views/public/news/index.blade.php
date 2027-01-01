@@ -17,7 +17,7 @@
         <div class="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             @forelse ($newsPosts as $post)
                 <article class="surface-card overflow-hidden">
-                    <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="h-56 w-full object-cover">
+                    <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" loading="lazy" decoding="async" class="h-56 w-full object-cover">
                     <div class="p-6">
                         <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">{{ $post->category?->name ?? 'Berita' }}</div>
                         <h2 class="mt-3 text-lg font-bold text-slate-900">{{ $post->title }}</h2>

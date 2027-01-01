@@ -57,6 +57,7 @@ class PresensiSessionResource extends Resource
                         ->label('Jenis Kegiatan')
                         ->options(['internal' => 'Internal', 'external' => 'Eksternal'])
                         ->default('internal')
+                        ->live()
                         ->required(),
                     ToggleButtons::make('target_type')
                         ->label('Sasaran Kegiatan')

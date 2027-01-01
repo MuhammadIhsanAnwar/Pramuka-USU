@@ -22,7 +22,7 @@
                     <div class="mt-6 rounded-4xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">QR Code Profil</p>
                         <div class="mx-auto mt-4 inline-flex h-24 w-24 items-center justify-center overflow-hidden rounded-3xl bg-slate-50 p-2">
-                            <img src="{{ $member->qr_code_url }}" alt="QR Code profil {{ $member->name }}" class="h-full w-full object-contain" />
+                            <img src="{{ $member->qr_code_url }}" alt="QR Code profil {{ $member->name }}" loading="lazy" decoding="async" class="h-full w-full object-contain" />
                         </div>
                         <p class="mt-3 text-center text-sm text-slate-600">Scan atau simpan QR ini untuk membuka profil publik anggota kapan saja.</p>
                     </div>

@@ -1,6 +1,6 @@
 <div
     id="{{ $mapId }}"
-    class="rounded-3xl border border-slate-200 bg-slate-50 p-4"
+    class="presensi-location-map rounded-3xl border border-slate-200 bg-slate-50 p-4"
     data-presensi-map
     data-map-mode="attendance"
     data-latitude-input-id="{{ $latitudeInputId }}"
@@ -12,7 +12,7 @@
     data-target-longitude="{{ $targetLongitude ?? '' }}"
     data-radius-meters="{{ $radiusMeters ?? 0 }}"
 >
-    <div class="h-72 w-full rounded-2xl border border-slate-300" data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap lokasi presensi" style="height:min(55vh, 20rem);min-height:16rem;width:100%;"></div>
+    <div class="presensi-location-map__canvas h-72 w-full rounded-2xl border border-slate-300" data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap lokasi presensi" style="height:min(55vh, 20rem);min-height:16rem;width:100%;"></div>
     <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="Keterangan penanda peta">
         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-emerald-600"></span>Lokasi presensi</span>
         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow"></span>Lokasi GPS Anda</span>

@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Enums\UserKind;
 use App\Models\User;
 use App\Services\PostalCodeLookupService;
 use Filament\Actions\Action;
@@ -372,14 +373,14 @@ class EditProfile extends BaseEditProfile
                             ])
                             ->schema([
                                 Section::make('Ayah')->schema([
-                                    TextInput::make('data.father_name')->label('Nama')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->maxLength(255),
-                                    Select::make('data.father_status')->label('Status')->options(['Hidup' => 'Hidup', 'Meninggal' => 'Meninggal'])->required(fn (): bool => $this->activeProfileTab === 'orang-tua'),
-                                    TextInput::make('data.father_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->tel()->maxLength(30),
+                                    TextInput::make('data.father_name')->label('Nama')->required(fn (): bool => $this->activeProfileTab === 'orang-tua' && $this->requiresParentDetails())->maxLength(255),
+                                    Select::make('data.father_status')->label('Status')->options(['Hidup' => 'Hidup', 'Meninggal' => 'Meninggal'])->required(fn (): bool => $this->activeProfileTab === 'orang-tua' && $this->requiresParentDetails()),
+                                    TextInput::make('data.father_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'orang-tua' && $this->requiresParentDetails())->tel()->maxLength(30),
                                 ]),
                                 Section::make('Ibu')->schema([
-                                    TextInput::make('data.mother_name')->label('Nama')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->maxLength(255),
-                                    Select::make('data.mother_status')->label('Status')->options(['Hidup' => 'Hidup', 'Meninggal' => 'Meninggal'])->required(fn (): bool => $this->activeProfileTab === 'orang-tua'),
-                                    TextInput::make('data.mother_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->tel()->maxLength(30),
+                                    TextInput::make('data.mother_name')->label('Nama')->required(fn (): bool => $this->activeProfileTab === 'orang-tua' && $this->requiresParentDetails())->maxLength(255),
+                                    Select::make('data.mother_status')->label('Status')->options(['Hidup' => 'Hidup', 'Meninggal' => 'Meninggal'])->required(fn (): bool => $this->activeProfileTab === 'orang-tua' && $this->requiresParentDetails()),
+                                    TextInput::make('data.mother_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'orang-tua' && $this->requiresParentDetails())->tel()->maxLength(30),
                                 ]),
                                 Section::make('Wali')->schema([
                                     TextInput::make('data.guardian_name')->label('Nama')->helperText('Opsional')->maxLength(255),
@@ -975,7 +976,7 @@ class EditProfile extends BaseEditProfile
                 $attributes['address'] = $data[$addressField];
             }
 
-            if ($type === 'guardian' && collect($attributes)->every(fn (mixed $value): bool => blank($value))) {
+            if (collect($attributes)->every(fn (mixed $value): bool => blank($value))) {
                 $user->guardians()->where('guardian_type', $type)->delete();
 
                 continue;
@@ -1071,13 +1072,14 @@ class EditProfile extends BaseEditProfile
                 break;
 
             case 'Orang Tua':
+                $parentRequired = $this->requiresParentDetails();
                 $rules = [
-                    'father_name' => ['required', 'string', 'max:255'],
-                    'father_status' => ['required', 'string'],
-                    'father_phone' => ['required', 'string', 'max:30'],
-                    'mother_name' => ['required', 'string', 'max:255'],
-                    'mother_status' => ['required', 'string'],
-                    'mother_phone' => ['required', 'string', 'max:30'],
+                    'father_name' => [$parentRequired ? 'required' : 'nullable', 'string', 'max:255'],
+                    'father_status' => [$parentRequired ? 'required' : 'nullable', 'string', 'in:Hidup,Meninggal'],
+                    'father_phone' => [$parentRequired ? 'required' : 'nullable', 'string', 'max:30'],
+                    'mother_name' => [$parentRequired ? 'required' : 'nullable', 'string', 'max:255'],
+                    'mother_status' => [$parentRequired ? 'required' : 'nullable', 'string', 'in:Hidup,Meninggal'],
+                    'mother_phone' => [$parentRequired ? 'required' : 'nullable', 'string', 'max:30'],
                     'guardian_name' => ['nullable', 'string', 'max:255'],
                     'guardian_status' => ['nullable', 'string', 'max:255'],
                     'guardian_phone' => ['nullable', 'string', 'max:30'],
@@ -1099,6 +1101,11 @@ class EditProfile extends BaseEditProfile
         }
 
         return $rules;
+    }
+
+    private function requiresParentDetails(): bool
+    {
+        return Auth::user()?->jenis_user === UserKind::PesertaDidik;
     }
 
     protected function mutateFormDataBeforeFill(array $data): array

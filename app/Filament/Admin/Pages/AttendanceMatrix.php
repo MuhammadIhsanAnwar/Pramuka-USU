@@ -2,9 +2,13 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Models\SiteSetting;
 use App\Services\AttendanceReportService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\DB;
 
 class AttendanceMatrix extends Page
 {
@@ -27,6 +31,65 @@ class AttendanceMatrix extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('attendanceThresholds')
+                ->label('Atur Ambang Keaktifan')
+                ->icon('heroicon-o-adjustments-horizontal')
+                ->modalHeading('Atur Ambang Persentase Keaktifan')
+                ->modalDescription('Klasifikasi keaktifan anggota mengikuti persentase tertinggi antara kegiatan internal dan eksternal.')
+                ->modalSubmitActionLabel('Simpan Ambang')
+                ->fillForm(fn (): array => SiteSetting::attendanceActivityThresholds())
+                ->form([
+                    TextInput::make('very_active')
+                        ->label('Sangat Aktif mulai (%)')
+                        ->numeric()
+                        ->rules(['required', 'integer', 'min:0', 'max:100'])
+                        ->required()
+                        ->helperText('Batas minimum kategori Sangat Aktif.'),
+                    TextInput::make('active')
+                        ->label('Aktif mulai (%)')
+                        ->numeric()
+                        ->rules(['required', 'integer', 'min:0', 'max:100'])
+                        ->required()
+                        ->helperText('Batas minimum kategori Aktif.'),
+                    TextInput::make('less_active')
+                        ->label('Kurang Aktif mulai (%)')
+                        ->numeric()
+                        ->rules(['required', 'integer', 'min:0', 'max:100'])
+                        ->required()
+                        ->helperText('Di bawah batas ini anggota dikategorikan Tidak Aktif.'),
+                ])
+                ->action(function (array $data): void {
+                    $thresholds = [
+                        'very_active' => (int) $data['very_active'],
+                        'active' => (int) $data['active'],
+                        'less_active' => (int) $data['less_active'],
+                    ];
+
+                    if (! SiteSetting::hasValidAttendanceActivityThresholds($thresholds)) {
+                        Notification::make()
+                            ->title('Ambang keaktifan tidak valid')
+                            ->body('Urutannya harus Sangat Aktif > Aktif > Kurang Aktif.')
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    DB::transaction(function () use ($thresholds): void {
+                        foreach (SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS as $key => $definition) {
+                            $setting = SiteSetting::query()
+                                ->where('setting_key', $key)
+                                ->firstOrFail();
+                            $setting->setting_value = [$thresholds[$definition['name']]];
+                            $setting->save();
+                        }
+                    });
+
+                    Notification::make()
+                        ->title('Ambang keaktifan berhasil disimpan')
+                        ->success()
+                        ->send();
+                }),
             Action::make('exportPdf')
                 ->label('Unduh PDF (Semua Bulan)')
                 ->icon('heroicon-o-document-text')
@@ -42,6 +105,7 @@ class AttendanceMatrix extends Page
 
     public function mount(AttendanceReportService $reports): void
     {
+        SiteSetting::ensureAttendanceActivityThresholdSettings();
         $this->availableYears = $reports->availableYears();
         $this->year = $this->availableYears[0] ?? (int) now()->year;
         $this->loadMonths($reports);

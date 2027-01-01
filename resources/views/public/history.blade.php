@@ -10,7 +10,7 @@
                 @if(! empty($photo_paths))
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach($photo_paths as $photo)
-                            <img src="{{ asset($photo) }}" alt="Foto Sejarah" class="h-64 w-full rounded-3xl object-cover shadow-sm" />
+                            <img src="{{ asset($photo) }}" alt="Foto Sejarah" loading="lazy" decoding="async" class="h-64 w-full rounded-3xl object-cover shadow-sm" />
                         @endforeach
                     </div>
                 @endif

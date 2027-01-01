@@ -4,24 +4,21 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\SiteSettingResource\Pages;
 use App\Models\SiteSetting;
+use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
-use Illuminate\Support\Facades\Storage;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use BackedEnum;
 use UnitEnum;
 
 class SiteSettingResource extends Resource
@@ -42,6 +39,12 @@ class SiteSettingResource extends Resource
     public static function getSingularModelLabel(): string
     {
         return 'Pengaturan Website';
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->whereNotIn('setting_key', array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS));
     }
 
     public static function form(Schema $schema): Schema
@@ -67,7 +70,7 @@ class SiteSettingResource extends Resource
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => $get('setting_type') === 'textarea' && ($record?->setting_key !== 'maintenance_mode'))
                     ->columnSpanFull()
                     ->rows(4)
-                    ->helperText(fn (callable $get) => $get('setting_value_preview') ? 'Saat ini: ' . Str::limit((string) $get('setting_value_preview'), 300) : null),
+                    ->helperText(fn (callable $get) => $get('setting_value_preview') ? 'Saat ini: '.Str::limit((string) $get('setting_value_preview'), 300) : null),
                 TextInput::make('setting_value')
                     ->label(fn (callable $get): string => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
                         ? 'Persentase Minimum (%)'
@@ -79,7 +82,7 @@ class SiteSettingResource extends Resource
                         : [])
                     ->helperText(fn (callable $get) => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
                         ? 'Persentase harus 0–100 dan ambang Sangat Aktif > Aktif > Kurang Aktif.'
-                        : ($get('setting_value_preview') ? 'Saat ini: ' . Str::limit((string) $get('setting_value_preview'), 300) : null)),
+                        : ($get('setting_value_preview') ? 'Saat ini: '.Str::limit((string) $get('setting_value_preview'), 300) : null)),
                 Repeater::make('home_brand_logos')
                     ->label('Logo Beranda Bawah Video')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => $get('setting_key') === 'home_brand_logos' || $record?->setting_key === 'home_brand_logos')
@@ -303,7 +306,7 @@ class SiteSettingResource extends Resource
 
         if (Str::startsWith($normalizedPath, 'logo/')) {
             $filename = substr($normalizedPath, strlen('logo/'));
-            $targetPath = 'home_brand_logos/' . $filename;
+            $targetPath = 'home_brand_logos/'.$filename;
 
             if (Storage::disk('public_storage')->exists($normalizedPath) && ! Storage::disk('public_storage')->exists($targetPath)) {
                 Storage::disk('public_storage')->move($normalizedPath, $targetPath);

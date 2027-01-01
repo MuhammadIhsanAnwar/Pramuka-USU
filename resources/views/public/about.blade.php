@@ -138,7 +138,7 @@
                                     <article class="flex h-full w-full max-w-64 flex-col overflow-hidden rounded-2xl border border-[#5D4037]/10 bg-[#FFFEF8] shadow-sm">
                                         <div class="w-full overflow-hidden bg-[#F5F5DC]" style="aspect-ratio: 3 / 4;">
                                             @if (filled($profilePhotoPath))
-                                                <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
+                                                <img src="{{ $isManualMabigus ? asset('storage/'.$member->photo_path) : $member->avatar_url }}" alt="Foto {{ $member->name }}" loading="lazy" decoding="async" class="h-full w-full object-cover object-top" style="width: 100%; height: 100%; object-fit: cover; object-position: top;">
                                             @else
                                                 <div role="img" aria-label="Foto profil {{ $member->name }} belum tersedia" class="flex h-full w-full items-center justify-center text-[#5D4037]/40">
                                                     <svg aria-hidden="true" class="h-20 w-20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -156,7 +156,7 @@
                                                 <p class="mt-1 min-h-5 text-xs leading-5 text-slate-600">NTA: {{ $member->nta }}</p>
                                                 @if (filled($member->qr_code_url))
                                                     <div class="mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
-                                                        <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 4rem; height: 4rem; flex: 0 0 4rem;">
+                                                        <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" loading="lazy" decoding="async" class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 4rem; height: 4rem; flex: 0 0 4rem;">
                                                         <div class="min-w-0">
                                                             <span class="block text-xs leading-5 text-slate-600">QR profil</span>
                                                             <a href="{{ route('mabigus.show', ['uuid' => $member->uuid]) }}" class="mt-1 inline-flex min-h-8 items-center rounded-lg bg-[#5D4037] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3E271A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">Buka Profil</a>
@@ -171,7 +171,7 @@
                                                 @endif
                                                 <div class="mt-auto flex items-center gap-3 border-t border-[#5D4037]/10 pt-3">
                                                     @if (filled($member->qr_code_url))
-                                                        <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" class="h-24 w-24 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 6rem; height: 6rem; flex: 0 0 6rem;">
+                                                        <img src="{{ $member->qr_code_url }}" alt="QR profil {{ $member->name }}" loading="lazy" decoding="async" class="h-24 w-24 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1" style="width: 6rem; height: 6rem; flex: 0 0 6rem;">
                                                         <div class="min-w-0">
                                                             <span class="block text-xs leading-5 text-slate-600">QR profil</span>
                                                             <a href="{{ route('member.show', ['uuid' => $member->uuid]) }}" class="mt-1 inline-flex min-h-8 items-center rounded-lg bg-[#5D4037] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3E271A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">Buka Profil</a>

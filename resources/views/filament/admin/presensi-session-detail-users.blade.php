@@ -128,7 +128,7 @@
             <h2 id="presensi-roster-title">Daftar Peserta Presensi</h2>
             <p>Sasaran kegiatan: {{ $session->targetTypeLabel() }}</p>
         </div>
-        <span class="presensi-roster-count">{{ $users->count() }} anggota</span>
+        <span class="presensi-roster-count">{{ method_exists($users, 'total') ? $users->total() : $users->count() }} anggota</span>
     </header>
 
     @if ($users->isNotEmpty())
@@ -174,6 +174,9 @@
                     @endforeach
                 </tbody>
             </table>
+        </div>
+        <div class="border-t border-[#eee8e3] px-4 py-3">
+            {{ $users->links() }}
         </div>
     @else
         <div class="presensi-roster-empty">Belum ada anggota aktif dalam sasaran presensi ini.</div>

@@ -3,25 +3,25 @@
 namespace App\Filament\Admin\Resources\AttendanceResource\Pages;
 
 use App\Filament\Admin\Resources\AttendanceResource;
-use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\User;
 use App\Services\QrCodeService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 class ViewAttendance extends ViewRecord
 {
     public ?EventAgenda $qrEventAgenda = null;
 
     protected static string $resource = AttendanceResource::class;
+
     protected static ?string $title = 'Detail Presensi';
 
     protected function getHeaderActions(): array
@@ -35,7 +35,7 @@ class ViewAttendance extends ViewRecord
         return [
             Action::make('scanUser')
                 ->label('Scan QR User')
-                ->url(fn (): string => rtrim(config('app.url'), '/') . route('admin.attendance.scan-user', $eventAgenda, false))
+                ->url(fn (): string => rtrim(config('app.url'), '/').route('admin.attendance.scan-user', $eventAgenda, false))
                 ->openUrlInNewTab(),
             Action::make('viewQr')
                 ->label('Munculkan QR Presensi')
@@ -48,7 +48,7 @@ class ViewAttendance extends ViewRecord
                         $eventAgenda = $this->qrEventAgenda ?: $eventAgenda->fresh();
                     }
 
-                    $signedUrl = rtrim(config('app.url'), '/') . URL::temporarySignedRoute(
+                    $signedUrl = rtrim(config('app.url'), '/').URL::temporarySignedRoute(
                         'attendance.scan',
                         now()->addHours(6),
                         [
@@ -88,7 +88,8 @@ class ViewAttendance extends ViewRecord
                 ->with(['attendances' => fn ($query) => $query->where('event_agenda_id', $eventAgenda->id)])
                 ->orderBy($sortColumn, $direction)
                 ->orderBy('name')
-                ->get();
+                ->paginate(50)
+                ->withQueryString();
         }
 
         return $schema->columns(1)->components([
@@ -103,9 +104,9 @@ class ViewAttendance extends ViewRecord
                 ])
                 ->columnSpanFull(),
             Html::make(fn (): string => view('filament.admin.attendance-detail-users', [
-                    'eventAgenda' => $eventAgenda,
-                    'users' => $users,
-                ])->render())
+                'eventAgenda' => $eventAgenda,
+                'users' => $users,
+            ])->render())
                 ->columnSpanFull(),
         ]);
     }
@@ -127,7 +128,7 @@ class ViewAttendance extends ViewRecord
             );
 
             $eventAgenda->qr_code_path = app(QrCodeService::class)->generateSvg(
-                rtrim(config('app.url'), '/') . URL::temporarySignedRoute(
+                rtrim(config('app.url'), '/').URL::temporarySignedRoute(
                     'attendance.scan',
                     now()->addHours(6),
                     [

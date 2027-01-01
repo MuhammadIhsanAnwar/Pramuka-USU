@@ -5,10 +5,9 @@ namespace App\Filament\User\Pages;
 use App\Filament\Concerns\YearFilterable;
 use App\Models\EventAgenda;
 use BackedEnum;
-use Filament\Pages\Page;
-use Filament\Tables\Columns\BadgeColumn;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\ViewAction;
+use Filament\Pages\Page;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Contracts\Support\Htmlable;
@@ -22,12 +21,12 @@ class AgendaPage extends Page implements HasTable
     use InteractsWithTable;
     use YearFilterable;
 
-    protected function getTableHeader(): View | Htmlable | null
+    protected function getTableHeader(): View|Htmlable|null
     {
         return $this->getYearFilterHeader();
     }
 
-    protected function getTableQuery(): Builder | Relation
+    protected function getTableQuery(): Builder|Relation
     {
         return $this->applyYearFilter(
             EventAgenda::query()
@@ -86,19 +85,14 @@ class AgendaPage extends Page implements HasTable
     }
 
     protected static ?string $title = 'Agenda';
-    protected static ?string $slug = 'agenda';
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-calendar-days';
-    protected static ?string $navigationLabel = 'Agenda';
-    protected static string | UnitEnum | null $navigationGroup = 'User';
-    protected string $view = 'filament.user.pages.agenda';
 
-    public function getViewData(): array
-    {
-        return [
-            'agendas' => EventAgenda::query()
-                ->published()
-                ->orderBy('starts_at')
-                ->get(),
-        ];
-    }
+    protected static ?string $slug = 'agenda';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
+
+    protected static ?string $navigationLabel = 'Agenda';
+
+    protected static string|UnitEnum|null $navigationGroup = 'User';
+
+    protected string $view = 'filament.user.pages.agenda';
 }

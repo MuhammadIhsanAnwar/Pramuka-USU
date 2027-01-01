@@ -16,17 +16,17 @@ class SiteSetting extends Model
         'attendance_activity_very_active_min' => [
             'name' => 'very_active',
             'label' => 'Ambang Sangat Aktif',
-            'default' => 80,
+            'default' => 65,
         ],
         'attendance_activity_active_min' => [
             'name' => 'active',
             'label' => 'Ambang Aktif',
-            'default' => 60,
+            'default' => 50,
         ],
         'attendance_activity_less_active_min' => [
             'name' => 'less_active',
             'label' => 'Ambang Kurang Aktif',
-            'default' => 40,
+            'default' => 35,
         ],
     ];
 
@@ -133,20 +133,28 @@ class SiteSetting extends Model
             ],
         ];
 
-        foreach (self::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS as $key => $threshold) {
-            $defaults[$key] = [
-                'setting_group' => 'attendance',
-                'label' => $threshold['label'],
-                'setting_type' => 'number',
-                'setting_value' => [$threshold['default']],
-                'is_public' => false,
-            ];
-        }
-
         foreach ($defaults as $key => $data) {
             static::query()->firstOrCreate(
                 ['setting_key' => $key],
                 array_merge(['setting_key' => $key], $data),
+            );
+        }
+
+        static::ensureAttendanceActivityThresholdSettings();
+    }
+
+    public static function ensureAttendanceActivityThresholdSettings(): void
+    {
+        foreach (self::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS as $key => $threshold) {
+            static::query()->firstOrCreate(
+                ['setting_key' => $key],
+                [
+                    'setting_group' => 'attendance',
+                    'label' => $threshold['label'],
+                    'setting_type' => 'number',
+                    'setting_value' => [$threshold['default']],
+                    'is_public' => false,
+                ],
             );
         }
     }

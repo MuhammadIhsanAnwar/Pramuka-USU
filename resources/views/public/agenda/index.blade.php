@@ -30,7 +30,7 @@
                     @endforeach
                 </select>
 
-                <select name="tahun" id="tahun" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm" aria-label="Pilih tahun">
+                <select name="tahun" id="tahun" onchange="this.form.submit()" class="year-select-control" aria-label="Pilih tahun">
                     <option value="">Semua</option>
                     @foreach ($availableYears as $year)
                         <option value="{{ $year }}" @selected((string) $year === (string) $selectedYear)>{{ $year }}</option>

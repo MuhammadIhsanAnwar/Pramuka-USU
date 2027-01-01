@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\RoleName;
 use App\Filament\Admin\Resources\PresensiSessionResource\Pages\CreatePresensiSession;
+use App\Filament\User\Pages\AgendaPage;
 use App\Models\EventAgenda;
 use App\Models\User;
 use App\Services\PresensiSessionQrCodeService;
@@ -66,6 +67,7 @@ class PresensiSessionCreationTest extends TestCase
                 'ends_at' => $agendaStartsAt->copy()->addHours(2)->format('Y-m-d H:i:s'),
                 'status' => 'published',
             ])
+            ->assertSchemaComponentHidden('organizer')
             ->call('create')
             ->assertHasNoFormErrors();
 
@@ -78,5 +80,54 @@ class PresensiSessionCreationTest extends TestCase
             'event_agenda_id' => $newAgenda->getKey(),
             'name' => 'Tes',
         ]);
+    }
+
+    public function test_external_presensi_saves_organizer_and_shows_it_in_the_agenda(): void
+    {
+        $qrCodeService = Mockery::mock(PresensiSessionQrCodeService::class);
+        $qrCodeService->shouldReceive('ensureGenerated')
+            ->once()
+            ->andReturn('presensi/qr/test.svg');
+        $this->app->instance(PresensiSessionQrCodeService::class, $qrCodeService);
+
+        $agendaStartsAt = now()->addDays(2);
+
+        Livewire::test(CreatePresensiSession::class)
+            ->fillForm([
+                'name' => 'Kegiatan Eksternal',
+                'event_type' => 'external',
+                'organizer' => 'Panitia Kegiatan Eksternal',
+                'target_type' => 'all',
+                'location' => 'USU',
+                'latitude' => 3.5607424,
+                'longitude' => 98.6576557,
+                'radius' => 500,
+                'agenda_starts_at' => $agendaStartsAt->format('Y-m-d H:i:s'),
+                'agenda_ends_at' => $agendaStartsAt->copy()->addDays(2)->format('Y-m-d H:i:s'),
+                'starts_at' => $agendaStartsAt->copy()->addHours(1)->format('Y-m-d H:i:s'),
+                'ends_at' => $agendaStartsAt->copy()->addHours(2)->format('Y-m-d H:i:s'),
+                'status' => 'published',
+            ])
+            ->assertSchemaComponentVisible('organizer')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('event_agendas', [
+            'name' => 'Kegiatan Eksternal',
+            'type' => 'external',
+            'organizer' => 'Panitia Kegiatan Eksternal',
+        ]);
+
+        Role::query()->firstOrCreate([
+            'name' => RoleName::User->value,
+            'guard_name' => 'web',
+        ]);
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole(RoleName::User->value);
+        $this->actingAs($user);
+        Filament::setCurrentPanel(Filament::getPanel('user'));
+
+        Livewire::test(AgendaPage::class)
+            ->assertSee('Panitia Kegiatan Eksternal');
     }
 }

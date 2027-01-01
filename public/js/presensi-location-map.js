@@ -91,6 +91,12 @@
         const updateCoordinates = (latitude, longitude) => {
             latitudeInput.value = latitude.toFixed(7);
             longitudeInput.value = longitude.toFixed(7);
+            if (!isPicker) {
+                form.dataset.gpsReady = 'true';
+                if (submitButton) {
+                    submitButton.disabled = form.dataset.photoCaptured !== 'true';
+                }
+            }
             latitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
             latitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
             longitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -111,9 +117,6 @@
                 navigator.geolocation.getCurrentPosition(
                     (position) => {
                         updateCoordinates(position.coords.latitude, position.coords.longitude);
-                        if (submitButton) {
-                            submitButton.disabled = false;
-                        }
 
                         locateButton.disabled = false;
                         locateButton.textContent = 'Ambil GPS Perangkat';
@@ -154,6 +157,26 @@
             : Math.max(0, Number(root.dataset.radiusMeters || 0));
         const center = hasTarget ? [targetLatitude, targetLongitude] : defaultCenter;
         const map = L.map(canvas, { scrollWheelZoom: false }).setView(center, hasTarget ? 17 : 13);
+
+        const invalidateMapSize = () => {
+            if (!canvas.clientWidth || !canvas.clientHeight) {
+                return;
+            }
+
+            map.invalidateSize({ animate: false, pan: false });
+        };
+        const mapResizeObserver = 'ResizeObserver' in window
+            ? new ResizeObserver(() => invalidateMapSize())
+            : null;
+        mapResizeObserver?.observe(canvas);
+        const modalWindow = root.closest('.fi-modal-window');
+        if (modalWindow && mapResizeObserver) {
+            mapResizeObserver.observe(modalWindow);
+        }
+        [0, 120, 320, 650].forEach((delay) => {
+            window.setTimeout(invalidateMapSize, delay);
+        });
+        map.on('unload', () => mapResizeObserver?.disconnect());
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
@@ -431,9 +454,6 @@
             const point = [latitude, longitude];
 
             updateCoordinates(latitude, longitude);
-            if (submitButton) {
-                submitButton.disabled = false;
-            }
 
             if (userMarker) {
                 userMarker.setLatLng(point);
@@ -523,7 +543,149 @@
         }
 
         form.dataset.gpsFormReady = 'true';
-        submitButton.addEventListener('click', async () => {
+        const cameraCard = form.querySelector('[data-attendance-camera]');
+        const video = cameraCard?.querySelector('[data-camera-preview]');
+        const capturedPreview = cameraCard?.querySelector('[data-camera-captured]');
+        const placeholder = cameraCard?.querySelector('[data-camera-placeholder]');
+        const cameraStatus = cameraCard?.querySelector('[data-camera-status]');
+        const startCameraButton = cameraCard?.querySelector('[data-camera-start]');
+        const captureButton = cameraCard?.querySelector('[data-camera-capture]');
+        const retakeButton = cameraCard?.querySelector('[data-camera-retake]');
+        let cameraStream = null;
+        let capturedPhoto = null;
+        let capturedPreviewUrl = null;
+
+        const stopCamera = () => {
+            cameraStream?.getTracks().forEach((track) => track.stop());
+            cameraStream = null;
+            if (video) {
+                video.srcObject = null;
+            }
+        };
+
+        const updateSubmitAvailability = () => {
+            submitButton.disabled = !(
+                form.dataset.gpsReady === 'true'
+                && form.dataset.photoCaptured === 'true'
+            );
+        };
+
+        if (cameraCard && video && capturedPreview && placeholder && cameraStatus && startCameraButton && captureButton && retakeButton) {
+            form.dataset.photoCaptured = 'false';
+            updateSubmitAvailability();
+
+            startCameraButton.addEventListener('click', async () => {
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    cameraStatus.textContent = 'Browser ini tidak mendukung akses kamera. Gunakan browser terbaru yang mendukung kamera.';
+                    return;
+                }
+
+                startCameraButton.disabled = true;
+                cameraStatus.textContent = 'Meminta izin untuk membuka kamera...';
+
+                try {
+                    stopCamera();
+                    cameraStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false,
+                    });
+                    video.srcObject = cameraStream;
+                    video.hidden = false;
+                    capturedPreview.hidden = true;
+                    placeholder.hidden = true;
+                    captureButton.hidden = false;
+                    captureButton.disabled = true;
+                    retakeButton.hidden = true;
+                    startCameraButton.hidden = true;
+                    await video.play();
+                    captureButton.disabled = false;
+                    cameraStatus.textContent = 'Arahkan kamera ke bukti kegiatan, lalu tekan Ambil Foto.';
+                } catch (error) {
+                    stopCamera();
+                    startCameraButton.disabled = false;
+                    startCameraButton.hidden = false;
+                    captureButton.hidden = true;
+                    placeholder.hidden = false;
+                    cameraStatus.textContent = error?.name === 'NotAllowedError'
+                        ? 'Izin kamera ditolak. Izinkan kamera pada pengaturan browser lalu coba lagi.'
+                        : error?.name === 'NotFoundError'
+                            ? 'Kamera tidak ditemukan pada perangkat ini.'
+                            : 'Kamera tidak dapat dibuka. Periksa izin kamera perangkat lalu coba lagi.';
+                }
+            });
+
+            captureButton.addEventListener('click', () => {
+                if (!video.videoWidth || !video.videoHeight) {
+                    cameraStatus.textContent = 'Kamera belum siap. Tunggu sebentar lalu coba lagi.';
+                    return;
+                }
+
+                const maxDimension = 1600;
+                const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(video.videoWidth * scale);
+                canvas.height = Math.round(video.videoHeight * scale);
+                canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+                captureButton.disabled = true;
+                cameraStatus.textContent = 'Menyiapkan foto...';
+
+                canvas.toBlob((blob) => {
+                    if (!blob) {
+                        captureButton.disabled = false;
+                        cameraStatus.textContent = 'Foto gagal diproses. Coba ambil ulang.';
+                        return;
+                    }
+
+                    capturedPhoto = blob;
+                    form.dataset.photoCaptured = 'true';
+                    updateSubmitAvailability();
+                    stopCamera();
+                    if (capturedPreviewUrl) {
+                        URL.revokeObjectURL(capturedPreviewUrl);
+                    }
+                    capturedPreviewUrl = URL.createObjectURL(blob);
+                    capturedPreview.src = capturedPreviewUrl;
+                    capturedPreview.hidden = false;
+                    video.hidden = true;
+                    placeholder.hidden = true;
+                    captureButton.hidden = true;
+                    startCameraButton.hidden = true;
+                    retakeButton.hidden = false;
+                    cameraStatus.textContent = 'Foto bukti siap. Periksa hasilnya sebelum mengirim presensi.';
+                }, 'image/jpeg', 0.88);
+            });
+
+            retakeButton.addEventListener('click', () => {
+                capturedPhoto = null;
+                form.dataset.photoCaptured = 'false';
+                updateSubmitAvailability();
+                capturedPreview.hidden = true;
+                capturedPreview.removeAttribute('src');
+                placeholder.hidden = false;
+                retakeButton.hidden = true;
+                startCameraButton.hidden = false;
+                startCameraButton.disabled = false;
+                cameraStatus.textContent = 'Tekan Buka Kamera untuk mengambil foto ulang.';
+                if (capturedPreviewUrl) {
+                    URL.revokeObjectURL(capturedPreviewUrl);
+                    capturedPreviewUrl = null;
+                }
+            });
+
+            const modalWindow = form.closest('.fi-modal-window');
+            if (modalWindow) {
+                const modalObserver = new MutationObserver(() => {
+                    if (getComputedStyle(modalWindow).display === 'none') {
+                        stopCamera();
+                    }
+                });
+                modalObserver.observe(modalWindow, { attributes: true, attributeFilter: ['class', 'style'] });
+            }
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
             const latitude = form.querySelector('[name="latitude"]');
             const longitude = form.querySelector('[name="longitude"]');
             if (!latitude?.value || !longitude?.value) {
@@ -531,28 +693,48 @@
                 return;
             }
 
+            if (!capturedPhoto) {
+                cameraStatus && (cameraStatus.textContent = 'Foto langsung dari kamera wajib diambil sebelum presensi dikirim.');
+                return;
+            }
+
+            if (!form.reportValidity()) {
+                return;
+            }
+
             submitButton.disabled = true;
+            submitButton.textContent = 'Mengirim presensi...';
             message.textContent = 'Mengirim presensi...';
 
             try {
+                const formData = new FormData(form);
+                formData.set('photo', capturedPhoto, 'bukti-presensi.jpg');
                 const response = await fetch(form.dataset.endpoint, {
                     method: 'POST',
-                    headers: { Accept: 'application/json' },
-                    body: new FormData(form),
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': form.querySelector('[name="_token"]')?.value || '',
+                    },
+                    credentials: 'same-origin',
+                    body: formData,
                 });
-                const result = await response.json();
+                const result = await response.json().catch(() => ({}));
 
                 if (!response.ok || !result.success) {
-                    message.textContent = result.message || 'Presensi gagal dikirim.';
+                    message.textContent = result.message || `Presensi gagal dikirim (HTTP ${response.status}). Coba lagi.`;
                     submitButton.disabled = false;
+                    submitButton.textContent = 'Kirim Presensi';
                     return;
                 }
 
                 message.textContent = result.message || 'Presensi berhasil dicatat.';
+                submitButton.textContent = 'Presensi berhasil';
                 window.setTimeout(() => window.location.reload(), 800);
             } catch (error) {
                 message.textContent = 'Terjadi kesalahan jaringan saat mengirim presensi.';
                 submitButton.disabled = false;
+                submitButton.textContent = 'Kirim Presensi';
             }
         });
     };

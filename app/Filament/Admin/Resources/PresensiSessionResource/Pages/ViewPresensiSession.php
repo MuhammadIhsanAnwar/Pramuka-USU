@@ -73,7 +73,8 @@ class ViewPresensiSession extends ViewRecord
                 ->with(['presensiRecords' => fn ($query) => $query->where('presensi_session_id', $session->id)])
                 ->orderBy($sortColumn, $direction)
                 ->orderBy('name')
-                ->get();
+                ->paginate(50)
+                ->withQueryString();
         }
 
         return $schema->columns(1)->components([

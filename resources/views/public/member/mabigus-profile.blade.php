@@ -43,6 +43,8 @@
                     <img
                         src="{{ $member->qr_code_url }}"
                         alt="QR profil {{ $member->name }}"
+                        loading="lazy"
+                        decoding="async"
                         class="h-16 w-16 shrink-0 rounded-lg border border-[#5D4037]/10 bg-white p-1"
                         style="width: 4rem; height: 4rem; flex: 0 0 4rem;"
                     >

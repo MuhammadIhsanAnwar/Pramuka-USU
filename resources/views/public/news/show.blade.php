@@ -16,7 +16,7 @@
                 <div class="relative overflow-hidden bg-slate-900">
                     <div id="news-gallery-track" class="flex transition-transform duration-500" style="width: {{ count($imageUrls) * 100 }}%;">
                         @foreach ($imageUrls as $imageUrl)
-                            <img src="{{ $imageUrl }}" alt="{{ $newsPost->title }}" class="h-80 w-full flex-shrink-0 object-cover sm:h-96" style="width: {{ 100 / count($imageUrls) }}%;">
+                            <img src="{{ $imageUrl }}" alt="{{ $newsPost->title }}" @if ($loop->first) fetchpriority="high" @else loading="lazy" @endif decoding="async" class="h-80 w-full flex-shrink-0 object-cover sm:h-96" style="width: {{ 100 / count($imageUrls) }}%;">
                         @endforeach
                     </div>
 
@@ -34,7 +34,7 @@
                     </div>
                 </div>
             @else
-                <img src="{{ $imageUrls[0] ?? asset('images/news-placeholder.jpg') }}" alt="{{ $newsPost->title }}" class="h-80 w-full object-cover sm:h-96">
+                <img src="{{ $imageUrls[0] ?? asset('images/news-placeholder.jpg') }}" alt="{{ $newsPost->title }}" fetchpriority="high" decoding="async" class="h-80 w-full object-cover sm:h-96">
             @endif
 
             <div class="p-8 sm:p-10">

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Cache;
 
 class AttendanceChartWidget extends ChartWidget
 {
+    protected ?string $pollingInterval = '30s';
+
     protected ?string $heading = 'Grafik Kehadiran Seluruh Pengguna';
 
     protected function getType(): string

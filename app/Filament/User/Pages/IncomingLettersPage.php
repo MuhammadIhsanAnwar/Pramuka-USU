@@ -98,14 +98,4 @@ class IncomingLettersPage extends Page implements HasTable
     protected static string|UnitEnum|null $navigationGroup = 'Surat';
 
     protected string $view = 'filament.user.pages.incoming-letters';
-
-    public function getViewData(): array
-    {
-        return [
-            'letters' => IncomingLetter::query()
-                ->orderBy('letter_date')
-                ->orderBy('id')
-                ->get(),
-        ];
-    }
 }

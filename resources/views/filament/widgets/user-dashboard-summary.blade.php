@@ -7,8 +7,9 @@
 
     .user-dashboard-summary-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(220px, 1fr));
-        align-items: stretch;
+        grid-template-areas: "profile internal external";
+        grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(220px, 1fr));
+        align-items: start;
         gap: 1rem;
         width: 100%;
     }
@@ -20,6 +21,8 @@
     }
 
     .user-dashboard-summary-card {
+        grid-area: profile;
+        align-self: start;
         container-type: inline-size;
         width: 100%;
         min-width: 0;
@@ -33,9 +36,12 @@
 
     .attendance-activity-card {
         display: flex;
+        grid-area: internal;
+        align-self: start;
+        height: fit-content;
         min-width: 0;
         flex-direction: column;
-        justify-content: space-between;
+        justify-content: flex-start;
         gap: 1.25rem;
         overflow: hidden;
         border: 1px solid rgb(226 232 240);
@@ -47,6 +53,7 @@
     }
 
     .attendance-activity-card--external {
+        grid-area: external;
         border-top-color: #2563eb;
     }
 
@@ -91,23 +98,40 @@
         line-height: 1.5;
     }
 
+    .user-dashboard-summary-activity-status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem .65rem;
+        margin: .75rem 1rem 0;
+        border-radius: .8rem;
+        background: #f5f0e8;
+        padding: .65rem .8rem;
+        color: #5d4037;
+        font-size: .75rem;
+    }
+
+    .user-dashboard-summary-activity-status strong {
+        color: #3e271a;
+        font-weight: 800;
+    }
+
     @media (max-width: 960px) {
         .user-dashboard-summary-grid {
+            grid-template-areas:
+                "profile profile"
+                "internal external";
             grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .user-dashboard-summary-card {
-            grid-column: 1 / -1;
         }
     }
 
     @media (max-width: 640px) {
         .user-dashboard-summary-grid {
+            grid-template-areas:
+                "profile"
+                "internal"
+                "external";
             grid-template-columns: minmax(0, 1fr);
-        }
-
-        .user-dashboard-summary-card {
-            grid-column: auto;
         }
     }
 
@@ -298,6 +322,11 @@
                 Unduh Kartu JPG
             </button>
         </div>
+        <div class="user-dashboard-summary-activity-status">
+            <span>Keaktifan keseluruhan:</span>
+            <strong>{{ $attendanceActivitySummaries['overall']['label'] }}</strong>
+            <span>(persentase tertinggi {{ $attendanceActivitySummaries['overall']['percentage'] }}%)</span>
+        </div>
         <div class="user-dashboard-summary-layout">
             <section class="user-dashboard-summary-identity">
                 <div class="user-dashboard-summary-avatar">
@@ -342,8 +371,9 @@
         </div>
     </div>
 
-    @foreach ($attendanceActivitySummaries as $type => $summary)
-        <section class="attendance-activity-card {{ $type === 'external' ? 'attendance-activity-card--external' : '' }}" aria-label="Persentase kehadiran {{ strtolower($summary['activity']) }}">
+    @foreach (['internal', 'external'] as $type)
+        @php($summary = $attendanceActivitySummaries[$type])
+        <section class="attendance-activity-card {{ $type === 'external' ? 'attendance-activity-card--external' : 'attendance-activity-card--internal' }}" aria-label="Persentase kehadiran {{ strtolower($summary['activity']) }}">
             <div>
                 <h3 class="attendance-activity-card-heading">Kehadiran {{ $summary['activity'] }}</h3>
                 <p class="attendance-activity-card-percentage">{{ $summary['percentage'] }}%</p>

@@ -149,6 +149,7 @@ class AttendanceController extends Controller
             'event_agenda_id' => ['required', 'uuid'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'photo' => ['required', 'image', 'max:8192'],
         ]);
 
         if ($validator->fails()) {
@@ -189,56 +190,23 @@ class AttendanceController extends Controller
             ], 200);
         }
 
-        $photo = $request->file('photo');
+        $attendance = $attendanceService->createAttendance(
+            $user,
+            $eventAgenda,
+            $request->file('photo'),
+            $latitude,
+            $longitude,
+            $request->input('notes') ?? 'Presensi via GPS dari dashboard user',
+            $request->userAgent() ?? '',
+            $request->ip(),
+        );
 
-        if ($photo) {
-            $attendance = $attendanceService->createAttendance(
-                $user,
-                $eventAgenda,
-                $photo,
-                $latitude,
-                $longitude,
-                $request->input('notes') ?? 'Presensi via GPS dari dashboard user',
-                $request->userAgent() ?? '',
-                $request->ip(),
-            );
-
-            if (! $attendance->wasRecentlyCreated) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda sudah melakukan presensi untuk agenda ini.',
-                ], 200);
-            }
-
+        if (! $attendance->wasRecentlyCreated) {
             return response()->json([
-                'success' => true,
-                'message' => 'Presensi berhasil dicatat.',
-                'status' => ucfirst($attendance->status),
-                'scanned_at' => $attendance->scanned_at?->format('d F Y H:i:s'),
-            ]);
+                'success' => false,
+                'message' => 'Anda sudah melakukan presensi untuk agenda ini.',
+            ], 200);
         }
-
-        // No photo provided — create attendance record with GPS metadata.
-        $status = 'hadir';
-        if (isset($eventAgenda->starts_at) && now()->greaterThan($eventAgenda->starts_at->addMinutes(15))) {
-            $status = 'terlambat';
-        }
-
-        $distance = $attendanceService->getDistance($eventAgenda, $latitude, $longitude);
-
-        $attendance = Attendance::create([
-            'user_id' => $user->id,
-            'event_agenda_id' => $eventAgenda->id,
-            'scanned_at' => now(),
-            'status' => $status,
-            'latitude' => $latitude,
-            'longitude' => $longitude,
-            'method' => 'gps',
-            'device' => $request->userAgent() ?? '',
-            'ip_address' => $request->ip(),
-            'distance' => $distance,
-            'notes' => $request->input('notes') ?? 'Presensi via GPS dari dashboard user',
-        ]);
 
         return response()->json([
             'success' => true,

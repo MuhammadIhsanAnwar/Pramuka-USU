@@ -55,6 +55,395 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
 }
 </style>
 <style>
+html.fi .fi-page-content select.year-select-control {
+  appearance: none !important;
+  min-width: 8rem !important;
+  min-height: 2.75rem !important;
+  padding: .65rem 2.6rem .65rem 1rem !important;
+  border: 1px solid #dfd2c6 !important;
+  border-radius: .9rem !important;
+  background-color: #fffdf9 !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%235d4037' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .85rem center !important;
+  background-size: 1rem !important;
+  color: #3e271a !important;
+  font-size: .92rem !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+  box-shadow: 0 2px 5px rgb(62 39 26 / 5%) !important;
+  cursor: pointer !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease !important;
+}
+
+html.fi .fi-page-content select.year-select-control:hover {
+  border-color: #b89a82 !important;
+  background-color: #fff !important;
+}
+
+html.fi .fi-page-content select.year-select-control:focus-visible {
+  border-color: #9b7658 !important;
+  outline: 0 !important;
+  box-shadow: 0 0 0 3px rgb(201 162 39 / 20%) !important;
+}
+
+html.fi .fi-page-content select.year-select-control option {
+  background: #fffdf9 !important;
+  color: #3e271a !important;
+  font-weight: 500 !important;
+}
+</style>
+<style>
+/* Attendance report pages need their own layout rules inside the Filament panel. */
+html.fi .fi-page:has(.attendance-activity-detail) .fi-page-header-main-ctn {
+  padding-top: 1rem !important;
+}
+
+html.fi .attendance-report-page {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+  color: #29231f;
+}
+
+html.fi .attendance-activity-detail__overview,
+html.fi .attendance-activity-detail__attendees,
+html.fi .attendance-recap-page > div:last-child,
+html.fi .attendance-matrix-page > .space-y-6 > section {
+  overflow: hidden;
+  border: 1px solid #e7ded4;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(62, 39, 26, .07);
+}
+
+html.fi .attendance-activity-detail__overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem 1rem;
+  padding: 1.25rem;
+}
+
+html.fi .attendance-activity-detail__field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .3rem;
+  padding: .85rem 1rem;
+  border: 1px solid #efe8e1;
+  border-radius: .9rem;
+  background: #fffdfa;
+}
+
+html.fi .attendance-activity-detail__field span {
+  color: #89776a;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+
+html.fi .attendance-activity-detail__field strong {
+  overflow-wrap: anywhere;
+  color: #33251e;
+  font-size: .92rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+html.fi .attendance-activity-detail__field--description {
+  grid-column: 1 / -1;
+}
+
+html.fi .attendance-activity-detail__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #eee7df;
+}
+
+html.fi .attendance-activity-detail__heading h2 {
+  margin: 0;
+  color: #33251e !important;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+html.fi .attendance-activity-detail__heading > span {
+  flex: 0 0 auto;
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  background: #f5eee7;
+  color: #654b3b;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+html.fi .attendance-activity-detail__empty {
+  padding: 2rem 1rem;
+  color: #75685f;
+  text-align: center;
+}
+
+html.fi .attendance-activity-detail__table-wrap,
+html.fi .attendance-recap-table-wrap,
+html.fi .attendance-matrix-page .max-w-full.overflow-x-auto {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.fi .attendance-activity-detail__table,
+html.fi .attendance-recap-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+html.fi .attendance-activity-detail__table thead,
+html.fi .attendance-recap-table thead {
+  background: #f7f3ee;
+}
+
+html.fi .attendance-activity-detail__table th,
+html.fi .attendance-recap-table th {
+  padding: .85rem 1rem;
+  color: #746256;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+html.fi .attendance-activity-detail__table td,
+html.fi .attendance-recap-table td {
+  padding: .9rem 1rem;
+  border-top: 1px solid #f0ebe6;
+  color: #5c5149;
+  font-size: .875rem;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+
+html.fi .attendance-activity-detail__table tbody tr:hover,
+html.fi .attendance-recap-table tbody tr:hover {
+  background: #fffaf3;
+}
+
+html.fi .attendance-activity-detail__name,
+html.fi .attendance-recap-table__name {
+  color: #33251e !important;
+  font-weight: 650;
+}
+
+html.fi .attendance-activity-detail__nowrap,
+html.fi .attendance-recap-table__nowrap {
+  white-space: nowrap;
+}
+
+html.fi .attendance-recap-year {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #e7ded4;
+  border-radius: 1.1rem;
+  background: #fff;
+}
+
+html.fi .attendance-recap-year label {
+  color: #6b594d !important;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+html.fi .attendance-recap-year select {
+  min-width: 7rem;
+  margin: 0 !important;
+  padding: .55rem .8rem !important;
+  border: 1px solid #e1d7ce !important;
+  border-radius: .75rem !important;
+  background: #fffdfa !important;
+  box-shadow: none !important;
+}
+
+html.fi .attendance-recap-table {
+  min-width: 760px;
+}
+
+html.fi .attendance-recap-table th:nth-child(1) { min-width: 15rem; }
+html.fi .attendance-recap-table th:nth-child(2) { min-width: 7rem; }
+html.fi .attendance-recap-table th:nth-child(3) { min-width: 11rem; }
+html.fi .attendance-recap-table th:nth-child(n + 4) { text-align: center; }
+html.fi .attendance-recap-table td:nth-child(n + 4) { text-align: center; }
+html.fi .attendance-recap-table__present { color: #16804a !important; font-weight: 700; }
+html.fi .attendance-recap-table__absent { color: #c2413b !important; font-weight: 700; }
+html.fi .attendance-recap-table__detail a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .4rem .8rem;
+  border: 1px solid #e5d7c9;
+  border-radius: 999px;
+  color: #684b36 !important;
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+html.fi .attendance-recap-table__detail a:hover { background: #f7eee5; }
+
+html.fi .attendance-matrix-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7rem;
+  padding: .9rem 1rem;
+  border: 1px solid #e7ded4;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+html.fi .attendance-matrix-controls label,
+html.fi .attendance-matrix-controls p {
+  margin: 0;
+  color: #6b594d !important;
+  font-size: .82rem;
+}
+
+html.fi .attendance-matrix-controls select {
+  min-width: 7rem;
+  margin: 0 !important;
+  padding: .55rem .8rem !important;
+  border: 1px solid #e1d7ce !important;
+  border-radius: .75rem !important;
+  background: #fffdfa !important;
+  box-shadow: none !important;
+}
+
+html.fi .attendance-matrix-page .space-y-6 {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+html.fi .attendance-matrix-month-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  border-bottom: 1px solid #eee7df;
+  background: #fffdfa;
+}
+
+html.fi .attendance-matrix-month-toolbar > span {
+  color: #766458;
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+html.fi .attendance-matrix-page .space-y-6 > section a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: .4rem .75rem;
+  border: 1px solid #e4d9cf;
+  border-radius: .65rem;
+  background: #fff;
+  color: #5d4037 !important;
+  font-size: .75rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+html.fi .attendance-matrix-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: .78rem;
+}
+
+html.fi .attendance-matrix-table thead { background: #f7f3ee; }
+html.fi .attendance-matrix-table th,
+html.fi .attendance-matrix-table td {
+  padding: .65rem .7rem;
+  border-bottom: 1px solid #f0ebe6;
+  color: #5c5149;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+html.fi .attendance-matrix-table th {
+  color: #6b594d;
+  font-size: .7rem;
+  font-weight: 700;
+}
+html.fi .attendance-matrix-table thead tr:first-child th {
+  height: 2.8rem;
+  vertical-align: middle;
+}
+html.fi .attendance-matrix-table__month {
+  background: #e9ded1;
+  color: #4d3527 !important;
+  font-size: .78rem !important;
+  letter-spacing: .04em;
+  text-align: center;
+}
+html.fi .attendance-matrix-table thead tr:nth-child(2) th {
+  background: #fbf8f4;
+  color: #78685d;
+  text-align: center;
+}
+html.fi .attendance-matrix-table tbody tr:hover { background: #fffaf3; }
+html.fi .attendance-matrix-table__name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 13rem;
+  max-width: 18rem;
+  background: #fff;
+  color: #33251e !important;
+  font-weight: 650;
+  white-space: normal;
+}
+html.fi .attendance-matrix-table thead .attendance-matrix-table__name {
+  z-index: 3;
+  background: #f7f3ee;
+}
+html.fi .attendance-matrix-table__satuan { min-width: 11rem; max-width: 16rem; }
+html.fi .attendance-matrix-table__jabatan { min-width: 9rem; max-width: 13rem; }
+html.fi .attendance-matrix-table__nta { min-width: 11rem; white-space: nowrap; }
+html.fi .attendance-matrix-table__activity,
+html.fi .attendance-matrix-table__count {
+  min-width: 3.25rem;
+  text-align: center;
+  white-space: nowrap;
+}
+html.fi .attendance-matrix-table__activity { max-width: 4.5rem; }
+html.fi .attendance-matrix-table__percentage {
+  min-width: 7.5rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  html.fi .attendance-activity-detail__overview { grid-template-columns: 1fr; padding: .85rem; }
+  html.fi .attendance-activity-detail__field--description { grid-column: auto; }
+  html.fi .attendance-recap-year { align-items: flex-start; flex-direction: column; }
+  html.fi .attendance-matrix-controls { align-items: flex-start; flex-direction: column; }
+}
+</style>
+<style>
 /* Shared calendar styling for date and date-time fields in every panel. */
 html.fi .flatpickr-calendar {
   width: 304px !important;
@@ -1089,5 +1478,367 @@ input.samakan-domisili-checkbox:checked {
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg viewBox='0 0 16 16' fill='%23fff' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12.207 4.793a1 1 0 0 1 0 1.414l-5 5a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L6.5 9.086l4.293-4.293a1 1 0 0 1 1.414 0z'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: center !important;
+}
+</style>
+<style>
+html.fi .fi-modal-window.user-attendance-modal {
+  display: flex !important;
+  width: min(58rem, calc(100vw - 2rem)) !important;
+  max-width: calc(100vw - 2rem) !important;
+  max-height: calc(100vh - 2rem) !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border: 1px solid #e9ded3 !important;
+  border-radius: 1.35rem !important;
+  background: #fffdfa !important;
+  box-shadow: 0 24px 70px rgb(38 25 18 / 28%) !important;
+}
+
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-header {
+  flex: 0 0 auto;
+  padding: 1.1rem 1.4rem !important;
+  border-bottom: 1px solid #eee6de;
+  background: #fffdfa;
+}
+
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-header h2 {
+  color: #3e271a !important;
+  font-size: 1.12rem !important;
+  font-weight: 750 !important;
+}
+
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-content {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c9b5a3 #f7f2ec;
+}
+
+html.fi .user-attendance-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.2rem 1.4rem 1.4rem;
+  color: #514238;
+}
+
+html.fi .user-attendance-form__summary {
+  display: grid;
+  gap: .35rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #eddfcf;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #fbf4e9, #fffaf4);
+  color: #604c3e;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+
+html.fi .user-attendance-form__summary p { margin: 0 !important; }
+html.fi .user-attendance-form__summary strong { color: #35251c; font-weight: 700; }
+html.fi .user-attendance-form__summary .user-attendance-form__radius {
+  margin-top: .2rem !important;
+  color: #826e5d !important;
+  font-size: .78rem;
+}
+
+html.fi .user-attendance-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+html.fi .user-attendance-form__field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .4rem;
+}
+
+html.fi .user-attendance-form__field label {
+  color: #564437 !important;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+html.fi .user-attendance-form__field label span { color: #b42318; }
+html.fi .user-attendance-form__field p {
+  margin: 0 !important;
+  color: #82756b !important;
+  font-size: .75rem;
+}
+
+html.fi .user-attendance-form__field input[type="file"],
+html.fi .user-attendance-form__field input[readonly] {
+  width: 100%;
+  min-height: 2.8rem;
+  border: 1px solid #e3d8ce !important;
+  border-radius: .8rem !important;
+  background: #fff !important;
+  padding: .55rem .7rem !important;
+  color: #58493e !important;
+  font-size: .82rem !important;
+  box-shadow: inset 0 1px 2px rgb(48 31 21 / 3%) !important;
+}
+
+html.fi .user-attendance-form__field input[readonly] {
+  background: #f8f5f1 !important;
+  color: #75675e !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html.fi .user-attendance-form__field input[type="file"]::file-selector-button {
+  margin-right: .65rem;
+  border: 0;
+  border-radius: .55rem;
+  background: #efe6dc;
+  padding: .45rem .7rem;
+  color: #513a2c;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+html.fi .user-attendance-camera {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: .9rem;
+  border: 1px solid #e7ddd3;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+html.fi .user-attendance-camera__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+html.fi .user-attendance-camera__heading h3 {
+  margin: 0;
+  color: #493528 !important;
+  font-size: .85rem;
+  font-weight: 750;
+}
+
+html.fi .user-attendance-camera__heading h3 span { color: #b42318; }
+html.fi .user-attendance-camera__heading p {
+  margin: .2rem 0 0 !important;
+  color: #82756b !important;
+  font-size: .74rem;
+}
+
+html.fi .user-attendance-camera__badge {
+  flex: 0 0 auto;
+  padding: .28rem .6rem;
+  border-radius: 999px;
+  background: #f8eee8;
+  color: #8c4d2f;
+  font-size: .68rem;
+  font-weight: 750;
+}
+
+html.fi .user-attendance-camera__preview {
+  display: grid;
+  min-height: 12rem;
+  max-height: 21rem;
+  overflow: hidden;
+  place-items: center;
+  border: 1px dashed #d8c9bb;
+  border-radius: .85rem;
+  background: #f4f1ed;
+}
+
+html.fi .user-attendance-camera__preview video,
+html.fi .user-attendance-camera__preview img {
+  display: block;
+  width: 100%;
+  max-height: 21rem;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #25211e;
+}
+
+html.fi .user-attendance-camera__preview [hidden] { display: none !important; }
+html.fi .user-attendance-camera__preview [data-camera-placeholder] {
+  padding: 1.5rem;
+  color: #87786c;
+  text-align: center;
+}
+html.fi .user-attendance-camera__preview [data-camera-placeholder] > span {
+  display: block;
+  color: #a58870;
+  font-size: 2.4rem;
+  line-height: 1;
+}
+html.fi .user-attendance-camera__preview [data-camera-placeholder] p {
+  margin: .5rem 0 0 !important;
+  color: #76685d !important;
+  font-size: .8rem;
+}
+
+html.fi .user-attendance-camera__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+html.fi .user-attendance-camera__actions button[hidden] { display: none !important; }
+
+html.fi .user-attendance-camera__actions button {
+  min-height: 2.45rem;
+  border: 1px solid #ded1c5 !important;
+  border-radius: .7rem !important;
+  background: #f6f0ea !important;
+  padding: .55rem .85rem !important;
+  color: #513b2c !important;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+html.fi .user-attendance-camera__actions button[data-camera-capture] {
+  border-color: #3e271a !important;
+  background: #3e271a !important;
+  color: #fff !important;
+}
+
+html.fi .user-attendance-camera__actions button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+html.fi .user-attendance-camera__status {
+  margin: 0 !important;
+  color: #77695f !important;
+  font-size: .74rem;
+  line-height: 1.45;
+}
+
+html.fi .user-attendance-form__coordinates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+}
+
+html.fi .presensi-location-map {
+  overflow: hidden;
+  padding: .75rem;
+  border: 1px solid #e4d9cf;
+  border-radius: 1.1rem;
+  background: #f8f6f2;
+}
+
+html.fi .presensi-location-map__canvas {
+  width: 100%;
+  height: clamp(15rem, 34vh, 20rem) !important;
+  min-height: 15rem !important;
+  overflow: hidden;
+  border: 1px solid #ded5cc;
+  border-radius: .85rem;
+  background: #e7e5e0;
+}
+
+html.fi .presensi-location-map .mt-3 {
+  margin-top: .75rem;
+}
+
+html.fi .presensi-location-map [aria-label="Keterangan penanda peta"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .9rem;
+  padding: .2rem .15rem;
+  color: #706257;
+  font-size: .7rem;
+}
+
+html.fi .presensi-location-map [aria-label="Keterangan penanda peta"] > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+html.fi .presensi-location-map [aria-label="Keterangan penanda peta"] > span > span {
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+html.fi .presensi-location-map button,
+html.fi .user-attendance-form__actions button {
+  min-height: 2.65rem;
+  border: 1px solid #3e271a !important;
+  border-radius: .75rem !important;
+  background: #3e271a !important;
+  padding: .65rem 1rem !important;
+  color: #fff !important;
+  font-size: .82rem;
+  font-weight: 700;
+  box-shadow: 0 5px 12px rgb(62 39 26 / 14%);
+  cursor: pointer;
+}
+
+html.fi .presensi-location-map button:hover,
+html.fi .user-attendance-form__actions button:hover:not(:disabled) {
+  background: #2e1d15 !important;
+}
+
+html.fi .user-attendance-form__actions button {
+  width: 100%;
+  min-height: 3rem;
+  font-size: .9rem;
+}
+
+html.fi .user-attendance-form__actions button:disabled {
+  border-color: #bba99b !important;
+  background: #bba99b !important;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+html.fi .presensi-location-map [role="status"],
+html.fi .user-attendance-form__message {
+  margin: 0 !important;
+  color: #716257 !important;
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+html.fi .user-attendance-form__message:empty { display: none; }
+
+html.fi .presensi-location-map .leaflet-control-zoom a {
+  width: 2rem;
+  height: 2rem;
+  border-color: #e4d9cf;
+  color: #493629;
+  line-height: 2rem;
+}
+
+html.fi .presensi-location-map .leaflet-control-attribution {
+  border-radius: .35rem 0 0 0;
+  background: rgb(255 253 249 / 90%);
+  font-size: .62rem;
+}
+
+@media (max-width: 640px) {
+  html.fi .fi-modal-window.user-attendance-modal {
+    width: calc(100vw - 1rem) !important;
+    max-width: calc(100vw - 1rem) !important;
+    max-height: calc(100vh - 1rem) !important;
+    border-radius: 1rem !important;
+  }
+
+  html.fi .user-attendance-form { padding: .9rem; }
+  html.fi .user-attendance-form__coordinates { grid-template-columns: 1fr; }
+  html.fi .presensi-location-map__canvas { height: 15rem !important; }
+  html.fi .user-attendance-camera__preview,
+  html.fi .user-attendance-camera__preview video,
+  html.fi .user-attendance-camera__preview img { min-height: 10rem; max-height: 16rem; }
 }
 </style>

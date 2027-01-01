@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class UserPersonalAttendanceChartWidget extends ChartWidget
 {
+    protected ?string $pollingInterval = '30s';
+
     protected ?string $heading = 'Grafik Kehadiran Pribadi';
 
     protected int|string|array $columnSpan = 'full';

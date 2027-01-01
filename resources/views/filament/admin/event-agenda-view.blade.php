@@ -37,9 +37,9 @@
             <p class="mt-2 text-sm text-slate-600">Ringkasan status kehadiran peserta untuk agenda ini.</p>
             <div class="mt-6 space-y-4">
                 @php
-                    $total = $users->count();
-                    $hadir = $users->filter(fn ($user) => $user->attendances->first()?->status === 'hadir')->count();
-                    $terlambat = $users->filter(fn ($user) => $user->attendances->first()?->status === 'terlambat')->count();
+                    $total = $attendanceSummary['total'];
+                    $hadir = $attendanceSummary['hadir'];
+                    $terlambat = $attendanceSummary['terlambat'];
                     $belum = $total - $hadir - $terlambat;
                     $percentage = $total > 0 ? round(($hadir / $total) * 100) : 0;
                 @endphp
@@ -121,6 +121,9 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+            <div class="border-t border-slate-200 px-4 py-3">
+                {{ $users->links() }}
             </div>
         </div>
     </div>

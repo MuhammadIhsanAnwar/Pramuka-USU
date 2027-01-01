@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Cache;
 
 class AdminStatsOverview extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = '30s';
+
     protected ?string $heading = 'Ringkasan Anggota';
 
     protected function getStats(): array

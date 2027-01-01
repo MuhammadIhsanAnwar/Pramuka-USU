@@ -58,7 +58,7 @@
     <div class="mt-8 grid gap-6 md:grid-cols-3">
         @forelse ($latestNews as $post)
         <article class="surface-card overflow-hidden">
-            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="h-56 w-full object-cover">
+            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" loading="lazy" decoding="async" class="h-56 w-full object-cover">
             <div class="p-6">
                 <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">{{ $post->category?->name ?? 'Berita' }}</div>
                 <h3 class="mt-3 text-lg font-bold text-slate-900">{{ $post->title }}</h3>
@@ -112,12 +112,12 @@
                 <div class="sdgs-slider flex items-center gap-2">
                     @foreach (range(1, 17) as $goal)
                     <div class="shrink-0">
-                        <img src="{{ asset(sprintf('storage/sdgs/E-WEB-Goal-%02d.png', $goal)) }}" alt="SDG {{ $goal }}" class="h-16 w-16 rounded-2xl bg-white/10 p-1 shadow-sm" />
+                        <img src="{{ asset(sprintf('storage/sdgs/E-WEB-Goal-%02d.png', $goal)) }}" alt="SDG {{ $goal }}" loading="lazy" decoding="async" class="h-16 w-16 rounded-2xl bg-white/10 p-1 shadow-sm" />
                     </div>
                     @endforeach
                     @foreach (range(1, 17) as $goal)
                     <div class="shrink-0">
-                        <img src="{{ asset(sprintf('storage/sdgs/E-WEB-Goal-%02d.png', $goal)) }}" alt="SDG {{ $goal }}" class="h-16 w-16 rounded-2xl bg-white/10 p-1 shadow-sm" />
+                        <img src="{{ asset(sprintf('storage/sdgs/E-WEB-Goal-%02d.png', $goal)) }}" alt="SDG {{ $goal }}" loading="lazy" decoding="async" class="h-16 w-16 rounded-2xl bg-white/10 p-1 shadow-sm" />
                     </div>
                     @endforeach
                 </div>
@@ -150,7 +150,7 @@
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @forelse ($galleryItems as $item)
         <figure class="surface-card overflow-hidden">
-            <img src="{{ $item->image_url }}" alt="{{ $item->title }}" class="h-56 w-full object-cover">
+            <img src="{{ $item->image_url }}" alt="{{ $item->title }}" loading="lazy" decoding="async" class="h-56 w-full object-cover">
             <figcaption class="p-4 text-sm font-medium text-slate-700">{{ $item->title }}</figcaption>
         </figure>
         @empty
@@ -189,6 +189,8 @@
             <img
                 src="{{ asset('storage/kutipan/Baden Powell.png') }}"
                 alt="{{ $quoteAuthor }}"
+                loading="lazy"
+                decoding="async"
                 class="quote-portrait" />
         </div>
     </div>

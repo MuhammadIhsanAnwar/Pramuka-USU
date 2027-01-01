@@ -11,7 +11,11 @@ use Illuminate\Support\Facades\DB;
 class MemberAttendanceActivityService
 {
     /**
-     * @return array<string, array{label: string, percentage: int, attended: int, total: int, activity: string}>
+     * @return array{
+     *     internal: array{label: string, percentage: int, attended: int, total: int, activity: string},
+     *     external: array{label: string, percentage: int, attended: int, total: int, activity: string},
+     *     overall: array{label: string, percentage: int}
+     * }
      */
     public function forUser(User $user): array
     {
@@ -80,12 +84,14 @@ class MemberAttendanceActivityService
 
         $thresholds = SiteSetting::attendanceActivityThresholds();
 
+        $activitySummaries = [];
+
         foreach ($totals as $type => $count) {
             $percentage = $count['total'] > 0
                 ? (int) round($count['attended'] / $count['total'] * 100)
                 : 0;
 
-            $totals[$type] = [
+            $activitySummaries[$type] = [
                 'activity' => $type === 'internal' ? 'Internal' : 'Eksternal',
                 'percentage' => $percentage,
                 'attended' => $count['attended'],
@@ -96,7 +102,21 @@ class MemberAttendanceActivityService
             ];
         }
 
-        return $totals;
+        $highestPercentage = max(
+            $activitySummaries['internal']['percentage'],
+            $activitySummaries['external']['percentage'],
+        );
+        $hasCompletedActivities = $activitySummaries['internal']['total'] + $activitySummaries['external']['total'] > 0;
+
+        return [
+            ...$activitySummaries,
+            'overall' => [
+                'percentage' => $highestPercentage,
+                'label' => $hasCompletedActivities
+                    ? $this->activityLabel($highestPercentage, $thresholds)
+                    : 'Tidak Aktif',
+            ],
+        ];
     }
 
     /**

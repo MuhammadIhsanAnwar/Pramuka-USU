@@ -1,5 +1,5 @@
 <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-    @if ($eventAgenda && $users->isNotEmpty())
+    @if ($eventAgenda && $users->total() > 0)
         <style>
             #attendance-detail-users-table th.sortable,
             #attendance-detail-users-table th.sortable *,
@@ -65,7 +65,7 @@
                             <tr class="hover:bg-slate-50" data-user-id="{{ $user->id }}" data-name="{{ $user->name }}" data-jenis-user="{{ $user->jenis_user_label }}" data-satuan="{{ $user->satuan }}">
                                 <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap">
                                     @if ($qrUrl)
-                                        <img src="{{ $qrUrl }}" alt="QR {{ $user->name }}" style="height:48px;width:48px;object-fit:cover;border-radius:12px;border:1px solid #cbd5e1;" />
+                                        <img src="{{ $qrUrl }}" alt="QR {{ $user->name }}" loading="lazy" decoding="async" style="height:48px;width:48px;object-fit:cover;border-radius:12px;border:1px solid #cbd5e1;" />
                                     @else
                                         <span class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-xs font-medium text-slate-500">-</span>
                                     @endif
@@ -73,10 +73,10 @@
                                 <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap">
                                     @if ($attendance && filled($attendance->photo_path))
                                         <a href="{{ asset('storage/'.$attendance->photo_path) }}" target="_blank" rel="noopener">
-                                            <img src="{{ asset('storage/'.$attendance->photo_path) }}" alt="Bukti {{ $user->name }}" style="height:72px;width:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" />
+                                            <img src="{{ asset('storage/'.$attendance->photo_path) }}" alt="Bukti {{ $user->name }}" loading="lazy" decoding="async" style="height:72px;width:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" />
                                         </a>
                                     @else
-                                        <img src="{{ $avatarUrl }}" alt="Foto {{ $user->name }}" style="height:72px;width:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" />
+                                        <img src="{{ $avatarUrl }}" alt="Foto {{ $user->name }}" loading="lazy" decoding="async" style="height:72px;width:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" />
                                     @endif
                                 </td>
                                 <td class="px-4 py-4 align-middle border-b border-slate-200">
@@ -121,6 +121,9 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+            <div class="border-t border-slate-200 px-4 py-3">
+                {{ $users->links() }}
             </div>
         </div>
     @else

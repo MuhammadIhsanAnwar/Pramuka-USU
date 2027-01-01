@@ -35,6 +35,23 @@ Akun yang dihapus dari panel menggunakan soft delete (`users.deleted_at`), sehin
 
 Saat memperbarui instalasi lama, jalankan `php artisan migrate` agar migrasi kompatibilitas menambahkan `users.deleted_at` bila kolom tersebut belum tersedia.
 
+## Optimasi Produksi
+
+Setelah environment production dan koneksi database tersedia, jalankan migrasi lalu bangun cache Laravel pada server:
+
+```bash
+php artisan migrate --force
+php artisan optimize
+```
+
+`optimize` membangun cache konfigurasi, route, event, dan Blade view. Setelah mengubah environment atau route, jalankan `php artisan optimize:clear` lalu `php artisan optimize` kembali. Jangan membuat cache konfigurasi dari environment lokal untuk kemudian menyalinnya ke server.
+
+Atur `CACHE_STORE=file` pada environment production agar pembacaan cache tidak menambah query database; untuk beberapa server aplikasi atau Redis yang tersedia, gunakan `CACHE_STORE=redis` dan konfigurasi Redis pada environment server. Pastikan direktori `storage/framework/cache` dapat ditulis oleh PHP.
+
+Untuk menggunakan CDN, atur `ASSET_URL` ke origin/CDN yang menyajikan isi folder `public` (termasuk `storage` bila foto publik juga akan melalui CDN). Biarkan kosong bila aset disajikan oleh web server aplikasi.
+
+Listing publik menggunakan paginasi; gambar konten yang berada di bawah lipatan halaman dimuat secara lazy. Web server Apache juga mengirim cache browser untuk aset statis; file JavaScript/CSS Vite yang sudah memiliki hash dapat disimpan lebih lama.
+
 ## Pencarian Semantik
 
 Ikon pencarian di navbar mengindeks konten publik Tentang, Sejarah, Berita, Agenda, Galeri, dan Kontak. Pada MySQL/MariaDB, indeks RDF lokal dijalankan melalui SPARQL dengan ARC2; tabel triplestore dibuat otomatis saat pencarian pertama, jadi pengguna database aplikasi perlu memiliki izin membuat tabel. SQLite tetap didukung untuk pengujian dan memakai matcher semantik lokal.

@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 class WebsiteVisitChartWidget extends ChartWidget
 {
+    protected ?string $pollingInterval = '30s';
+
     protected ?string $heading = 'Kunjungan Website (30 Hari Terakhir)';
 
     protected int|string|array $columnSpan = 'full';
