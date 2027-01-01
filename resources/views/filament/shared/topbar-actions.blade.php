@@ -1,10 +1,11 @@
-<div class="filament-panel-topbar-actions">
+<div class="filament-panel-topbar-actions" style="display:inline-flex !important; flex:0 0 auto !important; align-items:center !important; gap:0.25rem !important; position:relative !important; z-index:30 !important; visibility:visible !important; opacity:1 !important;">
     @if ($panelSearchScope === 'user')
         @include('components.notification-bell')
     @endif
 
     <button type="button" data-panel-search-open aria-label="Buka pencarian" aria-haspopup="dialog"
-        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
+        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+        style="display:inline-flex !important; width:2.25rem !important; height:2.25rem !important; flex:0 0 2.25rem !important; align-items:center !important; justify-content:center !important; padding:0 !important; border:0 !important; color:#3E271A !important; background:transparent !important; visibility:visible !important; opacity:1 !important; cursor:pointer !important;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-4-4" />

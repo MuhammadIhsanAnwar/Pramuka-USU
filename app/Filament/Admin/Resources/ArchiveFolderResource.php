@@ -92,7 +92,7 @@ class ArchiveFolderResource extends Resource
                     ->maxFiles(100)
                     ->columnSpanFull(),
                 KeyValue::make('file_names')
-                    ->labelHidden()
+                    ->hiddenLabel()
                     ->keyLabel('Berkas')
                     ->valueLabel('Nama pratinjau')
                     ->editableKeys(false)
