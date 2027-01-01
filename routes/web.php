@@ -6,6 +6,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\GalleryDownloadController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\OutgoingLetterController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PresensiController;
@@ -42,6 +43,10 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
     Route::get('/berita', [PublicController::class, 'newsIndex'])->name('news.index');
     Route::get('/forms', [PublicController::class, 'formsIndex'])->name('forms.index');
     Route::get('/forms/{googleForm}', [PublicController::class, 'formsShow'])->name('forms.show');
+    Route::get('/pendaftaran', [MembershipApplicationController::class, 'create'])->name('registration.create');
+    Route::post('/pendaftaran', [MembershipApplicationController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('registration.store');
     Route::get('/berita/{slug}', [PublicController::class, 'newsShow'])->name('news.show');
     Route::get('/agenda', [PublicController::class, 'agendaIndex'])->name('agenda.index');
     Route::get('/agenda/{eventAgenda}', [PublicController::class, 'agendaShow'])->name('agenda.show');

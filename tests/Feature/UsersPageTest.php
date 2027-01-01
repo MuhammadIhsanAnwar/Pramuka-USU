@@ -46,7 +46,8 @@ class UsersPageTest extends TestCase
         ]);
 
         Livewire::test(UsersPage::class)
-            ->assertSee('<h1 class="text-3xl font-bold text-slate-900">Pengguna</h1>', false)
+            ->assertSee('Pengguna')
+            ->assertSee('rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm', false)
             ->assertDontSee('Lihat QR dan informasi dasar anggota lainnya.')
             ->assertCanSeeTableRecords([$member])
             ->assertCanNotSeeTableRecords([$admin]);

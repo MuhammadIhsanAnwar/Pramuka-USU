@@ -1,4 +1,5 @@
-const MODEL_ID = 'onnx-community/BiRefNet_512x512-ONNX';
+const MODEL_ID = 'Xenova/modnet';
+const MAX_BACKGROUND_REMOVAL_DIMENSION = 1200;
 
 let removerPromise;
 const processingInputs = new WeakSet();
@@ -40,7 +41,7 @@ async function getRemover(onProgress) {
                 env.allowLocalModels = false;
 
                 return pipeline('background-removal', MODEL_ID, {
-                    dtype: 'fp32',
+                    dtype: 'q8',
                     progress_callback: onProgress,
                 });
             })
@@ -92,6 +93,43 @@ async function removeBackground(file, input) {
     }
 }
 
+async function resizeForBackgroundRemoval(file) {
+    const bitmap = await createImageBitmap(file);
+
+    try {
+        const scale = Math.min(1, MAX_BACKGROUND_REMOVAL_DIMENSION / Math.max(bitmap.width, bitmap.height));
+
+        if (scale === 1) return file;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d');
+
+        if (!context) {
+            throw new Error('Browser tidak mendukung pemrosesan foto.');
+        }
+
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        const blob = await new Promise((resolve, reject) => {
+            canvas.toBlob((result) => {
+                if (result) resolve(result);
+                else reject(new Error('Foto tidak dapat disiapkan untuk diproses.'));
+            }, 'image/png');
+        });
+        const filename = file.name.replace(/\.[^.]+$/, '') || 'foto-profil';
+
+        return new File([blob], `${filename}.png`, {
+            type: 'image/png',
+            lastModified: Date.now(),
+        });
+    } finally {
+        bitmap.close();
+    }
+}
+
 async function cropToPortrait(file) {
     const bitmap = await createImageBitmap(file);
     const targetRatio = 3 / 4;
@@ -138,7 +176,9 @@ async function cropToPortrait(file) {
 }
 
 async function processProfilePhoto(file, input) {
-    const processedFile = await removeBackground(file, input);
+    setStatus(input, 'Menyiapkan ukuran foto…');
+    const resizedFile = await resizeForBackgroundRemoval(file);
+    const processedFile = await removeBackground(resizedFile, input);
     const croppedFile = await cropToPortrait(processedFile);
     setStatus(input, 'Latar foto berhasil dihapus dan foto otomatis dipotong ke rasio 3:4.');
 

@@ -192,12 +192,16 @@
                 : `Lokasi perangkat dipilih. Perkiraan akurasi GPS ±${Math.round(accuracy)} meter.`;
         };
 
-        if (isPicker && placeSearchForm && placeSearchInput && placeSearchResults) {
-            placeSearchForm.addEventListener('submit', async (event) => {
+        if (isPicker && placeSearchForm && placeSearchInput && placeSearchSubmit && placeSearchResults) {
+            const searchPlaces = async (event) => {
                 event.preventDefault();
                 const query = placeSearchInput.value.trim();
                 if (query.length < 3) {
                     status.textContent = 'Masukkan minimal 3 karakter untuk mencari tempat.';
+                    return;
+                }
+                if (query.length > 160) {
+                    status.textContent = 'Pencarian maksimal 160 karakter.';
                     return;
                 }
 
@@ -263,6 +267,13 @@
                 } finally {
                     placeSearchSubmit.disabled = false;
                     placeSearchSubmit.textContent = 'Cari';
+                }
+            };
+
+            placeSearchSubmit.addEventListener('click', searchPlaces);
+            placeSearchInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    searchPlaces(event);
                 }
             });
         }

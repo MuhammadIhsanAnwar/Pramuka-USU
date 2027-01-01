@@ -36,6 +36,17 @@
     </div>
 </section>
 
+<section class="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-5 rounded-3xl border border-[#eadfd5] bg-gradient-to-br from-[#fffdf9] to-[#f5ede4] p-6 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:p-9">
+        <div>
+            <span class="text-xs font-bold uppercase tracking-[0.18em] text-[#8b6b57]">Mari bertumbuh bersama</span>
+            <h2 class="mt-2 text-2xl font-extrabold text-[#3E271A]">Ingin Bergabung dengan Pramuka USU?</h2>
+            <p class="mt-2 text-sm text-slate-600">Ayo lakukan pendaftaran sebagai calon anggota Pramuka USU.</p>
+        </div>
+        <a href="{{ route('registration.create') }}" class="inline-flex shrink-0 items-center justify-center rounded-2xl bg-[#3E271A] px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#2B1B10]">Ayo lakukan pendaftaran</a>
+    </div>
+</section>
+
 <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
     <div class="flex items-end justify-between gap-4">
         <div>

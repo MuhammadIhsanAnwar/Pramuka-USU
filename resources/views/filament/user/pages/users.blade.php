@@ -1,20 +1,7 @@
-<div class="user-users-page">
-    <style>
-        .user-users-page {
-            display: flex;
-            flex-direction: column;
-            gap: 1.25rem;
-            padding-block: 0.75rem;
-        }
-
-        .user-users-page > .fi-header-heading {
-            margin: 0;
-            padding-block: 0.25rem;
-            line-height: 1.3;
-        }
-    </style>
-
-    <h1 class="fi-header-heading">Pengguna</h1>
-
-    {{ $this->table }}
-</div>
+<x-filament-panels::page>
+    <div class="space-y-4">
+        <div class="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
+            {{ $this->table }}
+        </div>
+    </div>
+</x-filament-panels::page>

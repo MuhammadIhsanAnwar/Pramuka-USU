@@ -71,6 +71,12 @@
 
                 <button type="submit" class="w-full rounded-2xl bg-[#5D4037] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#452a13]">Masuk</button>
             </form>
+
+            <div class="mt-6 rounded-2xl border border-[#eadfd5] bg-[#FAF7F2] p-5 text-center">
+                <p class="font-bold text-[#3E271A]">Ingin Bergabung dengan Pramuka USU?</p>
+                <p class="mt-1 text-sm text-slate-600">Isi formulir pendaftaran calon anggota.</p>
+                <a href="{{ route('registration.create') }}" class="mt-4 inline-flex items-center justify-center rounded-2xl bg-[#3E271A] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2B1B10]">Ayo lakukan pendaftaran</a>
+            </div>
         </div>
     </section>
 

@@ -119,6 +119,7 @@ class EventAgenda extends Model
         return [
             'slug' => [
                 'source' => 'name',
+                'includeTrashed' => true,
             ],
         ];
     }
