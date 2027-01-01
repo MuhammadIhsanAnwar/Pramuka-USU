@@ -13,6 +13,8 @@ class WebsiteVisitChartWidget extends ChartWidget
 
     protected int|string|array $columnSpan = 'full';
 
+    protected ?string $maxHeight = '260px';
+
     protected function getType(): string
     {
         return 'line';

@@ -44,7 +44,7 @@ class AdminPanelProvider extends PanelProvider
                 'Manajemen Anggota',
                 'Manajemen Kegiatan',
                 'Manajemen Konten',
-                'Surat',
+                'Manajemen Surat',
                 'Pengaturan',
             ])
             ->middleware([

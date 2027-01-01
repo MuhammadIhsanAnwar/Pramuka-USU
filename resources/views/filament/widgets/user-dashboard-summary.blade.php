@@ -1,8 +1,17 @@
 <style>
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) {
+        display: block !important;
         grid-column: 1 / -1 !important;
         width: 100% !important;
         min-width: 0 !important;
+    }
+
+    html.fi .fi-wi-widget:has(.user-dashboard-summary-card) .user-dashboard-summary-grid {
+        display: grid !important;
+        width: 100% !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
+        grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(220px, 1fr)) !important;
     }
 
     .user-dashboard-summary-grid {
@@ -102,28 +111,11 @@
         line-height: 1.5;
     }
 
-    .user-dashboard-summary-activity-status {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: .4rem .65rem;
-        margin: .75rem 1rem 0;
-        border-radius: .8rem;
-        background: #f5f0e8;
-        padding: .65rem .8rem;
-        color: #5d4037;
-        font-size: .75rem;
-    }
-
-    .user-dashboard-summary-activity-status strong {
-        color: #3e271a;
-        font-weight: 800;
-    }
-
     @media (max-width: 960px) {
+        html.fi .fi-wi-widget:has(.user-dashboard-summary-card) .user-dashboard-summary-grid,
         .user-dashboard-summary-grid {
             grid-template-rows: auto auto;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         }
 
         .user-dashboard-summary-card {
@@ -142,9 +134,10 @@
     }
 
     @media (max-width: 640px) {
+        html.fi .fi-wi-widget:has(.user-dashboard-summary-card) .user-dashboard-summary-grid,
         .user-dashboard-summary-grid {
             grid-template-rows: auto auto auto;
-            grid-template-columns: minmax(0, 1fr);
+            grid-template-columns: minmax(0, 1fr) !important;
         }
 
         .attendance-activity-card,
@@ -342,13 +335,8 @@
                 data-satuan="{{ $user->satuan ?: '-' }}"
                 data-jabatan="{{ $user->jabatan ?: '-' }}"
             >
-                Unduh Kartu JPG
+                Unduh Kartu PNG
             </button>
-        </div>
-        <div class="user-dashboard-summary-activity-status">
-            <span>Keaktifan keseluruhan:</span>
-            <strong>{{ $attendanceActivitySummaries['overall']['label'] }}</strong>
-            <span>(persentase tertinggi {{ $attendanceActivitySummaries['overall']['percentage'] }}%)</span>
         </div>
         <div class="user-dashboard-summary-layout">
             <section class="user-dashboard-summary-identity">
@@ -398,7 +386,7 @@
         @php($summary = $attendanceActivitySummaries[$type])
         <section class="attendance-activity-card {{ $type === 'external' ? 'attendance-activity-card--external' : 'attendance-activity-card--internal' }}" aria-label="Persentase kehadiran {{ strtolower($summary['activity']) }}">
             <div>
-                <h3 class="attendance-activity-card-heading">Kehadiran {{ $summary['activity'] }}</h3>
+                <h3 class="attendance-activity-card-heading">Kehadiran {{ $summary['activity'] }} · {{ now()->year }}</h3>
                 <p class="attendance-activity-card-percentage">{{ $summary['percentage'] }}%</p>
             </div>
 
@@ -444,9 +432,6 @@
                 context.scale(2, 2);
                 context.imageSmoothingEnabled = true;
                 context.imageSmoothingQuality = 'high';
-
-                context.fillStyle = '#e9e4dc';
-                context.fillRect(0, 0, canvas.width, canvas.height);
 
                 drawMemberCardRoundedRect(context, 34, 34, 1532, 932, 42, '#fffdf9');
                 drawMemberCardRoundedRect(context, 34, 34, 1532, 192, 42, '#173c35');
@@ -522,7 +507,7 @@
                 context.textAlign = 'left';
 
                 const blob = await new Promise((resolve, reject) => {
-                    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .98);
+                    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('PNG kartu gagal dibuat.')), 'image/png');
                 });
                 const downloadUrl = URL.createObjectURL(blob);
                 const downloadLink = document.createElement('a');
@@ -531,7 +516,7 @@
                     .replace(/[^a-z0-9]+/g, '-')
                     .replace(/^-|-$/g, '');
                 downloadLink.href = downloadUrl;
-                downloadLink.download = `kartu-anggota-${filename || 'pramuka'}.jpg`;
+                downloadLink.download = `kartu-anggota-${filename || 'pramuka'}.png`;
                 document.body.append(downloadLink);
                 downloadLink.click();
                 downloadLink.remove();

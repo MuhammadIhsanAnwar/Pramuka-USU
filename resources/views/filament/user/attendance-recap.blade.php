@@ -1,0 +1,50 @@
+<x-filament-panels::page>
+    <div class="attendance-report-page attendance-recap-page">
+    <div class="attendance-recap-year">
+        <label for="activity-recap-year" class="text-sm font-medium text-gray-700 dark:text-gray-200">Tahun</label>
+        <select
+            id="activity-recap-year"
+            wire:model.live="year"
+            class="year-select-control"
+        >
+            @foreach ($availableYears as $availableYear)
+                <option value="{{ $availableYear }}">{{ $availableYear }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+        @if (empty($activities))
+            <div class="p-8 text-center text-sm text-gray-500" role="status">
+                Belum ada kegiatan untuk tahun {{ $year }}.
+            </div>
+        @else
+        <div class="attendance-recap-table-wrap" tabindex="0" role="region" aria-label="Tabel rekapitulasi kegiatan">
+                <table class="attendance-recap-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="px-4 py-3">Nama Kegiatan</th>
+                            <th scope="col" class="px-4 py-3">Jenis</th>
+                            <th scope="col" class="px-4 py-3">Tanggal</th>
+                            <th scope="col" class="px-4 py-3 text-center">Hadir</th>
+                            <th scope="col" class="px-4 py-3 text-center">Tidak Hadir</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($activities as $activity)
+                            <tr>
+                                <td class="attendance-recap-table__name">{{ $activity['name'] }}</td>
+                                <td>{{ $activity['type_label'] }}</td>
+                                <td class="attendance-recap-table__nowrap">{{ $activity['date'] }}</td>
+                                <td class="attendance-recap-table__present">{{ $activity['present_count'] }}</td>
+                                <td class="attendance-recap-table__absent">{{ $activity['absent_count'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+    </div>
+</x-filament-panels::page>
+

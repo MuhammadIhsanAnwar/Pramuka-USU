@@ -92,7 +92,9 @@ class AgendaPage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Agenda';
 
-    protected static string|UnitEnum|null $navigationGroup = 'User';
+    protected static string|UnitEnum|null $navigationGroup = 'Kegiatan';
+
+    protected static bool $shouldRegisterNavigation = false;
 
     protected string $view = 'filament.user.pages.agenda';
 }

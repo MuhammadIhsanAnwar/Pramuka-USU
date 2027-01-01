@@ -565,6 +565,173 @@
         return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
     };
 
+    const stopAttendanceCamera = (form, video) => {
+        const stream = form.__attendanceCameraStream || video?.srcObject;
+        stream?.getTracks?.().forEach((track) => track.stop());
+        form.__attendanceCameraStream = null;
+        if (video) {
+            video.srcObject = null;
+        }
+    };
+
+    const updateAttendanceSubmitButton = (form) => {
+        const submitButton = form.querySelector('[data-presensi-submit]');
+        const requiresPhoto = Boolean(form.querySelector('[data-attendance-camera]'));
+        if (!submitButton) return;
+
+        submitButton.disabled = !(
+            form.dataset.gpsReady === 'true'
+            && form.dataset.withinRadius === 'true'
+            && (!requiresPhoto || Boolean(form.__attendancePhoto))
+        );
+    };
+
+    const handleAttendanceCameraClick = async (event) => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[data-camera-start], [data-camera-capture], [data-camera-retake]')
+            : null;
+        if (!target) return;
+
+        const cameraCard = target.closest('[data-attendance-camera]');
+        const form = target.closest('form');
+        const video = cameraCard?.querySelector('[data-camera-preview]');
+        const capturedPreview = cameraCard?.querySelector('[data-camera-captured]');
+        const placeholder = cameraCard?.querySelector('[data-camera-placeholder]');
+        const cameraStatus = cameraCard?.querySelector('[data-camera-status]');
+        const startButton = cameraCard?.querySelector('[data-camera-start]');
+        const captureButton = cameraCard?.querySelector('[data-camera-capture]');
+        const retakeButton = cameraCard?.querySelector('[data-camera-retake]');
+        if (!cameraCard || !form || !video || !capturedPreview || !placeholder || !cameraStatus || !startButton || !captureButton || !retakeButton) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        initializeGpsForm(form);
+
+        if (target.matches('[data-camera-start]')) {
+            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+                cameraStatus.textContent = 'Browser tidak dapat membuka kamera. Pastikan halaman memakai HTTPS dan izin kamera tersedia.';
+                return;
+            }
+
+            startButton.disabled = true;
+            cameraStatus.textContent = 'Meminta izin kamera. Pilih Izinkan pada pemberitahuan browser.';
+
+            try {
+                stopAttendanceCamera(form, video);
+                let stream;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false,
+                    });
+                } catch {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                }
+
+                form.__attendanceCameraStream = stream;
+                video.srcObject = stream;
+                video.hidden = false;
+                capturedPreview.hidden = true;
+                placeholder.hidden = true;
+                captureButton.hidden = false;
+                captureButton.disabled = true;
+                retakeButton.hidden = true;
+                startButton.hidden = true;
+                await video.play();
+                captureButton.disabled = false;
+                cameraStatus.textContent = 'Kamera aktif. Arahkan ke bukti kegiatan, lalu tekan Ambil Foto.';
+            } catch (error) {
+                stopAttendanceCamera(form, video);
+                startButton.disabled = false;
+                startButton.hidden = false;
+                captureButton.hidden = true;
+                placeholder.hidden = false;
+                cameraStatus.textContent = error?.name === 'NotAllowedError'
+                    ? 'Izin kamera belum diberikan. Izinkan akses kamera di browser lalu tekan Buka Kamera lagi.'
+                    : error?.name === 'NotFoundError'
+                        ? 'Kamera tidak ditemukan pada perangkat ini.'
+                        : error?.name === 'NotReadableError'
+                            ? 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.'
+                            : 'Kamera gagal dibuka. Periksa izin kamera perangkat lalu coba lagi.';
+            }
+
+            return;
+        }
+
+        if (target.matches('[data-camera-capture]')) {
+            if (!video.videoWidth || !video.videoHeight) {
+                cameraStatus.textContent = 'Kamera belum siap. Tunggu sebentar lalu coba lagi.';
+                return;
+            }
+
+            const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+            captureButton.disabled = true;
+            cameraStatus.textContent = 'Menyiapkan foto...';
+            canvas.toBlob((blob) => {
+                if (!blob) {
+                    captureButton.disabled = false;
+                    cameraStatus.textContent = 'Foto gagal diproses. Coba ambil ulang.';
+                    return;
+                }
+
+                form.__attendancePhoto = blob;
+                form.dataset.photoCaptured = 'true';
+                const photoInput = form.querySelector('[data-camera-photo-input]');
+                if (photoInput) {
+                    try {
+                        const transfer = new DataTransfer();
+                        transfer.items.add(new File([blob], 'bukti-presensi.jpg', { type: 'image/jpeg' }));
+                        photoInput.files = transfer.files;
+                    } catch {
+                        form.__attendancePhoto = null;
+                        form.dataset.photoCaptured = 'false';
+                        captureButton.disabled = false;
+                        cameraStatus.textContent = 'Browser gagal menyiapkan foto. Gunakan browser terbaru lalu coba lagi.';
+                        return;
+                    }
+                }
+                updateAttendanceSubmitButton(form);
+                stopAttendanceCamera(form, video);
+                if (form.__attendancePhotoPreviewUrl) URL.revokeObjectURL(form.__attendancePhotoPreviewUrl);
+                form.__attendancePhotoPreviewUrl = URL.createObjectURL(blob);
+                capturedPreview.src = form.__attendancePhotoPreviewUrl;
+                capturedPreview.hidden = false;
+                video.hidden = true;
+                placeholder.hidden = true;
+                captureButton.hidden = true;
+                startButton.hidden = true;
+                retakeButton.hidden = false;
+                cameraStatus.textContent = 'Foto bukti siap. Periksa hasilnya sebelum mengirim presensi.';
+            }, 'image/jpeg', 0.88);
+
+            return;
+        }
+
+        form.__attendancePhoto = null;
+        form.dataset.photoCaptured = 'false';
+        const photoInput = form.querySelector('[data-camera-photo-input]');
+        if (photoInput) photoInput.value = '';
+        updateAttendanceSubmitButton(form);
+        stopAttendanceCamera(form, video);
+        if (form.__attendancePhotoPreviewUrl) {
+            URL.revokeObjectURL(form.__attendancePhotoPreviewUrl);
+            form.__attendancePhotoPreviewUrl = null;
+        }
+        capturedPreview.hidden = true;
+        capturedPreview.removeAttribute('src');
+        placeholder.hidden = false;
+        retakeButton.hidden = true;
+        startButton.hidden = false;
+        startButton.disabled = false;
+        captureButton.hidden = false;
+        captureButton.disabled = true;
+        cameraStatus.textContent = 'Tekan Buka Kamera untuk mengambil foto ulang.';
+    };
+
     const initializeGpsForm = (form) => {
         if (form.dataset.gpsFormReady) {
             return;
@@ -590,11 +757,8 @@
         let capturedPreviewUrl = null;
 
         const stopCamera = () => {
-            cameraStream?.getTracks().forEach((track) => track.stop());
+            stopAttendanceCamera(form, video);
             cameraStream = null;
-            if (video) {
-                video.srcObject = null;
-            }
         };
 
         const updateSubmitAvailability = () => {
@@ -739,7 +903,8 @@
                 return;
             }
 
-            if (cameraCard && !capturedPhoto) {
+            const photoToSubmit = capturedPhoto || form.__attendancePhoto || null;
+            if (form.querySelector('[data-attendance-camera]') && !photoToSubmit) {
                 cameraStatus && (cameraStatus.textContent = 'Foto langsung dari kamera wajib diambil sebelum presensi dikirim.');
                 return;
             }
@@ -754,8 +919,8 @@
 
             try {
                 const formData = new FormData(form);
-                if (capturedPhoto) {
-                    formData.set('photo', capturedPhoto, 'bukti-presensi.jpg');
+                if (photoToSubmit) {
+                    formData.set('photo', photoToSubmit, 'bukti-presensi.jpg');
                 }
                 const response = await fetch(form.dataset.endpoint, {
                     method: 'POST',
@@ -807,6 +972,32 @@
     };
 
     const initialize = () => {
+        if (document.documentElement.dataset.attendanceCameraClickHandler !== 'true') {
+            document.documentElement.dataset.attendanceCameraClickHandler = 'true';
+            document.addEventListener('click', handleAttendanceCameraClick, true);
+        }
+
+        if (document.documentElement.dataset.attendanceCameraSubmitGuard !== 'true') {
+            document.documentElement.dataset.attendanceCameraSubmitGuard = 'true';
+            document.addEventListener('submit', (event) => {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement) || !form.matches('[data-qr-presensi-form]')) return;
+
+                const cameraStatus = form.querySelector('[data-camera-status]');
+                if (!form.__attendancePhoto || form.querySelector('[data-camera-photo-input]')?.files.length !== 1) {
+                    event.preventDefault();
+                    if (cameraStatus) cameraStatus.textContent = 'Ambil foto langsung menggunakan kamera sebelum mengirim presensi.';
+                    return;
+                }
+
+                if (form.dataset.withinRadius !== 'true') {
+                    event.preventDefault();
+                    const locationStatus = form.querySelector('[data-presensi-map] [role="status"]');
+                    if (locationStatus) locationStatus.textContent = 'Anda berada di luar radius presensi. Pindah ke lokasi kegiatan lalu perbarui GPS.';
+                }
+            }, true);
+        }
+
         initializeWithin(document.documentElement);
         new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {

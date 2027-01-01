@@ -6,7 +6,6 @@
             <div class="mb-6">
                 <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Presensi Sesi</div>
                 <h1 class="mt-3 text-3xl font-extrabold text-slate-900">{{ $session->name }}</h1>
-                <p class="mt-2 text-sm text-slate-600">{{ $session->description }}</p>
             </div>
 
             @if (session('status'))
@@ -26,13 +25,10 @@
                 </div>
             @endif
 
-            <form action="{{ $signedSubmitUrl }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+            <form action="{{ $signedSubmitUrl }}" method="POST" enctype="multipart/form-data" class="space-y-6" data-qr-presensi-form>
                 @csrf
 
-                <div>
-                    <label class="mb-2 block text-sm font-medium text-slate-700" for="photo">Foto Bukti</label>
-                    <input id="photo" name="photo" type="file" accept="image/*" required class="block w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" />
-                </div>
+                @include('presensi.partials.camera-capture')
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -57,11 +53,6 @@
                     'radiusMeters' => $session->radius ?? 500,
                 ])
 
-                <div>
-                    <label class="mb-2 block text-sm font-medium text-slate-700" for="notes">Catatan</label>
-                    <textarea id="notes" name="notes" rows="4" class="block w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">{{ old('notes') }}</textarea>
-                </div>
-
                 <div class="rounded-3xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
                     <div class="font-semibold text-slate-900">Lokasi Presensi</div>
                     <p class="mt-2">Radius presensi: {{ $session->radius ?? 500 }} meter</p>
@@ -69,7 +60,7 @@
                 </div>
 
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <button id="presensi-session-submit" type="submit" disabled class="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">Kirim Presensi</button>
+                    <button id="presensi-session-submit" type="submit" data-presensi-submit disabled class="inline-flex items-center justify-center rounded-2xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">Kirim Presensi</button>
                 </div>
             </form>
         </article>

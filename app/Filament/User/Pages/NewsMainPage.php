@@ -14,6 +14,6 @@ class NewsMainPage extends Page
     protected static ?string $slug = 'kirim-berita';
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-newspaper';
     protected static ?string $navigationLabel = 'Kirim Berita';
-    protected static string | UnitEnum | null $navigationGroup = 'User';
+    protected static string | UnitEnum | null $navigationGroup = 'Kegiatan';
     protected string $view = 'filament.user.pages.news-main';
 }

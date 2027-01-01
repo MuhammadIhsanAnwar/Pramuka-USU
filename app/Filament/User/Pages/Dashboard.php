@@ -4,10 +4,10 @@ namespace App\Filament\User\Pages;
 
 use App\Filament\Admin\Widgets\AttendanceChartWidget;
 use App\Filament\Admin\Widgets\NewsMonthlyChartWidget;
-use App\Filament\Admin\Widgets\WebsiteVisitChartWidget;
 use App\Filament\User\Widgets\UserDashboardSummaryWidget;
 use App\Filament\User\Widgets\UserPersonalAttendanceChartWidget;
 use App\Filament\User\Widgets\UserStatsOverviewWidget;
+use App\Filament\User\Widgets\UserWebsiteVisitChartWidget;
 use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
@@ -19,7 +19,7 @@ class Dashboard extends BaseDashboard
         return [
             UserDashboardSummaryWidget::class,
             UserStatsOverviewWidget::class,
-            WebsiteVisitChartWidget::class,
+            UserWebsiteVisitChartWidget::class,
             UserPersonalAttendanceChartWidget::class,
             AttendanceChartWidget::class,
             NewsMonthlyChartWidget::class,

@@ -36,7 +36,10 @@ class AttendancePage extends Page implements HasTable
         return $this->applyYearFilter(
             EventAgenda::query()
                 ->published()
-                ->with(['attendances' => fn ($query) => $query->where('user_id', Filament::auth()->id())])
+                ->with([
+                    'attendances' => fn ($query) => $query->where('user_id', Filament::auth()->id()),
+                    'presensiSessions' => fn ($query) => $query->orderBy('starts_at'),
+                ])
                 ->orderBy('starts_at'),
             'starts_at',
         );
@@ -91,8 +94,52 @@ class AttendancePage extends Page implements HasTable
     {
         return [
             TextColumn::make('name')
-                ->label('Presensi')
-                ->searchable(),
+                ->label('Nama Kegiatan')
+                ->searchable()
+                ->sortable(),
+            TextColumn::make('type')
+                ->label('Jenis Kegiatan')
+                ->formatStateUsing(fn (?string $state): string => match ($state) {
+                    'internal' => 'Internal',
+                    'external' => 'Eksternal',
+                    default => '-',
+                })
+                ->badge(),
+            TextColumn::make('organizer')
+                ->label('Penyelenggara')
+                ->placeholder('-')
+                ->wrap(),
+            TextColumn::make('location')
+                ->label('Lokasi')
+                ->placeholder('-')
+                ->wrap(),
+            TextColumn::make('sasaran')
+                ->label('Sasaran')
+                ->getStateUsing(fn (EventAgenda $record): string => $record->presensiSessions->first()?->targetTypeLabel() ?? 'Peserta Didik dan Pembina')
+                ->wrap(),
+            TextColumn::make('waktu_kegiatan')
+                ->label('Waktu Kegiatan')
+                ->getStateUsing(fn (EventAgenda $record): string => collect([
+                    $record->starts_at?->format('d/m/Y H:i'),
+                    $record->ends_at?->format('d/m/Y H:i'),
+                ])->filter()->join(' – ') ?: '-')
+                ->wrap(),
+            TextColumn::make('waktu_presensi')
+                ->label('Waktu Presensi')
+                ->getStateUsing(function (EventAgenda $record): string {
+                    $session = $record->presensiSessions->first();
+
+                    return collect([
+                        $session?->starts_at?->format('d/m/Y H:i'),
+                        $session?->ends_at?->format('d/m/Y H:i'),
+                    ])->filter()->join(' – ') ?: '-';
+                })
+                ->wrap(),
+            TextColumn::make('bukti')
+                ->label('Bukti Presensi')
+                ->getStateUsing(fn (EventAgenda $record) => $record->attendances->first()?->photoUrl)
+                ->formatStateUsing(fn (?string $url) => $url ? "<img src=\"{$url}\" style=\"height:48px;width:48px;object-fit:cover;border-radius:8px;\" />" : '-')
+                ->html(),
             BadgeColumn::make('attendances.0.status')
                 ->label('Status Presensi')
                 ->colors([
@@ -109,23 +156,6 @@ class AttendancePage extends Page implements HasTable
                     'alpha' => 'Tidak',
                     default => 'Belum Presensi',
                 }),
-            TextColumn::make('waktu_scan')
-                ->label('Waktu Scan')
-                ->getStateUsing(fn (EventAgenda $record) => $record->attendances->first()?->scanned_at)
-                ->dateTime('d F Y H:i:s'),
-            TextColumn::make('bukti')
-                ->label('Bukti')
-                ->getStateUsing(fn (EventAgenda $record) => $record->attendances->first()?->photoUrl)
-                ->formatStateUsing(fn (?string $url) => $url ? "<img src=\"{$url}\" style=\"height:48px;width:48px;object-fit:cover;border-radius:8px;\" />" : '-')
-                ->html(),
-            TextColumn::make('starts_at')
-                ->label('Mulai Presensi')
-                ->dateTime('d F Y H:i:s')
-                ->sortable(),
-            TextColumn::make('ends_at')
-                ->label('Batas Presensi')
-                ->dateTime('d F Y H:i:s')
-                ->sortable(),
         ];
     }
 
@@ -156,7 +186,7 @@ class AttendancePage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Presensi';
 
-    protected static string|UnitEnum|null $navigationGroup = 'User';
+    protected static string|UnitEnum|null $navigationGroup = 'Kegiatan';
 
     protected string $view = 'filament.user.pages.attendance';
 }

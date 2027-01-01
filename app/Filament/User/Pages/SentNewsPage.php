@@ -35,7 +35,7 @@ class SentNewsPage extends Page implements HasTable
     protected static ?string $slug = 'berita-terkirim';
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-newspaper';
     protected static ?string $navigationLabel = 'Berita Terkirim';
-    protected static string | UnitEnum | null $navigationGroup = 'User';
+    protected static string | UnitEnum | null $navigationGroup = 'Kegiatan';
     protected string $view = 'filament.user.pages.sent-news';
 
     protected function getTableQuery(): Builder | Relation

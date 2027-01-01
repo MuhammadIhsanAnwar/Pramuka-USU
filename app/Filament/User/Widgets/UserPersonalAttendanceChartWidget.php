@@ -16,7 +16,7 @@ class UserPersonalAttendanceChartWidget extends ChartWidget
 
     protected ?string $heading = 'Grafik Kehadiran Pribadi';
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 1;
 
     protected function getType(): string
     {

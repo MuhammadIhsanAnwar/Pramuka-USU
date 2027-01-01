@@ -26,7 +26,7 @@ class OutgoingLetterResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-paper-airplane';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Surat';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Surat';
 
     protected static ?string $navigationLabel = 'Surat Keluar';
 

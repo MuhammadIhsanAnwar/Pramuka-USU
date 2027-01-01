@@ -27,6 +27,8 @@ class EventAgendaResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Manajemen Kegiatan';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationLabel = 'Agenda';
 
     public static function getPluralModelLabel(): string

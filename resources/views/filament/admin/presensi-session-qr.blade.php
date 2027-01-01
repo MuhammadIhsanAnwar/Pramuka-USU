@@ -18,9 +18,11 @@
 
         <div style="display:grid;gap:.4rem;">
             <span style="color:#6b5a4c;font-size:.72rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase;">Tautan presensi</span>
-            <a href="{{ $signedUrl }}" target="_blank" rel="noopener noreferrer" style="display:block;overflow-wrap:anywhere;border:1px solid #e5d8ca;border-radius:.8rem;background:#fff;padding:.7rem .85rem;color:#5d4037;font-size:.78rem;line-height:1.5;text-decoration:none;">
-                {{ $signedUrl }}
-            </a>
+            <button type="button" data-copy-presensi-link="{{ $signedUrl }}" style="display:inline-flex;min-height:2.8rem;align-items:center;justify-content:center;gap:.55rem;border:1px solid #3e271a;border-radius:.8rem;background:#3e271a;padding:.7rem 1rem;color:#fff;font-family:inherit;font-size:.88rem;font-weight:700;line-height:1.3;cursor:pointer;">
+                <svg viewBox="0 0 20 20" aria-hidden="true" style="width:1.05rem;height:1.05rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;"><rect x="7" y="6" width="9" height="11" rx="1.5"></rect><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5A2 2 0 0 0 3 5v8a2 2 0 0 0 2 2h2"></path></svg>
+                <span>Salin Link Presensi</span>
+            </button>
+            <span data-copy-presensi-link-status role="status" aria-live="polite" style="min-height:1.2rem;color:#147443;font-size:.78rem;"></span>
         </div>
     </section>
 </div>

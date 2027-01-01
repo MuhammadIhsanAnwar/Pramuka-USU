@@ -11,12 +11,13 @@
     data-target-latitude="{{ $targetLatitude ?? '' }}"
     data-target-longitude="{{ $targetLongitude ?? '' }}"
     data-radius-meters="{{ $radiusMeters ?? 0 }}"
+    style="position:relative;z-index:0;isolation:isolate;"
 >
     <div class="presensi-location-map__canvas h-72 w-full rounded-2xl border border-slate-300" data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap lokasi presensi" style="height:min(55vh, 20rem);min-height:16rem;width:100%;"></div>
-    <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="Keterangan penanda peta">
-        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-emerald-600"></span>Lokasi presensi</span>
-        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow"></span>Lokasi GPS Anda</span>
-        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border border-blue-400 bg-blue-100"></span>Perkiraan akurasi GPS</span>
+    <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="Keterangan penanda peta" style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.25rem;color:#5f554d;font-size:.75rem;">
+        <span class="inline-flex items-center gap-2" style="display:inline-flex;align-items:center;gap:.5rem;"><span style="display:inline-block;width:.75rem;height:.75rem;flex:none;border-radius:50%;background:#059669;"></span>Lokasi presensi</span>
+        <span class="inline-flex items-center gap-2" style="display:inline-flex;align-items:center;gap:.5rem;"><span style="display:inline-block;width:.75rem;height:.75rem;flex:none;border:2px solid #fff;border-radius:50%;background:#2563eb;box-shadow:0 1px 4px rgb(15 23 42 / 35%);"></span>Lokasi GPS Anda</span>
+        <span class="inline-flex items-center gap-2" style="display:inline-flex;align-items:center;gap:.5rem;"><span style="display:inline-block;width:.75rem;height:.75rem;flex:none;border:1px solid #60a5fa;border-radius:50%;background:#dbeafe;"></span>Perkiraan akurasi GPS</span>
     </div>
     <div class="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <button

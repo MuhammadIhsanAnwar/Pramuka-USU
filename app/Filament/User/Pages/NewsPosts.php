@@ -29,7 +29,7 @@ class NewsPosts extends Page
     protected static ?string $slug = 'berita';
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-newspaper';
     protected static ?string $navigationLabel = 'Berita';
-    protected static string | UnitEnum | null $navigationGroup = 'User';
+    protected static string | UnitEnum | null $navigationGroup = 'Kegiatan';
 
     public NewsPost $newsPost;
 

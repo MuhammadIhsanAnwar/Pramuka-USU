@@ -23,6 +23,8 @@ class MemberAttendanceActivityService
             'internal' => ['attended' => 0, 'total' => 0],
             'external' => ['attended' => 0, 'total' => 0],
         ];
+        $yearStart = now()->startOfYear();
+        $nextYear = $yearStart->copy()->addYear();
 
         $userKind = $user->jenis_user?->value;
 
@@ -41,6 +43,8 @@ class MemberAttendanceActivityService
                 ->whereIn('presensi_sessions.status', ['published', 'publish', 'archived'])
                 ->whereIn('presensi_sessions.target_type', ['all', $userKind])
                 ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external', 'eksternal'])
+                ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) >= ?', [$yearStart])
+                ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) < ?', [$nextYear])
                 ->whereRaw(
                     'COALESCE(presensi_sessions.ends_at, event_agendas.ends_at, presensi_sessions.starts_at, event_agendas.starts_at) < ?',
                     [now()],
@@ -66,6 +70,8 @@ class MemberAttendanceActivityService
             ->whereNull('event_agendas.deleted_at')
             ->whereIn('event_agendas.status', ['published', 'publish', 'archived'])
             ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external', 'eksternal'])
+            ->where('event_agendas.starts_at', '>=', $yearStart)
+            ->where('event_agendas.starts_at', '<', $nextYear)
             ->whereRaw('COALESCE(event_agendas.ends_at, event_agendas.starts_at) < ?', [now()])
             ->whereNotExists(function ($query): void {
                 $query->selectRaw('1')

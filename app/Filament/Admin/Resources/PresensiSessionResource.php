@@ -145,20 +145,48 @@ class PresensiSessionResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('name')->label('Nama Presensi')->searchable()->sortable(),
-                TextColumn::make('agenda.name')->label('Agenda')->searchable()->sortable(),
+                TextColumn::make('name')->label('Nama Kegiatan')->searchable()->sortable(),
+                TextColumn::make('agenda.type')
+                    ->label('Jenis Kegiatan')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'internal' => 'Internal',
+                        'external' => 'Eksternal',
+                        default => '-',
+                    })
+                    ->badge(),
+                TextColumn::make('agenda.organizer')->label('Penyelenggara')->placeholder('-')->wrap(),
+                TextColumn::make('location')
+                    ->label('Lokasi')
+                    ->state(fn (PresensiSession $record): ?string => $record->location ?: $record->agenda?->location)
+                    ->placeholder('-')
+                    ->wrap(),
                 TextColumn::make('target_type')
                     ->label('Sasaran')
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        'pembina' => 'Pembina',
-                        'peserta_didik' => 'Peserta Didik',
-                        default => 'Keduanya',
-                    }),
-                TextColumn::make('starts_at')->label('Mulai')->dateTime('d F Y H:i')->sortable(),
-                TextColumn::make('ends_at')->label('Batas')->dateTime('d F Y H:i')->sortable(),
+                    ->state(fn (PresensiSession $record): string => $record->targetTypeLabel()),
+                TextColumn::make('waktu_kegiatan')
+                    ->label('Waktu Kegiatan')
+                    ->state(fn (PresensiSession $record): string => collect([
+                        $record->agenda?->starts_at?->format('d/m/Y H:i'),
+                        $record->agenda?->ends_at?->format('d/m/Y H:i'),
+                    ])->filter()->join(' – ') ?: '-')
+                    ->wrap(),
+                TextColumn::make('waktu_presensi')
+                    ->label('Waktu Presensi')
+                    ->state(fn (PresensiSession $record): string => collect([
+                        $record->starts_at?->format('d/m/Y H:i'),
+                        $record->ends_at?->format('d/m/Y H:i'),
+                    ])->filter()->join(' – ') ?: '-')
+                    ->wrap(),
                 BadgeColumn::make('status')
-                    ->colors(['gray' => 'draft', 'success' => 'published', 'warning' => 'archived']),
-                TextColumn::make('radius')->label('Radius'),
+                    ->label('Status Presensi')
+                    ->colors(['gray' => 'draft', 'success' => 'published', 'warning' => 'archived'])
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'draft' => 'Draf',
+                        'published' => 'Dipublikasikan',
+                        'archived' => 'Arsip',
+                        default => $state ?? '-',
+                    }),
+                TextColumn::make('radius')->label('Radius')->suffix(' m')->numeric(),
             ])
             ->actions([
                 ViewAction::make(),

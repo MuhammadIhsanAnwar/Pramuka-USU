@@ -101,6 +101,17 @@ Route::middleware(['auth', 'role:User'])->group(function (): void {
         ->name('user.notifications.read');
     Route::delete('/user/notifications/{notification}', [UserNotificationController::class, 'destroy'])
         ->name('user.notifications.destroy');
+
+    Route::prefix('user/laporan')->group(function (): void {
+        Route::get('/presensi/rekap/pdf', [ReportController::class, 'attendanceRecapPdf'])
+            ->name('reports.user_attendance_recap.pdf');
+        Route::get('/presensi/rekap/excel', [ReportController::class, 'attendanceRecapExcel'])
+            ->name('reports.user_attendance_recap.excel');
+        Route::get('/presensi/matriks/pdf', [ReportController::class, 'attendanceMatrixPdf'])
+            ->name('reports.user_attendance_matrix.pdf');
+        Route::get('/presensi/matriks/excel', [ReportController::class, 'attendanceMatrixExcel'])
+            ->name('reports.user_attendance_matrix.excel');
+    });
 });
 
 // Simple route to show current user's QR

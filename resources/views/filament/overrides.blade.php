@@ -1920,3 +1920,104 @@ html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn svg {
 }
 html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn:hover svg { color: #2f2118 !important; }
 </style>
+<style>
+/* User panel: make the table filter trigger and popover clear and easy to use. */
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > .fi-icon-btn,
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 2.75rem !important;
+  min-width: 2.75rem !important;
+  height: 2.75rem !important;
+  padding: 0 !important;
+  border: 1px solid rgba(62, 39, 26, .16) !important;
+  border-radius: .9rem !important;
+  background: #3e271a !important;
+  color: #fff !important;
+  box-shadow: 0 5px 14px rgba(62, 39, 26, .16) !important;
+  transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease !important;
+}
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > .fi-icon-btn:hover,
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button:hover {
+  transform: translateY(-1px);
+  background: #573923 !important;
+  box-shadow: 0 8px 18px rgba(62, 39, 26, .2) !important;
+}
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > .fi-icon-btn svg,
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button svg {
+  display: block !important;
+  width: 1.2rem !important;
+  height: 1.2rem !important;
+  min-width: 1.2rem !important;
+  min-height: 1.2rem !important;
+  color: currentColor !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html.fi .user-users-page .fi-ta-filters-trigger-action-ctn .fi-badge {
+  min-width: 1.15rem !important;
+  height: 1.15rem !important;
+  padding-inline: .25rem !important;
+  border: 2px solid #fff !important;
+  border-radius: 999px !important;
+  background: #c28d65 !important;
+  color: #fff !important;
+  font-size: .68rem !important;
+  line-height: 1 !important;
+}
+html.fi .user-users-page .fi-ta-filters {
+  width: min(22rem, calc(100vw - 2rem)) !important;
+  padding: 1.1rem !important;
+  border: 1px solid #eee4dc !important;
+  border-radius: 1.1rem !important;
+  background: #fff !important;
+  box-shadow: 0 18px 42px rgba(38, 26, 18, .16) !important;
+}
+html.fi .user-users-page .fi-ta-filters-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: .75rem !important;
+  margin-bottom: 1rem !important;
+}
+html.fi .user-users-page .fi-ta-filters-heading {
+  margin: 0 !important;
+  color: #3e271a !important;
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+}
+html.fi .user-users-page .fi-ta-filters-header > div { flex: 0 0 auto !important; }
+html.fi .user-users-page .fi-ta-filters-header .fi-link {
+  padding: .4rem .65rem !important;
+  border-radius: .65rem !important;
+  background: #f7f1eb !important;
+  color: #805637 !important;
+  font-size: .78rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+}
+html.fi .user-users-page .fi-ta-filters form,
+html.fi .user-users-page .fi-ta-filters .fi-fo-component-ctn {
+  gap: .9rem !important;
+}
+html.fi .user-users-page .fi-ta-filters .fi-select-input .fi-input-wrp {
+  border-color: #e7dcd3 !important;
+  border-radius: .75rem !important;
+  background: #fff !important;
+  color: #3e271a !important;
+  box-shadow: none !important;
+}
+html.fi .user-users-page .fi-ta-filters .fi-select-input .fi-input-wrp:focus-within {
+  border-color: #a97852 !important;
+  box-shadow: 0 0 0 3px rgba(169, 120, 82, .12) !important;
+}
+html.fi .user-users-page .fi-ta-filters-actions-ctn {
+  display: flex !important;
+  justify-content: flex-end !important;
+  margin-top: 1rem !important;
+}
+@media (max-width: 640px) {
+  html.fi .user-users-page .fi-ta-filters { width: min(20rem, calc(100vw - 1.5rem)) !important; }
+}
+</style>

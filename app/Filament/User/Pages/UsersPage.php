@@ -30,7 +30,7 @@ class UsersPage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Pengguna';
 
-    protected static string|UnitEnum|null $navigationGroup = 'User';
+    protected static string|UnitEnum|null $navigationGroup = 'Kegiatan';
 
     protected string $view = 'filament.user.pages.users';
 
