@@ -9,9 +9,11 @@ use App\Models\MabigusMember;
 use App\Models\NewsCategory;
 use App\Models\NewsPost;
 use App\Models\SiteSetting;
+use App\Models\User;
 use App\Services\SemanticSearchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PublicSearchTest extends TestCase
@@ -137,6 +139,105 @@ class PublicSearchTest extends TestCase
         $this->getJson(route('search', ['q' => 'a']))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('q');
+    }
+
+    public function test_user_panel_search_only_finds_the_signed_in_users_panel_content(): void
+    {
+        Role::query()->firstOrCreate(['name' => 'User', 'guard_name' => 'web']);
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $otherUser = User::factory()->create(['is_active' => true]);
+        $category = NewsCategory::query()->create([
+            'name' => 'Berita User',
+            'slug' => 'berita-user',
+            'description' => 'Berita dari panel user',
+            'is_active' => true,
+        ]);
+
+        NewsPost::query()->create([
+            'news_category_id' => $category->getKey(),
+            'author_id' => $user->getKey(),
+            'title' => 'Kata Kunci Panel Pribadi',
+            'slug' => 'kata-kunci-panel-pribadi',
+            'excerpt' => 'Isi khusus panel pribadi.',
+            'content' => 'isi pencarianpanelpribadi untuk pengujian',
+            'status' => 'draft',
+        ]);
+        NewsPost::query()->create([
+            'news_category_id' => $category->getKey(),
+            'author_id' => $otherUser->getKey(),
+            'title' => 'Konten Rahasia Pengguna Lain',
+            'slug' => 'konten-rahasia-pengguna-lain',
+            'excerpt' => 'Tidak boleh tampil di hasil pengguna ini.',
+            'content' => 'isi pencarianpanelpribadi hanya bagi pengguna lain',
+            'status' => 'draft',
+        ]);
+
+        $response = $this->actingAs($user)
+            ->getJson(route('user.search', ['q' => 'pencarianpanelpribadi']))
+            ->assertOk();
+
+        $titles = collect($response->json('results'))->pluck('title');
+        $this->assertTrue($titles->contains('Kata Kunci Panel Pribadi'));
+        $this->assertFalse($titles->contains('Konten Rahasia Pengguna Lain'));
+        $this->assertSame(route('filament.user.pages.berita-terkirim'), $response->json('results.0.url'));
+    }
+
+    public function test_admin_panel_search_includes_drafts_while_public_search_does_not(): void
+    {
+        Role::query()->firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole('Admin');
+        $category = NewsCategory::query()->create([
+            'name' => 'Internal',
+            'slug' => 'internal',
+            'description' => 'Konten internal admin',
+            'is_active' => true,
+        ]);
+        NewsPost::query()->create([
+            'news_category_id' => $category->getKey(),
+            'author_id' => $admin->getKey(),
+            'title' => 'Draf Panel Admin PrivateToken',
+            'slug' => 'draf-panel-admin-privatetoken',
+            'excerpt' => 'Draf hanya untuk pengelolaan admin.',
+            'content' => 'adminPrivateToken konten internal',
+            'status' => 'draft',
+        ]);
+
+        $this->getJson(route('search', ['q' => 'adminPrivateToken']))
+            ->assertOk()
+            ->assertJsonPath('total', 0);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.search', ['q' => 'adminPrivateToken']))
+            ->assertOk()
+            ->assertJsonPath('results.0.title', 'Draf Panel Admin PrivateToken')
+            ->assertJsonPath('results.0.url', route('filament.admin.resources.news-posts.index'));
+    }
+
+    public function test_panel_navbars_show_only_the_search_for_admins(): void
+    {
+        Role::query()->firstOrCreate(['name' => 'User', 'guard_name' => 'web']);
+        Role::query()->firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+
+        $user = User::factory()->create([
+            'jenis_user' => 'peserta_didik',
+            'is_active' => true,
+        ]);
+        $user->assignRole('User');
+        $this->actingAs($user)
+            ->get(route('filament.user.pages.dashboard'))
+            ->assertOk()
+            ->assertSee('data-panel-search-open', false)
+            ->assertSee('data-notification-toggle', false);
+
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole('Admin');
+        $this->actingAs($admin)
+            ->get(route('filament.admin.pages.dashboard'))
+            ->assertOk()
+            ->assertSee('data-panel-search-open', false)
+            ->assertDontSee('data-notification-toggle', false);
     }
 
     public function test_long_search_text_chunking_finishes_with_a_bounded_final_chunk(): void

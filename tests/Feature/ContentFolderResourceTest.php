@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Enums\UserKind;
 use App\Filament\Admin\Resources\ArchiveFolderResource\Pages\CreateArchiveFolder;
 use App\Filament\Admin\Resources\ArchiveFolderResource\Pages\EditArchiveFolder;
 use App\Filament\Admin\Resources\GalleryFolderResource\Pages\ListGalleryFolders;
@@ -11,10 +12,12 @@ use App\Models\ArchiveFolder;
 use App\Models\Gallery;
 use App\Models\GalleryFolder;
 use App\Models\User;
+use App\Notifications\AdminContentCreated;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -42,7 +45,10 @@ class ContentFolderResourceTest extends TestCase
 
     public function test_admin_can_create_an_archive_folder_with_multiple_files(): void
     {
+        Notification::fake();
         Storage::fake('public_storage');
+        $student = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
 
         Livewire::test(CreateArchiveFolder::class)
             ->fillForm([
@@ -51,6 +57,9 @@ class ContentFolderResourceTest extends TestCase
             ])
             ->call('create')
             ->assertHasNoFormErrors();
+
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
 
         $folder = ArchiveFolder::query()->where('name', 'Laporan Kegiatan')->firstOrFail();
 
@@ -76,7 +85,10 @@ class ContentFolderResourceTest extends TestCase
 
     public function test_admin_can_upload_multiple_photos_directly_into_a_gallery_folder(): void
     {
+        Notification::fake();
         Storage::fake('public_storage');
+        $student = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
 
         $folder = GalleryFolder::query()->create([
             'name' => 'Perkemahan',
@@ -92,6 +104,9 @@ class ContentFolderResourceTest extends TestCase
                 'description' => 'Foto kegiatan api unggun.',
             ])
             ->assertHasNoFormErrors();
+
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
 
         $images = Gallery::query()->where('gallery_folder_id', $folder->id)->get();
 
@@ -119,7 +134,10 @@ class ContentFolderResourceTest extends TestCase
 
     public function test_admin_can_upload_a_gallery_resource_photo_into_its_named_folder(): void
     {
+        Notification::fake();
         Storage::fake('public_storage');
+        $student = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
 
         Livewire::test(CreateGallery::class)
             ->fillForm([
@@ -130,6 +148,9 @@ class ContentFolderResourceTest extends TestCase
             ])
             ->call('create')
             ->assertHasNoFormErrors();
+
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
 
         $image = Gallery::query()->where('title', 'Api Unggun')->firstOrFail();
 

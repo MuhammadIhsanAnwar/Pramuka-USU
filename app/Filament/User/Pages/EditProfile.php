@@ -409,10 +409,9 @@ class EditProfile extends BaseEditProfile
                                     Select::make('data.tingkatan')->label('Tingkatan')->options(['KPD' => 'KPD', 'KPL' => 'KPL', 'KMD' => 'KMD', 'KML' => 'KML', 'Calon Pandega' => 'Calon Pandega', 'Pandega' => 'Pandega', 'Calon Penegak' => 'Calon Penegak', 'Penegak Bantara' => 'Penegak Bantara', 'Penegak Laksana' => 'Penegak Laksana'])->required(fn (): bool => $this->activeProfileTab === 'data-pramuka'),
                                     FileUpload::make('data.kta_path')
                                         ->label('KTA Pramuka')
-                                        ->helperText('Unggah gambar KTA, maksimal 5 MB. File disimpan otomatis ke folder KTA sesuai nama akun Anda.')
+                                        ->helperText('Opsional. Jika diunggah, gunakan gambar KTA maksimal 5 MB. File disimpan otomatis ke folder KTA sesuai nama akun Anda.')
                                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                                         ->maxSize(5120)
-                                        ->markAsRequired(fn (): bool => $this->activeProfileTab === 'data-pramuka')
                                         ->disk('public_storage')
                                         ->directory('kta')
                                         ->visibility('public')
@@ -737,6 +736,10 @@ class EditProfile extends BaseEditProfile
             $allData['avatar_path'] = data_get($state, 'data.avatar_path')
                 ?? data_get($state, 'avatar_path')
                 ?? $user->getAttribute('avatar_path');
+        }
+
+        if ($section === 'Data Pramuka' && blank($allData['kta_path'] ?? null)) {
+            $allData['kta_path'] = $user->getAttribute('kta_path');
         }
 
         $allowed = $map[$section];
@@ -1088,7 +1091,7 @@ class EditProfile extends BaseEditProfile
                     'nama_omantaru' => ['required', 'string', 'max:255'],
                     'golongan' => ['required', 'string'],
                     'tingkatan' => ['required', 'string'],
-                    'kta_path' => ['required', 'string', 'max:2048'],
+                    'kta_path' => ['nullable', 'string', 'max:2048'],
                 ];
                 break;
         }

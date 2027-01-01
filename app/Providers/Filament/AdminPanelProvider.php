@@ -6,7 +6,6 @@ use App\Filament\Admin\Pages\EditProfile;
 use App\Http\Middleware\RedirectFilamentToLogin;
 use Filament\Actions\Action;
 use Filament\Enums\UserMenuPosition;
-use Filament\Facades\Filament;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -51,9 +50,12 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
-            ->renderHook('panels::topbar.start', fn() => view('filament.admin.topbar-brand'))
-            ->renderHook('panels::styles.after', fn() => view('filament.overrides'))
-            ->renderHook('panels::scripts.after', fn() => view('filament.overrides-js'))
+            ->renderHook('panels::topbar.start', fn () => view('filament.admin.topbar-brand'))
+            ->renderHook('panels::user-menu.before', fn () => view('filament.shared.topbar-actions', [
+                'scope' => 'admin',
+            ]))
+            ->renderHook('panels::styles.after', fn () => view('filament.overrides'))
+            ->renderHook('panels::scripts.after', fn () => view('filament.overrides-js'))
             ->colors([
                 'primary' => Color::hex('#3E271A'),
                 'warning' => Color::hex('#C9A227'),

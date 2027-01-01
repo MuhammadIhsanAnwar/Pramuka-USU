@@ -3,7 +3,6 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Enums\UserKind;
-use App\Filament\Admin\Resources\Concerns\HasEmailNotificationFields;
 use App\Filament\Admin\Resources\HeregistrationCampaignResource\Pages;
 use App\Models\HeregistrationCampaign;
 use App\Models\User;
@@ -29,8 +28,6 @@ use UnitEnum;
 
 class HeregistrationCampaignResource extends Resource
 {
-    use HasEmailNotificationFields;
-
     protected static ?string $model = HeregistrationCampaign::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
@@ -104,7 +101,6 @@ class HeregistrationCampaignResource extends Resource
                     ->required(fn (Get $get): bool => ! $get('target_all'))
                     ->helperText(fn (Get $get): string => 'Pilih satu atau beberapa akun '.self::targetTypeLabel($get('target_type')).' yang menjadi sasaran.')
                     ->columnSpanFull(),
-                ...static::emailNotificationFields(),
             ]);
     }
 

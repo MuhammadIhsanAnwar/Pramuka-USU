@@ -210,15 +210,25 @@
                 try {
                     const url = new URL(root.dataset.placeSearchUrl, window.location.origin);
                     url.searchParams.set('q', query);
-                    const response = await fetch(url, {
+                    let response = await fetch(url, {
                         headers: { Accept: 'application/json' },
                         credentials: 'same-origin',
                     });
-                    const payload = await response.json();
+                    let payload = await response.json();
 
                     if (payload.status === 'rate_limited') {
-                        status.textContent = 'Pencarian baru saja dilakukan. Tunggu sebentar lalu coba lagi.';
-                        return;
+                        status.textContent = 'Sedang menunggu giliran pencarian…';
+                        await new Promise((resolve) => window.setTimeout(resolve, 1100));
+                        response = await fetch(url, {
+                            headers: { Accept: 'application/json' },
+                            credentials: 'same-origin',
+                        });
+                        payload = await response.json();
+
+                        if (payload.status === 'rate_limited') {
+                            status.textContent = 'Pencarian sedang sibuk. Tunggu sebentar lalu coba lagi.';
+                            return;
+                        }
                     }
 
                     if (!response.ok || payload.status === 'unavailable') {

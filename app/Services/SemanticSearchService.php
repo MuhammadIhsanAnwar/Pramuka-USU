@@ -4,16 +4,21 @@ namespace App\Services;
 
 use App\Enums\UserKind;
 use App\Models\ArchiveFolder;
+use App\Models\ArchiveLink;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
+use App\Models\GalleryFolder;
 use App\Models\GoogleForm;
+use App\Models\HeregistrationCampaign;
 use App\Models\HistoryPage;
+use App\Models\IncomingLetter;
 use App\Models\MabigusMember;
 use App\Models\NewsPost;
+use App\Models\OutgoingLetter;
+use App\Models\PresensiSession;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,9 +30,15 @@ class SemanticSearchService
 
     private const AUTHENTICATED_CONTENT_GRAPH = 'urn:pramuka:authenticated-content';
 
-    private const DOCUMENT_CACHE_KEY = 'public.semantic-search.documents.v2';
+    private const ADMIN_CONTENT_GRAPH = 'urn:pramuka:admin-content';
 
-    private const GRAPH_HASH_CACHE_KEY = 'public.semantic-search.graph-hash.v2';
+    private const USER_CONTENT_GRAPH_PREFIX = 'urn:pramuka:user-content:';
+
+    private const DOCUMENT_CACHE_KEY = 'semantic-search.documents.v3';
+
+    private const GRAPH_HASH_CACHE_KEY = 'semantic-search.graph-hash.v3';
+
+    private const CACHE_VERSION_KEY = 'semantic-search.cache-version.v3';
 
     private const SEARCH_LIMIT = 24;
 
@@ -57,7 +68,7 @@ class SemanticSearchService
     /**
      * @return array<int, array{title: string, section: string, excerpt: string, url: string}>
      */
-    public function search(string $query): array
+    public function search(string $query, string $scope = 'public', ?User $user = null): array
     {
         $query = trim($query);
         $queryTerms = $this->queryTerms($query);
@@ -66,36 +77,300 @@ class SemanticSearchService
             return [];
         }
 
-        $canSeeArchives = Auth::check();
-        $documents = $this->documents($canSeeArchives);
-        $driver = DB::connection()->getDriverName();
-
-        $matches = in_array($driver, ['mysql', 'mariadb'], true)
-            ? $this->querySparqlStore(
-                $documents,
-                $queryTerms,
-                $canSeeArchives ? self::AUTHENTICATED_CONTENT_GRAPH : self::PUBLIC_CONTENT_GRAPH,
-            )
-            : $this->queryLocalGraph($documents, $queryTerms);
-
-        $queryWords = $this->queryWords($query);
-        $scored = [];
-
-        foreach ($matches as $document) {
-            $scored[] = [
-                'score' => $this->scoreDocument($document, $query, $queryWords, $queryTerms),
-                'result' => [
-                    'title' => $document['title'],
-                    'section' => $document['section'],
-                    'excerpt' => $document['snippet'],
-                    'url' => $document['url'],
-                ],
-            ];
+        if (! in_array($scope, ['public', 'user', 'admin'], true)) {
+            throw new RuntimeException('The semantic search scope is invalid.');
         }
 
-        usort($scored, static fn (array $left, array $right): int => $right['score'] <=> $left['score']);
+        if ($scope === 'user' && $user === null) {
+            return [];
+        }
 
-        return array_slice(array_column($scored, 'result'), 0, self::SEARCH_LIMIT);
+        $normalizedQuery = Str::lower(preg_replace('/\s+/u', ' ', $query) ?? $query);
+        $version = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+        $userKey = $scope === 'user' ? (string) $user?->getKey() : '';
+        $resultCacheKey = 'semantic-search.results.v3.'.hash('sha256', $version.'|'.$scope.'|'.$userKey.'|'.$normalizedQuery);
+
+        return Cache::remember($resultCacheKey, now()->addMinute(), function () use ($query, $queryTerms, $scope, $user): array {
+            $documents = $this->documentsForScope($scope, $user);
+            $graph = match ($scope) {
+                'admin' => self::ADMIN_CONTENT_GRAPH,
+                'user' => self::USER_CONTENT_GRAPH_PREFIX.hash('sha256', (string) $user?->getKey()),
+                default => self::PUBLIC_CONTENT_GRAPH,
+            };
+
+            try {
+                $driver = DB::connection()->getDriverName();
+                $matches = in_array($driver, ['mysql', 'mariadb'], true)
+                    ? $this->querySparqlStore($documents, $queryTerms, $graph)
+                    : $this->queryLocalGraph($documents, $queryTerms);
+            } catch (\Throwable $exception) {
+                logger()->warning('Semantic SPARQL search fell back to the local index.', [
+                    'scope' => $scope,
+                    'exception' => $exception::class,
+                ]);
+                $matches = $this->queryLocalGraph($documents, $queryTerms);
+            }
+
+            $queryWords = $this->queryWords($query);
+            $scored = [];
+
+            foreach ($matches as $document) {
+                $scored[] = [
+                    'score' => $this->scoreDocument($document, $query, $queryWords, $queryTerms),
+                    'result' => [
+                        'title' => $document['title'],
+                        'section' => $document['section'],
+                        'excerpt' => $document['snippet'],
+                        'url' => $document['url'],
+                    ],
+                ];
+            }
+
+            usort($scored, static fn (array $left, array $right): int => $right['score'] <=> $left['score']);
+
+            return array_slice(array_column($scored, 'result'), 0, self::SEARCH_LIMIT);
+        });
+    }
+
+    /**
+     * @return array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>
+     */
+    private function documentsForScope(string $scope, ?User $user): array
+    {
+        $version = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+        $userKey = $scope === 'user' ? (string) $user?->getKey() : '';
+        $cacheKey = 'semantic-search.scoped-documents.v3.'.hash('sha256', $version.'|'.$scope.'|'.$userKey);
+
+        return Cache::remember($cacheKey, now()->addMinute(), function () use ($scope, $user): array {
+            return match ($scope) {
+                'user' => $this->buildUserDocuments($user),
+                'admin' => $this->buildAdminDocuments(),
+                default => $this->documents(false),
+            };
+        });
+    }
+
+    /**
+     * @return array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>
+     */
+    private function buildUserDocuments(?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        $documents = [];
+        $newsPosts = NewsPost::query()
+            ->where('author_id', $user->getKey())
+            ->with('category:id,name')
+            ->get(['id', 'news_category_id', 'title', 'excerpt', 'content', 'status', 'published_at']);
+
+        foreach ($newsPosts as $post) {
+            $documents[] = $this->makeDocument(
+                'user-news:'.$user->getKey().':'.$post->getKey(),
+                'https://schema.org/NewsArticle',
+                'Berita terkirim',
+                $post->title,
+                route('filament.user.pages.berita-terkirim'),
+                [$post->category?->name, $post->status, $post->published_at?->translatedFormat('d F Y'), $post->excerpt, $post->content],
+            );
+        }
+
+        $agendas = EventAgenda::query()
+            ->published()
+            ->orderByDesc('starts_at')
+            ->get(['id', 'name', 'location', 'type', 'organizer', 'description', 'starts_at', 'ends_at']);
+
+        foreach ($agendas as $agenda) {
+            $content = [$agenda->location, $agenda->type, $agenda->organizer, $agenda->description, $agenda->starts_at?->translatedFormat('d F Y H:i')];
+            $documents[] = $this->makeDocument(
+                'user-agenda:'.$agenda->getKey(),
+                'https://schema.org/Event',
+                'Agenda',
+                $agenda->name,
+                route('filament.user.pages.agenda'),
+                $content,
+            );
+            $documents[] = $this->makeDocument(
+                'user-presensi:'.$agenda->getKey(),
+                'https://schema.org/Event',
+                'Presensi',
+                $agenda->name,
+                route('filament.user.pages.presensi'),
+                $content,
+            );
+        }
+
+        $targetType = $user->jenis_user?->value;
+        if (in_array($targetType, [UserKind::PesertaDidik->value, UserKind::Pembina->value], true)) {
+            $campaigns = HeregistrationCampaign::query()
+                ->where('opens_at', '<=', now())
+                ->where('deadline_at', '>=', now())
+                ->where('target_type', $targetType)
+                ->whereHas('targetUsers', fn ($query) => $query->whereKey($user->getKey()))
+                ->whereDoesntHave('submissions', fn ($query) => $query->where('user_id', $user->getKey()))
+                ->get(['id', 'name', 'opens_at', 'deadline_at', 'target_type']);
+
+            foreach ($campaigns as $campaign) {
+                $documents[] = $this->makeDocument(
+                    'user-heregistration:'.$user->getKey().':'.$campaign->getKey(),
+                    'https://schema.org/Event',
+                    'Heregistrasi',
+                    $campaign->name,
+                    route('filament.user.pages.heregistrasi'),
+                    [$campaign->opens_at?->translatedFormat('d F Y H:i'), $campaign->deadline_at?->translatedFormat('d F Y H:i'), $campaign->targetTypeLabel()],
+                );
+            }
+        }
+
+        $incomingLetters = IncomingLetter::query()->orderByDesc('letter_date')->get();
+        foreach ($incomingLetters as $letter) {
+            $documents[] = $this->makeDocument(
+                'user-incoming-letter:'.$letter->getKey(),
+                'https://schema.org/Message',
+                'Surat masuk',
+                $letter->subject,
+                route('filament.user.pages.surat-masuk'),
+                [$letter->sender, $letter->letter_number, $letter->classification, $letter->follow_up, $letter->letter_date?->translatedFormat('d F Y')],
+            );
+        }
+
+        $outgoingLetters = OutgoingLetter::query()
+            ->accessibleBy($user)
+            ->orderByDesc('issued_at')
+            ->get();
+        foreach ($outgoingLetters as $letter) {
+            $documents[] = $this->makeDocument(
+                'user-outgoing-letter:'.$letter->getKey(),
+                'https://schema.org/Message',
+                'Surat keluar',
+                $letter->letter_type === 'surat_keputusan' ? ($letter->about ?? $letter->number) : ($letter->subject ?? $letter->number),
+                route('filament.user.pages.surat-keluar'),
+                [$letter->number, $letter->classification, $letter->attachment, $letter->destination, $letter->notes, $letter->issued_at?->translatedFormat('d F Y')],
+            );
+        }
+
+        return $documents;
+    }
+
+    /**
+     * @return array<int, array{id: string, subject: string, type: string, section: string, title: string, snippet: string, url: string, search_text: string}>
+     */
+    private function buildAdminDocuments(): array
+    {
+        $documents = collect($this->documents(true))
+            ->filter(fn (array $document): bool => in_array($document['section'], ['Berita', 'Agenda', 'Forms', 'Galeri', 'Arsip'], true))
+            ->keyBy('id');
+
+        foreach (NewsPost::query()->with('category:id,name')->get(['id', 'news_category_id', 'title', 'excerpt', 'content', 'status', 'published_at']) as $post) {
+            $document = $this->makeDocument(
+                'admin-news:'.$post->getKey(),
+                'https://schema.org/NewsArticle',
+                'Berita',
+                $post->title,
+                route('filament.admin.resources.news-posts.index'),
+                [$post->category?->name, $post->status, $post->published_at?->translatedFormat('d F Y'), $post->excerpt, $post->content],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (EventAgenda::query()->get(['id', 'name', 'location', 'type', 'organizer', 'description', 'status', 'starts_at', 'ends_at']) as $agenda) {
+            $document = $this->makeDocument(
+                'admin-agenda:'.$agenda->getKey(),
+                'https://schema.org/Event',
+                'Agenda',
+                $agenda->name,
+                route('filament.admin.resources.event-agendas.index'),
+                [$agenda->location, $agenda->type, $agenda->organizer, $agenda->status, $agenda->description, $agenda->starts_at?->translatedFormat('d F Y H:i'), $agenda->ends_at?->translatedFormat('d F Y H:i')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (PresensiSession::query()->with('agenda:id,name')->get(['id', 'event_agenda_id', 'name', 'description', 'location', 'status', 'starts_at', 'ends_at']) as $session) {
+            $document = $this->makeDocument(
+                'admin-presensi:'.$session->getKey(),
+                'https://schema.org/Event',
+                'Presensi',
+                $session->name ?? $session->agenda?->name ?? 'Jadwal presensi',
+                route('filament.admin.resources.presensi-sessions.index'),
+                [$session->agenda?->name, $session->description, $session->location, $session->status, $session->starts_at?->translatedFormat('d F Y H:i'), $session->ends_at?->translatedFormat('d F Y H:i')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (HeregistrationCampaign::query()->get(['id', 'name', 'opens_at', 'deadline_at', 'target_type']) as $campaign) {
+            $document = $this->makeDocument(
+                'admin-heregistration:'.$campaign->getKey(),
+                'https://schema.org/Event',
+                'Heregistrasi',
+                $campaign->name,
+                route('filament.admin.resources.heregistration-campaigns.index'),
+                [$campaign->targetTypeLabel(), $campaign->opens_at?->translatedFormat('d F Y H:i'), $campaign->deadline_at?->translatedFormat('d F Y H:i')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (GoogleForm::query()->get(['id', 'name', 'description', 'starts_at', 'ends_at', 'is_active']) as $form) {
+            $document = $this->makeDocument(
+                'admin-form:'.$form->getKey(),
+                'https://schema.org/Form',
+                'Forms',
+                $form->name,
+                route('filament.admin.resources.google-forms.index'),
+                [$form->description, $form->is_active ? 'aktif' : 'nonaktif', $form->starts_at?->translatedFormat('d F Y H:i'), $form->ends_at?->translatedFormat('d F Y H:i')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (GalleryFolder::query()->with('images:id,gallery_folder_id,title,album,description')->get(['id', 'name', 'description']) as $folder) {
+            $document = $this->makeDocument(
+                'admin-gallery-folder:'.$folder->getKey(),
+                'https://schema.org/ImageGallery',
+                'Galeri',
+                $folder->name,
+                route('filament.admin.resources.gallery-folders.index'),
+                [$folder->description, $folder->images->pluck('title')->all()],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (ArchiveLink::query()->with('folder:id,name')->get(['id', 'archive_folder_id', 'title', 'description']) as $link) {
+            $document = $this->makeDocument(
+                'admin-archive-link:'.$link->getKey(),
+                'https://schema.org/DigitalDocument',
+                'Arsip',
+                $link->title,
+                route('filament.admin.resources.archive-links.index'),
+                [$link->folder?->name, $link->description],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (IncomingLetter::query()->get() as $letter) {
+            $document = $this->makeDocument(
+                'admin-incoming-letter:'.$letter->getKey(),
+                'https://schema.org/Message',
+                'Surat masuk',
+                $letter->subject,
+                route('filament.admin.resources.incoming-letters.index'),
+                [$letter->sender, $letter->letter_number, $letter->classification, $letter->attachment, $letter->follow_up, $letter->letter_date?->translatedFormat('d F Y')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (OutgoingLetter::query()->get() as $letter) {
+            $document = $this->makeDocument(
+                'admin-outgoing-letter:'.$letter->getKey(),
+                'https://schema.org/Message',
+                'Surat keluar',
+                $letter->letter_type === 'surat_keputusan' ? ($letter->about ?? $letter->number) : ($letter->subject ?? $letter->number),
+                route('filament.admin.resources.outgoing-letters.index'),
+                [$letter->number, $letter->classification, $letter->attachment, $letter->destination, $letter->notes, $letter->issued_at?->translatedFormat('d F Y')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        return $documents->values()->all();
     }
 
     /**
@@ -103,13 +378,19 @@ class SemanticSearchService
      */
     private function documents(bool $includeArchives): array
     {
-        $cacheKey = self::DOCUMENT_CACHE_KEY.($includeArchives ? '.authenticated' : '.public');
+        $version = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+        $cacheKey = self::DOCUMENT_CACHE_KEY.'.'.$version.($includeArchives ? '.authenticated' : '.public');
 
         return Cache::remember(
             $cacheKey,
             now()->addMinutes(3),
             fn (): array => $this->buildDocuments($includeArchives),
         );
+    }
+
+    public function invalidate(): void
+    {
+        Cache::put(self::CACHE_VERSION_KEY, (int) Cache::get(self::CACHE_VERSION_KEY, 1) + 1, now()->addYear());
     }
 
     /**
@@ -591,14 +872,10 @@ class SemanticSearchService
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX schema: <https://schema.org/>
 PREFIX ps: <urn:pramuka:search#>
-SELECT DISTINCT ?subject ?section ?title ?snippet ?url
+SELECT DISTINCT ?subject
 FROM <%s>
 WHERE {
     ?subject rdf:type schema:CreativeWork ;
-        schema:name ?title ;
-        schema:description ?snippet ;
-        schema:url ?url ;
-        ps:section ?section ;
         ps:token ?token .
     VALUES ?token { %s }
 }

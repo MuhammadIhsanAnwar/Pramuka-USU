@@ -6,13 +6,19 @@ use App\Enums\RoleName;
 use App\Enums\UserKind;
 use App\Filament\Admin\Resources\EventAgendaResource\Pages\CreateEventAgenda;
 use App\Filament\Admin\Resources\HeregistrationCampaignResource\Pages\CreateHeregistrationCampaign;
+use App\Filament\Admin\Resources\NewsPostResource\Pages\CreateNewsPost;
 use App\Filament\Admin\Resources\PresensiSessionResource\Pages\CreatePresensiSession;
 use App\Models\EventAgenda;
+use App\Models\NewsCategory;
 use App\Models\User;
 use App\Notifications\AdminContentCreated;
+use App\Services\EmailNotificationService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -42,17 +48,43 @@ class AdminCreationEmailNotificationsTest extends TestCase
         $notification = new AdminContentCreated('Agenda', 'Latihan Mingguan', [
             'Lokasi: Sekretariat',
         ]);
-        $recipient = new \stdClass;
+        $recipient = User::factory()->make(['email' => 'member@example.test']);
         $mail = $notification->toMail($recipient);
 
-        $this->assertSame(['mail'], $notification->via($recipient));
+        $this->assertSame(['database', 'mail'], $notification->via($recipient));
         $this->assertSame('Agenda baru - Pramuka USU', $mail->subject);
         $this->assertContains('Nama: Latihan Mingguan', $mail->introLines);
         $this->assertContains('Lokasi: Sekretariat', $mail->introLines);
         $this->assertSame(route('home'), $mail->actionUrl);
+        $this->assertSame('Latihan Mingguan', $notification->toArray($recipient)['body']);
     }
 
-    public function test_admin_can_email_selected_user_group_after_creating_an_agenda(): void
+    public function test_member_notifications_are_saved_for_the_bell_and_have_a_mail_channel(): void
+    {
+        Mail::fake();
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $pembina = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+
+        app(EmailNotificationService::class)->notifyMembers(
+            'Agenda',
+            'Latihan Mingguan',
+            ['Lokasi: Sekretariat'],
+            route('agenda.index'),
+        );
+
+        $this->assertDatabaseCount('notifications', 2);
+        $this->assertSame('Latihan Mingguan', $student->notifications()->firstOrFail()->data['body']);
+        $this->assertSame(route('agenda.index'), $pembina->notifications()->firstOrFail()->data['url']);
+        $this->assertSame(['database', 'mail'], (new AdminContentCreated('Agenda', 'Latihan Mingguan'))->via($student));
+    }
+
+    public function test_new_agendas_notify_active_students_and_pembina_by_email_and_in_app(): void
     {
         Notification::fake();
 
@@ -64,6 +96,14 @@ class AdminCreationEmailNotificationsTest extends TestCase
             'jenis_user' => UserKind::PesertaDidik->value,
             'is_active' => true,
         ]);
+        $inactivePembina = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => false,
+        ]);
+        $alumni = User::factory()->create([
+            'jenis_user' => UserKind::Purna->value,
+            'is_active' => true,
+        ]);
 
         Livewire::test(CreateEventAgenda::class)
             ->fillForm([
@@ -72,18 +112,65 @@ class AdminCreationEmailNotificationsTest extends TestCase
                 'type' => 'internal',
                 'status' => 'published',
                 'starts_at' => now()->addDay()->format('Y-m-d H:i:s'),
-                'notification_audience' => 'pembina',
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         Notification::assertSentTo($pembina, AdminContentCreated::class);
-        Notification::assertNotSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertNotSentTo($inactivePembina, AdminContentCreated::class);
+        Notification::assertNotSentTo($alumni, AdminContentCreated::class);
     }
 
-    public function test_agenda_creation_does_not_email_users_when_no_audience_is_selected(): void
+    public function test_new_news_notifies_active_students_and_pembina(): void
     {
         Notification::fake();
+        Storage::fake('public');
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $pembina = User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'is_active' => true,
+        ]);
+        $category = NewsCategory::query()->create([
+            'name' => 'Kegiatan',
+            'slug' => 'kegiatan',
+            'description' => 'Berita kegiatan',
+            'is_active' => true,
+        ]);
+
+        Livewire::test(CreateNewsPost::class)
+            ->fillForm([
+                'news_category_id' => $category->getKey(),
+                'title' => 'Berita Latihan Mingguan',
+                'status' => 'draft',
+                'thumbnail_path' => UploadedFile::fake()->image('latihan.jpg'),
+                'excerpt' => 'Latihan anggota.',
+                'content' => '<p>Latihan Pramuka mingguan.</p>',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
+    }
+
+    public function test_presensi_session_create_page_uses_the_short_title(): void
+    {
+        Livewire::test(CreatePresensiSession::class)
+            ->assertSee('Buat Presensi')
+            ->assertDontSee('Buat Presensi Session');
+    }
+
+    public function test_new_draft_agendas_still_notify_active_members(): void
+    {
+        Notification::fake();
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
 
         Livewire::test(CreateEventAgenda::class)
             ->fillForm([
@@ -96,10 +183,10 @@ class AdminCreationEmailNotificationsTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        Notification::assertNothingSent();
+        Notification::assertSentTo($student, AdminContentCreated::class);
     }
 
-    public function test_admin_can_email_selected_users_after_creating_a_presensi_session(): void
+    public function test_new_presensi_sessions_notify_active_students_and_pembina(): void
     {
         Notification::fake();
 
@@ -110,10 +197,14 @@ class AdminCreationEmailNotificationsTest extends TestCase
             'status' => 'published',
         ]);
         $recipient = User::factory()->create([
-            'jenis_user' => UserKind::Purna->value,
+            'jenis_user' => UserKind::Pembina->value,
             'is_active' => true,
         ]);
-        $unselectedRecipient = User::factory()->create([
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $alumni = User::factory()->create([
             'jenis_user' => UserKind::Purna->value,
             'is_active' => true,
         ]);
@@ -129,17 +220,16 @@ class AdminCreationEmailNotificationsTest extends TestCase
                 'starts_at' => now()->addDay()->format('Y-m-d H:i:s'),
                 'ends_at' => now()->addDay()->addHours(3)->format('Y-m-d H:i:s'),
                 'status' => 'published',
-                'notification_audience' => 'specific',
-                'notification_user_ids' => [$recipient->getKey()],
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         Notification::assertSentTo($recipient, AdminContentCreated::class);
-        Notification::assertNotSentTo($unselectedRecipient, AdminContentCreated::class);
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertNotSentTo($alumni, AdminContentCreated::class);
     }
 
-    public function test_heregistration_email_recipients_can_differ_from_target_students(): void
+    public function test_new_heregistration_notifies_members_beyond_its_target_group(): void
     {
         Notification::fake();
 
@@ -155,6 +245,10 @@ class AdminCreationEmailNotificationsTest extends TestCase
             'jenis_user' => UserKind::Pembina->value,
             'is_active' => true,
         ]);
+        $alumni = User::factory()->create([
+            'jenis_user' => UserKind::Purna->value,
+            'is_active' => true,
+        ]);
 
         Livewire::test(CreateHeregistrationCampaign::class)
             ->fillForm([
@@ -163,14 +257,13 @@ class AdminCreationEmailNotificationsTest extends TestCase
                 'deadline_at' => now()->addDays(14)->format('Y-m-d H:i:s'),
                 'target_all' => false,
                 'target_user_ids' => [$student->getKey()],
-                'notification_audience' => 'specific',
-                'notification_user_ids' => [$emailRecipient->getKey()],
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         Notification::assertSentTo($emailRecipient, AdminContentCreated::class);
-        Notification::assertNotSentTo($otherPembina, AdminContentCreated::class);
-        Notification::assertNotSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($otherPembina, AdminContentCreated::class);
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertNotSentTo($alumni, AdminContentCreated::class);
     }
 }

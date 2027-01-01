@@ -2,12 +2,9 @@
 
 namespace App\Filament\Admin\Resources\IncomingLetterResource\Pages;
 
-use App\Enums\UserKind;
 use App\Filament\Admin\Resources\IncomingLetterResource;
-use App\Models\User;
-use App\Notifications\IncomingLetterAdded;
+use App\Services\EmailNotificationService;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Facades\Notification;
 
 class CreateIncomingLetter extends CreateRecord
 {
@@ -15,16 +12,16 @@ class CreateIncomingLetter extends CreateRecord
 
     protected function afterCreate(): void
     {
-        $recipients = User::query()
-            ->active()
-            ->whereIn('jenis_user', [
-                UserKind::PesertaDidik->value,
-                UserKind::Pembina->value,
-            ])
-            ->whereNotNull('email')
-            ->where('email', '!=', '')
-            ->get();
+        $letter = $this->record;
 
-        Notification::send($recipients, new IncomingLetterAdded($this->record));
+        app(EmailNotificationService::class)->notifyMembers(
+            'Surat masuk',
+            $letter->subject,
+            [
+                'Nomor: '.$letter->letter_number,
+                'Asal surat: '.$letter->sender,
+            ],
+            route('filament.user.pages.surat-masuk'),
+        );
     }
 }

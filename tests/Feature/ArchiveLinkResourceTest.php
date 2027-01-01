@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Enums\UserKind;
 use App\Filament\Admin\Resources\ArchiveLinkResource\Pages\CreateArchiveLink;
 use App\Filament\Admin\Resources\ArchiveLinkResource\Pages\ListArchiveLinks;
 use App\Models\ArchiveLink;
 use App\Models\User;
+use App\Notifications\AdminContentCreated;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -35,6 +38,10 @@ class ArchiveLinkResourceTest extends TestCase
 
     public function test_admin_can_create_and_list_an_archive_link(): void
     {
+        Notification::fake();
+        $student = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
+
         Livewire::test(CreateArchiveLink::class)
             ->fillForm([
                 'title' => 'Dokumentasi Kegiatan',
@@ -43,6 +50,9 @@ class ArchiveLinkResourceTest extends TestCase
             ])
             ->call('create')
             ->assertHasNoFormErrors();
+
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
 
         $archive = ArchiveLink::query()->where('title', 'Dokumentasi Kegiatan')->firstOrFail();
 
@@ -53,6 +63,12 @@ class ArchiveLinkResourceTest extends TestCase
             ->assertCanSeeTableRecords([$archive])
             ->assertSee('Dokumentasi Kegiatan')
             ->assertSee('drive.google.com');
+
+        $this->get(route('archive.index'))
+            ->assertOk()
+            ->assertSee('Dokumentasi Kegiatan')
+            ->assertSee('https://drive.google.com/drive/folders/example', false)
+            ->assertSee('Arsip foto dan laporan kegiatan.');
     }
 
     public function test_archive_link_requires_a_http_or_https_url(): void

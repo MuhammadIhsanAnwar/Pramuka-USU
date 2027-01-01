@@ -10,7 +10,7 @@ use App\Filament\Admin\Resources\OutgoingLetterResource\Pages\ListOutgoingLetter
 use App\Filament\User\Pages\OutgoingLettersPage;
 use App\Models\OutgoingLetter;
 use App\Models\User;
-use App\Notifications\OutgoingLetterAdded;
+use App\Notifications\AdminContentCreated;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -55,7 +55,6 @@ class OutgoingLetterTest extends TestCase
                 'destination' => 'Kwartir Cabang',
                 'notes' => 'Keterangan surat',
                 'file_path' => UploadedFile::fake()->create('surat-dinas.pdf', 100, 'application/pdf'),
-                'notification_audience' => 'none',
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -89,7 +88,7 @@ class OutgoingLetterTest extends TestCase
         Storage::disk('local')->assertExists($letter->file_path);
     }
 
-    public function test_admin_can_notify_specific_user_groups_or_selected_users(): void
+    public function test_new_outgoing_letters_notify_active_students_and_pembina(): void
     {
         Notification::fake();
         Storage::fake('local');
@@ -111,28 +110,26 @@ class OutgoingLetterTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->createLetter('SD/002/2026', 'pembina');
-        $this->createLetter('SD/003/2026', 'peserta_didik');
-        $specificLetter = $this->createLetter('SD/004/2026', 'specific', [$specificRecipient->getKey()]);
+        $letter = $this->createLetter('SD/002/2026', 'none');
 
-        Notification::assertSentTo($pembina, OutgoingLetterAdded::class);
-        Notification::assertSentTo($pesertaDidik, OutgoingLetterAdded::class);
-        Notification::assertSentTo($specificRecipient, OutgoingLetterAdded::class);
-        Notification::assertNotSentTo($unselectedRecipient, OutgoingLetterAdded::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
+        Notification::assertSentTo($pesertaDidik, AdminContentCreated::class);
+        Notification::assertNotSentTo($specificRecipient, AdminContentCreated::class);
+        Notification::assertNotSentTo($unselectedRecipient, AdminContentCreated::class);
 
-        $this->assertTrue($specificRecipient->is_active);
-        $this->assertContains((string) $specificRecipient->getKey(), array_map('strval', $specificLetter->notification_user_ids));
-        $this->assertTrue($specificLetter->isAccessibleBy($specificRecipient));
+        $this->assertSame('all', $letter->notification_audience);
+        $this->assertFalse($letter->isAccessibleBy($specificRecipient));
+        $this->assertTrue($letter->isAccessibleBy($pesertaDidik));
 
-        Storage::disk('local')->put($specificLetter->file_path, 'private outgoing letter');
+        Storage::disk('local')->put($letter->file_path, 'private outgoing letter');
 
-        $this->actingAs($specificRecipient)
-            ->get(route('surat-keluar.file', $specificLetter))
+        $this->actingAs($pesertaDidik)
+            ->get(route('surat-keluar.file', $letter))
             ->assertOk()
-            ->assertDownload(basename($specificLetter->file_path));
+            ->assertDownload(basename($letter->file_path));
 
         $this->actingAs($unselectedRecipient)
-            ->get(route('surat-keluar.file', $specificLetter))
+            ->get(route('surat-keluar.file', $letter))
             ->assertForbidden();
     }
 
@@ -159,10 +156,10 @@ class OutgoingLetterTest extends TestCase
 
         $this->createLetter('SD/005/2026', 'all');
 
-        Notification::assertSentTo($pembina, OutgoingLetterAdded::class);
-        Notification::assertSentTo($pesertaDidik, OutgoingLetterAdded::class);
-        Notification::assertSentTo($purna, OutgoingLetterAdded::class);
-        Notification::assertNotSentTo($inactiveUser, OutgoingLetterAdded::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
+        Notification::assertSentTo($pesertaDidik, AdminContentCreated::class);
+        Notification::assertNotSentTo($purna, AdminContentCreated::class);
+        Notification::assertNotSentTo($inactiveUser, AdminContentCreated::class);
     }
 
     public function test_user_panel_shows_only_outgoing_letters_for_the_current_user(): void

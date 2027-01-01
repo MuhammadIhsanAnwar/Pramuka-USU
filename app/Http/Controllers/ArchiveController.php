@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ArchiveFolder;
+use App\Models\ArchiveLink;
 use Illuminate\Contracts\View\View;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
@@ -15,6 +16,10 @@ class ArchiveController extends Controller
         return view('public.archive.index', [
             'folders' => ArchiveFolder::query()
                 ->with('links')
+                ->latest()
+                ->get(),
+            'unfiledLinks' => ArchiveLink::query()
+                ->whereNull('archive_folder_id')
                 ->latest()
                 ->get(),
         ]);

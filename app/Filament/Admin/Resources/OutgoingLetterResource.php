@@ -4,7 +4,6 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\OutgoingLetterResource\Pages;
 use App\Models\OutgoingLetter;
-use App\Models\User;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -92,26 +91,6 @@ class OutgoingLetterResource extends Resource
                     ->maxSize(4096)
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->columnSpanFull(),
-                Select::make('notification_audience')
-                    ->label('Kirim Pemberitahuan')
-                    ->options(OutgoingLetter::NOTIFICATION_AUDIENCES)
-                    ->default('none')
-                    ->live()
-                    ->required(),
-                Select::make('notification_user_ids')
-                    ->label('Pengguna Penerima')
-                    ->multiple()
-                    ->searchable()
-                    ->preload()
-                    ->options(fn (): array => User::query()
-                        ->active()
-                        ->whereNotNull('email')
-                        ->where('email', '!=', '')
-                        ->orderBy('name')
-                        ->pluck('name', 'id')
-                        ->all())
-                    ->visible(fn (Get $get): bool => $get('notification_audience') === 'specific')
-                    ->required(fn (Get $get): bool => $get('notification_audience') === 'specific'),
             ]);
     }
 

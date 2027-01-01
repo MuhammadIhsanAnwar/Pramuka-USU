@@ -10,7 +10,7 @@ use App\Filament\Admin\Resources\IncomingLetterResource\Pages\ListIncomingLetter
 use App\Filament\User\Pages\IncomingLettersPage;
 use App\Models\IncomingLetter;
 use App\Models\User;
-use App\Notifications\IncomingLetterAdded;
+use App\Notifications\AdminContentCreated;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -123,10 +123,10 @@ class IncomingLetterTest extends TestCase
         $letter = IncomingLetter::query()->where('letter_number', 'SM/001/2026')->firstOrFail();
 
         $this->assertTrue(Storage::disk('local')->exists($letter->file_path));
-        Notification::assertSentTo($pembina, IncomingLetterAdded::class);
-        Notification::assertSentTo($pesertaDidik, IncomingLetterAdded::class);
-        Notification::assertNotSentTo($purna, IncomingLetterAdded::class);
-        Notification::assertNotSentTo($inactivePembina, IncomingLetterAdded::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
+        Notification::assertSentTo($pesertaDidik, AdminContentCreated::class);
+        Notification::assertNotSentTo($purna, AdminContentCreated::class);
+        Notification::assertNotSentTo($inactivePembina, AdminContentCreated::class);
     }
 
     public function test_admin_can_edit_incoming_letter_data_and_replace_its_file(): void

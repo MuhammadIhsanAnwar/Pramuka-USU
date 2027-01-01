@@ -2,12 +2,11 @@
 
 namespace App\Providers\Filament;
 
-use App\Http\Middleware\RedirectFilamentToLogin;
 use App\Filament\User\Pages\EditProfile;
 use App\Filament\User\Pages\HeregistrationPage;
+use App\Http\Middleware\RedirectFilamentToLogin;
 use Filament\Actions\Action;
 use Filament\Enums\UserMenuPosition;
-use Filament\Facades\Filament;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -51,9 +50,13 @@ class UserPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
-            ->renderHook('panels::topbar.start', fn() => view('filament.user.topbar-brand'))
-            ->renderHook('panels::styles.after', fn() => view('filament.overrides'))
-            ->renderHook('panels::scripts.after', fn() => view('filament.overrides-js'))
+            ->renderHook('panels::topbar.start', fn () => view('filament.user.topbar-brand'))
+            ->renderHook('panels::user-menu.before', fn () => view('filament.shared.topbar-actions', [
+                'scope' => 'user',
+                'showNotifications' => true,
+            ]))
+            ->renderHook('panels::styles.after', fn () => view('filament.overrides'))
+            ->renderHook('panels::scripts.after', fn () => view('filament.overrides-js'))
             ->colors([
                 'primary' => Color::hex('#3E271A'),
                 'warning' => Color::hex('#C9A227'),

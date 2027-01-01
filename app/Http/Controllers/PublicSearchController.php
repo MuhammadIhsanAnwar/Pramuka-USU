@@ -11,6 +11,21 @@ class PublicSearchController extends Controller
 {
     public function __invoke(Request $request, SemanticSearchService $searchService): JsonResponse
     {
+        return $this->search($request, $searchService, 'public');
+    }
+
+    public function user(Request $request, SemanticSearchService $searchService): JsonResponse
+    {
+        return $this->search($request, $searchService, 'user');
+    }
+
+    public function admin(Request $request, SemanticSearchService $searchService): JsonResponse
+    {
+        return $this->search($request, $searchService, 'admin');
+    }
+
+    private function search(Request $request, SemanticSearchService $searchService, string $scope): JsonResponse
+    {
         $validator = Validator::make($request->query(), [
             'q' => ['required', 'string', 'min:2', 'max:120'],
         ]);
@@ -23,7 +38,7 @@ class PublicSearchController extends Controller
         }
 
         $query = $validator->validated()['q'];
-        $results = $searchService->search($query);
+        $results = $searchService->search($query, $scope, $request->user());
 
         return response()->json([
             'query' => $query,

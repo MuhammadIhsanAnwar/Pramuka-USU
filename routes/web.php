@@ -1,8 +1,8 @@
 <?php
 
+use App\Http\Controllers\AdminPlaceSearchController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AttendanceController;
-use App\Http\Controllers\AdminPlaceSearchController;
 use App\Http\Controllers\GalleryDownloadController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\MemberController;
@@ -13,6 +13,7 @@ use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PublicSearchController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RouteController;
+use App\Http\Controllers\UserNotificationController;
 use App\Http\Middleware\TrackWebsiteVisit;
 use App\Models\EventAgenda;
 use App\Models\PresensiSession;
@@ -76,8 +77,23 @@ Route::middleware(['auth', 'role:Admin'])->group(function (): void {
     Route::get('/admin/presensi/place-search', AdminPlaceSearchController::class)
         ->middleware('throttle:30,1')
         ->name('admin.presensi.place-search');
+    Route::get('/admin/search', [PublicSearchController::class, 'admin'])
+        ->middleware('throttle:60,1')
+        ->name('admin.search');
 
     Route::get('/admin/surat-masuk', [RouteController::class, 'redirectAdminSuratMasuk']);
+});
+
+Route::middleware(['auth', 'role:User'])->group(function (): void {
+    Route::get('/user/search', [PublicSearchController::class, 'user'])
+        ->middleware('throttle:60,1')
+        ->name('user.search');
+    Route::get('/user/notifications', [UserNotificationController::class, 'index'])
+        ->name('user.notifications.index');
+    Route::post('/user/notifications/{notification}/read', [UserNotificationController::class, 'markAsRead'])
+        ->name('user.notifications.read');
+    Route::delete('/user/notifications/{notification}', [UserNotificationController::class, 'destroy'])
+        ->name('user.notifications.destroy');
 });
 
 // Simple route to show current user's QR

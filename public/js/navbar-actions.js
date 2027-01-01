@@ -1,0 +1,215 @@
+(() => {
+    const csrfToken = (element) => element.dataset.csrf || document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+    const updateBadge = (center, count) => {
+        const badge = center.querySelector('[data-notification-count]');
+        if (!badge) return;
+
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.hidden = count < 1;
+    };
+
+    const renderNotifications = (center, notifications) => {
+        const list = center.querySelector('[data-notification-list]');
+        const status = center.querySelector('[data-notification-status]');
+        list.replaceChildren();
+
+        if (!notifications.length) {
+            status.textContent = 'Belum ada notifikasi.';
+            status.hidden = false;
+            return;
+        }
+
+        status.hidden = true;
+        notifications.forEach((notification) => {
+            const item = document.createElement('article');
+            item.className = `border-b border-slate-100 px-4 py-3 ${notification.is_read ? 'bg-white' : 'bg-amber-50/70'}`;
+
+            const heading = document.createElement('p');
+            heading.className = 'text-sm font-semibold text-slate-900';
+            heading.textContent = notification.title;
+
+            const body = document.createElement('p');
+            body.className = 'mt-1 text-sm text-slate-700';
+            body.textContent = notification.body;
+
+            const time = document.createElement('p');
+            time.className = 'mt-1 text-xs text-slate-500';
+            time.textContent = notification.created_at || '';
+
+            const actions = document.createElement('div');
+            actions.className = 'mt-2 flex items-center gap-3';
+
+            if (notification.url) {
+                const link = document.createElement('a');
+                const target = new URL(notification.url, window.location.origin);
+                if (target.origin === window.location.origin) {
+                    link.href = target.toString();
+                    link.className = 'text-xs font-semibold text-[#5D4037] hover:underline';
+                    link.textContent = 'Buka';
+                    actions.append(link);
+                }
+            }
+
+            if (!notification.is_read) {
+                const readButton = document.createElement('button');
+                readButton.type = 'button';
+                readButton.className = 'text-xs font-semibold text-slate-600 hover:underline';
+                readButton.textContent = 'Tandai telah dibaca';
+                readButton.addEventListener('click', async () => {
+                    await mutateNotification(center, notification.id, 'read');
+                });
+                actions.append(readButton);
+            }
+
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.className = 'text-xs font-semibold text-red-700 hover:underline';
+            deleteButton.textContent = 'Hapus';
+            deleteButton.addEventListener('click', async () => {
+                await mutateNotification(center, notification.id, 'delete');
+            });
+            actions.append(deleteButton);
+
+            item.append(heading, body, time, actions);
+            list.append(item);
+        });
+    };
+
+    const loadNotifications = async (center) => {
+        const status = center.querySelector('[data-notification-status]');
+        status.hidden = false;
+        status.textContent = 'Memuat notifikasi…';
+
+        try {
+            const response = await fetch(center.dataset.notificationsUrl, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error('Notification request failed.');
+
+            const payload = await response.json();
+            updateBadge(center, Number(payload.unread_count || 0));
+            renderNotifications(center, payload.notifications || []);
+        } catch {
+            status.textContent = 'Notifikasi belum dapat dimuat. Coba muat ulang.';
+        }
+    };
+
+    const mutateNotification = async (center, id, action) => {
+        const urlTemplate = action === 'read' ? center.dataset.readUrl : center.dataset.deleteUrl;
+        const url = urlTemplate.replace('__NOTIFICATION__', encodeURIComponent(id));
+
+        try {
+            const response = await fetch(url, {
+                method: action === 'read' ? 'POST' : 'DELETE',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken(center),
+                },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error('Notification update failed.');
+
+            await loadNotifications(center);
+        } catch {
+            const status = center.querySelector('[data-notification-status]');
+            status.hidden = false;
+            status.textContent = 'Perubahan notifikasi gagal disimpan. Coba lagi.';
+        }
+    };
+
+    document.querySelectorAll('[data-notification-center]').forEach((center) => {
+        const toggle = center.querySelector('[data-notification-toggle]');
+        const popover = center.querySelector('[data-notification-popover]');
+        const refresh = center.querySelector('[data-notification-refresh]');
+        toggle.addEventListener('click', () => {
+            const willOpen = popover.hidden;
+            popover.hidden = !willOpen;
+            toggle.setAttribute('aria-expanded', String(willOpen));
+            if (willOpen) loadNotifications(center);
+        });
+        refresh.addEventListener('click', () => loadNotifications(center));
+        document.addEventListener('click', (event) => {
+            if (!center.contains(event.target)) {
+                popover.hidden = true;
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-panel-search-dialog]').forEach((dialog) => {
+        const root = dialog.parentElement;
+        const openButton = root.querySelector('[data-panel-search-open]');
+        const closeButton = dialog.querySelector('[data-panel-search-close]');
+        const form = dialog.querySelector('[data-panel-search-form]');
+        const input = dialog.querySelector('[data-panel-search-input]');
+        const status = dialog.querySelector('[data-panel-search-status]');
+        const results = dialog.querySelector('[data-panel-search-results]');
+        let activeRequest;
+        let timer;
+
+        openButton.addEventListener('click', () => {
+            dialog.showModal();
+            input.focus();
+        });
+        closeButton.addEventListener('click', () => dialog.close());
+
+        const search = async () => {
+            const query = input.value.trim();
+            if (activeRequest) activeRequest.abort();
+            results.replaceChildren();
+            if (query.length < 2) {
+                status.textContent = 'Ketik minimal 2 karakter untuk mencari.';
+                return;
+            }
+
+            activeRequest = new AbortController();
+            const url = new URL(form.action, window.location.origin);
+            url.searchParams.set('q', query);
+            status.textContent = 'Mencari konten yang relevan…';
+
+            try {
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                    signal: activeRequest.signal,
+                });
+                if (!response.ok) throw new Error('Search request failed.');
+                const payload = await response.json();
+                payload.results.forEach((result) => {
+                    const target = new URL(result.url, window.location.origin);
+                    if (target.origin !== window.location.origin) return;
+
+                    const link = document.createElement('a');
+                    link.href = target.toString();
+                    link.className = 'block rounded-xl border border-slate-200 px-4 py-3 hover:bg-amber-50';
+                    const section = document.createElement('span');
+                    section.className = 'block text-xs font-semibold uppercase tracking-wide text-[#5D4037]';
+                    section.textContent = result.section;
+                    const title = document.createElement('span');
+                    title.className = 'mt-1 block text-sm font-semibold text-slate-900';
+                    title.textContent = result.title;
+                    const excerpt = document.createElement('span');
+                    excerpt.className = 'mt-1 block text-sm text-slate-600';
+                    excerpt.textContent = result.excerpt;
+                    link.append(section, title, excerpt);
+                    results.append(link);
+                });
+                status.textContent = payload.total ? `${payload.total} hasil paling relevan` : 'Belum ada hasil yang cocok.';
+            } catch (error) {
+                if (error.name !== 'AbortError') status.textContent = 'Pencarian belum dapat diproses. Silakan coba lagi.';
+            }
+        };
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            search();
+        });
+        input.addEventListener('input', () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(search, 250);
+        });
+        dialog.addEventListener('close', () => activeRequest?.abort());
+    });
+})();

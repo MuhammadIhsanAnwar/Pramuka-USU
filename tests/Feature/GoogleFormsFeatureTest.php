@@ -3,16 +3,19 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Enums\UserKind;
 use App\Filament\Admin\Resources\GoogleForms\Pages\CreateGoogleForm;
 use App\Filament\Admin\Resources\GoogleForms\Pages\EditGoogleForm;
 use App\Filament\Admin\Resources\GoogleForms\Pages\ListGoogleForms;
 use App\Models\GoogleForm;
 use App\Models\User;
+use App\Notifications\AdminContentCreated;
 use App\Rules\GoogleFormsUrl;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -40,6 +43,10 @@ class GoogleFormsFeatureTest extends TestCase
 
     public function test_admin_can_create_update_list_and_delete_a_google_form(): void
     {
+        Notification::fake();
+        $student = User::factory()->create(['jenis_user' => UserKind::PesertaDidik->value]);
+        $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);
+
         Livewire::test(CreateGoogleForm::class)
             ->fillForm([
                 'name' => 'Pendaftaran Kemah Bakti',
@@ -51,6 +58,9 @@ class GoogleFormsFeatureTest extends TestCase
             ])
             ->call('create')
             ->assertHasNoFormErrors();
+
+        Notification::assertSentTo($student, AdminContentCreated::class);
+        Notification::assertSentTo($pembina, AdminContentCreated::class);
 
         $googleForm = GoogleForm::query()->where('name', 'Pendaftaran Kemah Bakti')->firstOrFail();
         $this->assertSame('https://docs.google.com/forms/d/e/exampleForm123/viewform', $googleForm->google_forms_url);

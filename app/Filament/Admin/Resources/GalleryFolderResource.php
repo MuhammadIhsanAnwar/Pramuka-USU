@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\GalleryFolderResource\Pages;
 use App\Models\GalleryFolder;
+use App\Services\EmailNotificationService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -115,6 +116,13 @@ class GalleryFolderResource extends Resource
 
                             $imageNumber++;
                         }
+
+                        app(EmailNotificationService::class)->notifyMembers(
+                            'Galeri',
+                            $record->name,
+                            ['Foto baru ditambahkan: '.count($data['images'])],
+                            route('gallery.index'),
+                        );
                     })
                     ->successNotificationTitle('Foto galeri berhasil ditambahkan'),
                 EditAction::make(),

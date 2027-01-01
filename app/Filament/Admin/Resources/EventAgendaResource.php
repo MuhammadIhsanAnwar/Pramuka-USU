@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources;
 
-use App\Filament\Admin\Resources\Concerns\HasEmailNotificationFields;
 use App\Filament\Admin\Resources\EventAgendaResource\Pages;
 use App\Models\EventAgenda;
 use BackedEnum;
@@ -22,8 +21,6 @@ use UnitEnum;
 
 class EventAgendaResource extends Resource
 {
-    use HasEmailNotificationFields;
-
     protected static ?string $model = EventAgenda::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
@@ -81,7 +78,6 @@ class EventAgendaResource extends Resource
                     ->required(),
                 DateTimePicker::make('ends_at')
                     ->label('Selesai'),
-                ...static::emailNotificationFields(),
             ]);
     }
 

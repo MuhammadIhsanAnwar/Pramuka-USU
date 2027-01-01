@@ -90,11 +90,14 @@ class OutgoingLetter extends Model
         }
 
         return $query->where(function (Builder $query) use ($user): void {
-            $query->where('notification_audience', 'all')
-                ->orWhere(function (Builder $query) use ($user): void {
-                    $query->where('notification_audience', 'specific')
-                        ->whereJsonContains('notification_user_ids', $user->getKey());
-                });
+            if (\in_array($user->jenis_user, [UserKind::PesertaDidik, UserKind::Pembina], true)) {
+                $query->where('notification_audience', 'all');
+            }
+
+            $query->orWhere(function (Builder $query) use ($user): void {
+                $query->where('notification_audience', 'specific')
+                    ->whereJsonContains('notification_user_ids', $user->getKey());
+            });
 
             if ($user->jenis_user === UserKind::Pembina) {
                 $query->orWhere('notification_audience', 'pembina');
@@ -117,7 +120,7 @@ class OutgoingLetter extends Model
         }
 
         return match ($this->notification_audience) {
-            'all' => true,
+            'all' => \in_array($user->jenis_user, [UserKind::PesertaDidik, UserKind::Pembina], true),
             'pembina' => $user->jenis_user === UserKind::Pembina,
             'peserta_didik' => $user->jenis_user === UserKind::PesertaDidik,
             'specific' => \in_array(

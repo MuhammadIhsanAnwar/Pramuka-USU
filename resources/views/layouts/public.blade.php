@@ -214,6 +214,23 @@
                     @endauth
                     <a href="{{ route('contact') }}" class="transition hover:text-[#5D4037]">Kontak</a>
                     @auth
+                        @if (in_array(auth()->user()->jenis_user?->value, ['pembina', 'peserta_didik'], true))
+                            @include('components.notification-bell')
+                        @endif
+                    @endauth
+                    <button
+                        type="button"
+                        data-search-open
+                        aria-label="Buka pencarian"
+                        aria-haspopup="dialog"
+                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="m20 20-4-4"></path>
+                        </svg>
+                    </button>
+                    @auth
                         @php
                             $dashboardUrl = auth()->user()->hasRole('Admin') ? url('/admin') : url('/dashboard');
                             $profileUrl = auth()->user()->hasRole('Admin') ? url('/admin/profile') : url('/user/profile');
@@ -263,20 +280,15 @@
                     @else
                         <a href="{{ route('login') }}" class="btn-primary">Masuk</a>
                     @endauth
-                    <button
-                        type="button"
-                        data-search-open
-                        aria-label="Buka pencarian"
-                        aria-haspopup="dialog"
-                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
-                    >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
-                            <circle cx="11" cy="11" r="7"></circle>
-                            <path d="m20 20-4-4"></path>
-                        </svg>
-                    </button>
                 </nav>
 
+                @auth
+                    @if (in_array(auth()->user()->jenis_user?->value, ['pembina', 'peserta_didik'], true))
+                        <div class="md:hidden">
+                            @include('components.notification-bell')
+                        </div>
+                    @endif
+                @endauth
                 <button
                     type="button"
                     data-search-open
@@ -571,5 +583,6 @@
             </div>
         </footer>
     </div>
+    <script src="{{ asset('js/navbar-actions.js') }}?v={{ filemtime(public_path('js/navbar-actions.js')) }}" defer></script>
 </body>
 </html>

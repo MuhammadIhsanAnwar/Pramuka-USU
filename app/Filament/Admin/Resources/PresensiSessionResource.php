@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources;
 
-use App\Filament\Admin\Resources\Concerns\HasEmailNotificationFields;
 use App\Filament\Admin\Resources\PresensiSessionResource\Pages;
 use App\Models\PresensiSession;
 use BackedEnum;
@@ -25,8 +24,6 @@ use UnitEnum;
 
 class PresensiSessionResource extends Resource
 {
-    use HasEmailNotificationFields;
-
     protected static ?string $model = PresensiSession::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
@@ -118,7 +115,6 @@ class PresensiSessionResource extends Resource
                     Html::make(fn (): string => view('filament.admin.presensi-session-qr-placeholder')->render())
                         ->columnSpanFull(),
                 ])->columnSpan(2),
-                ...static::emailNotificationFields(),
             ]);
     }
 

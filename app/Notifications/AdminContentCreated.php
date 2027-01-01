@@ -14,11 +14,29 @@ class AdminContentCreated extends Notification
         private readonly string $contentType,
         private readonly string $contentName,
         private readonly array $details = [],
+        private readonly ?string $url = null,
     ) {}
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return filled($notifiable->email ?? null)
+            ? ['database', 'mail']
+            : ['database'];
+    }
+
+    /**
+     * @return array{content_type: string, content_name: string, title: string, body: string, details: array<int, string>, url: string}
+     */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'content_type' => $this->contentType,
+            'content_name' => $this->contentName,
+            'title' => $this->contentType.' baru',
+            'body' => $this->contentName,
+            'details' => $this->details,
+            'url' => $this->url ?? route('home'),
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -34,7 +52,7 @@ class AdminContentCreated extends Notification
         }
 
         return $message
-            ->action('Buka Situs Pramuka USU', route('home'))
+            ->action('Lihat '.$this->contentType, $this->url ?? route('home'))
             ->line('Email ini dikirim sebagai pemberitahuan otomatis.');
     }
 }
