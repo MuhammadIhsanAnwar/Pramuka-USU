@@ -46,6 +46,10 @@
         const canvas = root.querySelector('[data-presensi-map-canvas]');
         const status = document.getElementById(root.dataset.statusId);
         const locateButton = document.getElementById(root.dataset.locateButtonId);
+        const placeSearchForm = root.querySelector('[data-place-search-form]');
+        const placeSearchInput = root.querySelector('[data-place-search-input]');
+        const placeSearchSubmit = root.querySelector('[data-place-search-submit]');
+        const placeSearchResults = root.querySelector('[data-place-search-results]');
         if (!canvas || !status) {
             return;
         }
@@ -187,6 +191,71 @@
                 ? 'Titik lokasi presensi diperbarui.'
                 : `Lokasi perangkat dipilih. Perkiraan akurasi GPS ±${Math.round(accuracy)} meter.`;
         };
+
+        if (isPicker && placeSearchForm && placeSearchInput && placeSearchResults) {
+            placeSearchForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const query = placeSearchInput.value.trim();
+                if (query.length < 3) {
+                    status.textContent = 'Masukkan minimal 3 karakter untuk mencari tempat.';
+                    return;
+                }
+
+                placeSearchSubmit.disabled = true;
+                placeSearchSubmit.textContent = 'Mencari…';
+                placeSearchResults.replaceChildren();
+                placeSearchResults.style.display = 'none';
+                status.textContent = 'Sedang mencari tempat di Indonesia…';
+
+                try {
+                    const url = new URL(root.dataset.placeSearchUrl, window.location.origin);
+                    url.searchParams.set('q', query);
+                    const response = await fetch(url, {
+                        headers: { Accept: 'application/json' },
+                        credentials: 'same-origin',
+                    });
+                    const payload = await response.json();
+
+                    if (payload.status === 'rate_limited') {
+                        status.textContent = 'Pencarian baru saja dilakukan. Tunggu sebentar lalu coba lagi.';
+                        return;
+                    }
+
+                    if (!response.ok || payload.status === 'unavailable') {
+                        status.textContent = 'Pencarian tempat sedang tidak tersedia. Coba lagi nanti.';
+                        return;
+                    }
+
+                    if (!Array.isArray(payload.results) || payload.results.length === 0) {
+                        status.textContent = 'Tempat tidak ditemukan. Coba nama tempat atau alamat yang lebih spesifik.';
+                        return;
+                    }
+
+                    payload.results.forEach((place) => {
+                        const resultButton = document.createElement('button');
+                        resultButton.type = 'button';
+                        resultButton.textContent = place.label;
+                        resultButton.style.cssText = 'display:block; width:100%; padding:10px 12px; border:0; border-bottom:1px solid #e2e8f0; background:#fff; color:#1f2937; text-align:left; cursor:pointer;';
+                        resultButton.addEventListener('click', () => {
+                            setPickerLocation(Number(place.latitude), Number(place.longitude));
+                            setPickerSelectionMode(false);
+                            placeSearchInput.value = place.label;
+                            placeSearchResults.replaceChildren();
+                            placeSearchResults.style.display = 'none';
+                        });
+                        placeSearchResults.append(resultButton);
+                    });
+
+                    placeSearchResults.style.display = 'block';
+                    status.textContent = 'Pilih hasil pencarian untuk menetapkan titik presensi.';
+                } catch {
+                    status.textContent = 'Terjadi kendala saat mencari tempat. Periksa koneksi lalu coba lagi.';
+                } finally {
+                    placeSearchSubmit.disabled = false;
+                    placeSearchSubmit.textContent = 'Cari';
+                }
+            });
+        }
 
         if (hasTarget) {
             if (isPicker) {

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AdminPlaceSearchController;
 use App\Http\Controllers\GalleryDownloadController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\MemberController;
@@ -72,6 +73,10 @@ Route::middleware(['maintenance', TrackWebsiteVisit::class])->group(function ():
 // Incoming letters are managed by Filament resource pages. Add a compatibility
 // redirect so legacy links to `/admin/surat-masuk` open the Filament CRUD index.
 Route::middleware(['auth', 'role:Admin'])->group(function (): void {
+    Route::get('/admin/presensi/place-search', AdminPlaceSearchController::class)
+        ->middleware('throttle:30,1')
+        ->name('admin.presensi.place-search');
+
     Route::get('/admin/surat-masuk', [RouteController::class, 'redirectAdminSuratMasuk']);
 });
 
