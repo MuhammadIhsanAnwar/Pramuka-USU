@@ -6,6 +6,22 @@
         </div>
     </div>
 
+    <form id="attendance-location-search-form" data-search-url="{{ route('admin.presensi.place-search') }}" class="mt-4 flex flex-col gap-2 sm:flex-row">
+        <label class="sr-only" for="attendance-location-search">Cari tempat</label>
+        <input
+            id="attendance-location-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Cari nama tempat atau alamat"
+            class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm focus:border-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-800/15"
+        />
+        <button id="attendance-location-search-button" type="submit" class="rounded-xl bg-amber-900 px-5 py-3 text-sm font-semibold text-white hover:bg-amber-950 disabled:cursor-wait disabled:opacity-60">
+            Cari
+        </button>
+    </form>
+    <p id="attendance-location-search-status" class="mt-2 text-sm text-slate-600" role="status" aria-live="polite"></p>
+    <div id="attendance-location-search-results" class="mt-2 hidden max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm" role="listbox" aria-label="Hasil pencarian tempat"></div>
+
     <div id="attendance-location-map" class="mt-4 h-72 w-full rounded-2xl border border-slate-300"></div>
 
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
@@ -39,6 +55,11 @@
             const longitudeInput = document.getElementById('attendance-longitude');
             const currentLocationButton = document.getElementById('attendance-current-location');
             const statusText = document.getElementById('attendance-location-status');
+            const searchForm = document.getElementById('attendance-location-search-form');
+            const searchInput = document.getElementById('attendance-location-search');
+            const searchButton = document.getElementById('attendance-location-search-button');
+            const searchStatus = document.getElementById('attendance-location-search-status');
+            const searchResults = document.getElementById('attendance-location-search-results');
 
             if (!mapContainer || !latitudeInput || !longitudeInput) {
                 return;
@@ -90,6 +111,80 @@
                     const position = event.latlng;
                     setMarkerPosition(position.lat, position.lng);
                 });
+
+                if (searchForm && searchInput && searchButton && searchStatus && searchResults) {
+                    searchForm.addEventListener('submit', async (event) => {
+                        event.preventDefault();
+
+                        const query = searchInput.value.trim();
+                        if (query.length < 3) {
+                            searchStatus.textContent = 'Masukkan minimal 3 karakter untuk mencari tempat.';
+                            searchResults.replaceChildren();
+                            searchResults.classList.add('hidden');
+                            return;
+                        }
+
+                        const searchUrl = new URL(searchForm.dataset.searchUrl, window.location.origin);
+                        searchUrl.searchParams.set('q', query);
+                        searchButton.disabled = true;
+                        searchStatus.textContent = 'Sedang mencari tempat…';
+                        searchResults.replaceChildren();
+                        searchResults.classList.add('hidden');
+
+                        try {
+                            const response = await fetch(searchUrl, {
+                                headers: { Accept: 'application/json' },
+                                credentials: 'same-origin',
+                            });
+                            const payload = await response.json();
+
+                            if (payload.status === 'rate_limited') {
+                                searchStatus.textContent = 'Pencarian baru saja digunakan. Tunggu sebentar lalu coba kembali.';
+                                return;
+                            }
+
+                            if (!response.ok || payload.status !== 'ok') {
+                                throw new Error('Layanan pencarian tempat sedang tidak tersedia.');
+                            }
+
+                            if (!Array.isArray(payload.results) || payload.results.length === 0) {
+                                searchStatus.textContent = 'Tempat tidak ditemukan. Coba kata kunci yang lebih spesifik.';
+                                return;
+                            }
+
+                            payload.results.forEach((place) => {
+                                const resultButton = document.createElement('button');
+                                resultButton.type = 'button';
+                                resultButton.className = 'block w-full border-b border-slate-100 px-4 py-3 text-left text-sm text-slate-700 last:border-b-0 hover:bg-amber-50 focus:bg-amber-50 focus:outline-none';
+                                resultButton.textContent = place.label;
+                                resultButton.addEventListener('click', () => {
+                                    const latitude = Number(place.latitude);
+                                    const longitude = Number(place.longitude);
+
+                                    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+                                        searchStatus.textContent = 'Koordinat tempat tidak valid. Pilih hasil lain.';
+                                        return;
+                                    }
+
+                                    setMarkerPosition(latitude, longitude);
+                                    searchStatus.textContent = `Lokasi dipilih: ${place.label}`;
+                                    searchResults.replaceChildren();
+                                    searchResults.classList.add('hidden');
+                                });
+                                searchResults.append(resultButton);
+                            });
+
+                            searchStatus.textContent = `${payload.results.length} hasil ditemukan. Pilih salah satu untuk menetapkan titik presensi.`;
+                            searchResults.classList.remove('hidden');
+                        } catch (error) {
+                            searchStatus.textContent = error instanceof Error
+                                ? error.message
+                                : 'Pencarian gagal. Periksa koneksi lalu coba lagi.';
+                        } finally {
+                            searchButton.disabled = false;
+                        }
+                    });
+                }
 
                 if (currentLocationButton) {
                     currentLocationButton.addEventListener('click', function () {

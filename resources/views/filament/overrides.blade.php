@@ -558,6 +558,20 @@ html.fi .fi-dropdown-panel {
   overflow: hidden !important;
 }
 
+/* Let Select option menus escape filter popovers and keep their own scroll. */
+html.fi .fi-dropdown-panel:has(.fi-select-input) {
+  overflow: visible !important;
+}
+
+html.fi .fi-select-input .fi-dropdown-panel.fi-scrollable {
+  max-height: min(15rem, 42vh) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(62, 39, 26, .32) transparent;
+}
+
 html.fi .fi-dropdown-list {
   padding: 0 !important;
 }

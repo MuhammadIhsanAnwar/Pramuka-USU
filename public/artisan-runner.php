@@ -196,9 +196,9 @@ if (! session_start()) {
     exit('Unable to start a secure Artisan runner session.');
 }
 
-$runnerUrl = $_SERVER['SCRIPT_NAME'] ?? '/artisan-runner.php';
+$runnerUrl = $_SERVER['SCRIPT_NAME'] ?? '/artisan';
 if (! is_string($runnerUrl) || $runnerUrl === '' || $runnerUrl[0] !== '/') {
-    $runnerUrl = '/artisan-runner.php';
+    $runnerUrl = '/artisan';
 }
 
 $csrfToken = $_SESSION['csrf_token'] ?? null;
@@ -326,7 +326,7 @@ if ($method !== 'GET' && $method !== 'POST') {
                                         set_time_limit(185);
                                     }
 
-                                    $outputBuffer = new BufferedOutput();
+                                    $outputBuffer = new BufferedOutput;
                                     $app = require $bootstrapPath;
                                     $kernel = $app->make(Kernel::class);
                                     $input = new ArgvInput(

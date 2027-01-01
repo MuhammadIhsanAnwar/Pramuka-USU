@@ -13,6 +13,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use UnitEnum;
@@ -38,9 +39,12 @@ class UsersPage extends Page implements HasTable
         return User::query()
             ->select(['id', 'uuid', 'qr_code_path', 'avatar_path', 'name', 'email', 'satuan', 'jabatan', 'nta'])
             ->where('id', '!=', Filament::auth()->id())
-            ->whereDoesntHave('roles', fn (Builder $query): Builder => $query->where('name', RoleName::Admin->value))
-            ->orderBy('satuan')
-            ->orderBy('name');
+            ->whereDoesntHave('roles', fn (Builder $query): Builder => $query->where('name', RoleName::Admin->value));
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table->defaultSort('satuan', 'asc');
     }
 
     protected function getTableColumns(): array

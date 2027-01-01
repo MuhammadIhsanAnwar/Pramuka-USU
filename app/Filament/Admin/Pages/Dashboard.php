@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Pages;
 
-use App\Filament\Admin\Widgets\AdminDashboardHeaderWidget;
 use App\Filament\Admin\Widgets\AdminStatsOverview;
 use App\Filament\Admin\Widgets\AttendanceChartWidget;
 use App\Filament\Admin\Widgets\NewsMonthlyChartWidget;
@@ -11,6 +10,8 @@ use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
 {
+    protected static ?string $navigationLabel = 'Dashboard Admin';
+
     public function getWidgets(): array
     {
         return [
