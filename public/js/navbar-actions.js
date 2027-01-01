@@ -127,7 +127,11 @@
             const willOpen = popover.hidden;
             popover.hidden = !willOpen;
             toggle.setAttribute('aria-expanded', String(willOpen));
-            if (willOpen) loadNotifications(center);
+            if (willOpen) {
+                const bounds = toggle.getBoundingClientRect();
+                popover.style.top = `${Math.round(bounds.bottom + 8)}px`;
+                loadNotifications(center);
+            }
         });
         refresh.addEventListener('click', () => loadNotifications(center));
         document.addEventListener('click', (event) => {

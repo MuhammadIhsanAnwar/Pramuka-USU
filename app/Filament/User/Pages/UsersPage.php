@@ -46,17 +46,20 @@ class UsersPage extends Page implements HasTable
     protected function getTableColumns(): array
     {
         return [
-            TextColumn::make('qr_code_path')
+            ImageColumn::make('qr_display')
                 ->label('QR')
-                ->getStateUsing(function (User $record): string {
+                ->state(function (User $record): string {
                     if (filled($record->qr_code_url)) {
-                        return '<img src="'.e($record->qr_code_url).'" alt="QR pengguna '.e($record->name).'" style="height: 8rem; width: 8rem; object-fit: contain;">';
+                        return $record->qr_code_url;
                     }
 
-                    return QrCode::size(128)->margin(1)->generate((string) $record->uuid);
+                    $svg = QrCode::format('svg')->size(256)->margin(1)->generate((string) $record->uuid);
+
+                    return 'data:image/svg+xml;base64,'.base64_encode($svg);
                 })
-                ->html()
-                ->alignCenter(),
+                ->height(120)
+                ->width(120)
+                ->extraImgAttributes(['style' => 'object-fit: contain']),
             ImageColumn::make('avatar_url')
                 ->label('Foto Profil')
                 ->height(120)

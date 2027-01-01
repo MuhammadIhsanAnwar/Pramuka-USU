@@ -13,12 +13,20 @@
     </button>
 
     <section data-notification-popover hidden aria-label="Daftar notifikasi"
-        class="absolute right-0 z-[100] mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xl">
+        style="position: fixed; right: 12px; width: min(26rem, calc(100vw - 24px)); max-height: min(65vh, 28rem); z-index: 100;"
+        class="overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xl">
         <header class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h2 class="text-sm font-bold text-slate-900">Notifikasi</h2>
-            <button type="button" data-notification-refresh class="text-xs font-semibold text-[#5D4037] hover:underline">Muat ulang</button>
+            <button type="button" data-notification-refresh aria-label="Muat ulang notifikasi" title="Muat ulang notifikasi"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5D4037] transition hover:bg-[#F5F5DC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+                    <path d="M20 7v5h-5" />
+                    <path d="M4.9 9A8 8 0 0 1 18.2 6L20 7M4 17v-5h5" />
+                    <path d="M19.1 15A8 8 0 0 1 5.8 18L4 17" />
+                </svg>
+            </button>
         </header>
         <p data-notification-status class="px-4 py-3 text-sm text-slate-500" aria-live="polite">Memuat notifikasi…</p>
-        <div data-notification-list class="max-h-[min(65vh,24rem)] overflow-y-auto"></div>
+        <div data-notification-list style="max-height: min(65vh, 25rem);" class="overflow-y-auto"></div>
     </section>
 </div>
