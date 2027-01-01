@@ -196,9 +196,9 @@ if (! session_start()) {
     exit('Unable to start a secure Artisan runner session.');
 }
 
-$runnerUrl = $_SERVER['SCRIPT_NAME'] ?? '/artisan';
+$runnerUrl = $_SERVER['SCRIPT_NAME'] ?? '/artisan/';
 if (! is_string($runnerUrl) || $runnerUrl === '' || $runnerUrl[0] !== '/') {
-    $runnerUrl = '/artisan';
+    $runnerUrl = '/artisan/';
 }
 
 $csrfToken = $_SESSION['csrf_token'] ?? null;
