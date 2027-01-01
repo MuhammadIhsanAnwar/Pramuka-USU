@@ -68,7 +68,7 @@ class UserDashboardSummaryWidgetTest extends TestCase
             ->assertSee('wire:name="App\\Filament\\Admin\\Widgets\\WebsiteVisitChartWidget"', false)
             ->assertSee('wire:name="App\\Filament\\Admin\\Widgets\\AttendanceChartWidget"', false)
             ->assertSee('wire:name="App\\Filament\\Admin\\Widgets\\NewsMonthlyChartWidget"', false)
-            ->assertSee('--cols-lg: repeat(1, minmax(0, 1fr));', false)
+            ->assertSee('--cols-default: repeat(1, minmax(0, 1fr));', false)
             ->assertSee('--col-span-lg: 1 / -1;', false)
             ->assertSee('grid-template-columns: minmax(0, 1fr) 128px;', false)
             ->assertSee('width: 4.125rem;', false)

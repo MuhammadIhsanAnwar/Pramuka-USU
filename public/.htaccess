@@ -16,7 +16,7 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Keep POST requests on the canonical /artisan/ URL inside the standalone runner.
+    # Keep the short console URL available; forms post directly to artisan-runner.php.
     RewriteRule ^artisan/?$ artisan/index.php [L]
 
     # Redirect Trailing Slashes If Not A Folder...

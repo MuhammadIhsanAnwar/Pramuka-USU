@@ -15,6 +15,31 @@ class NewsMonthlyChartWidget extends ChartWidget
         return 'bar';
     }
 
+    protected function getOptions(): array
+    {
+        return [
+            'scales' => [
+                'x' => [
+                    'title' => [
+                        'display' => true,
+                        'text' => 'Bulan',
+                    ],
+                ],
+                'y' => [
+                    'beginAtZero' => true,
+                    'title' => [
+                        'display' => true,
+                        'text' => 'Jumlah Berita',
+                    ],
+                    'ticks' => [
+                        'precision' => 0,
+                        'stepSize' => 1,
+                    ],
+                ],
+            ],
+        ];
+    }
+
     protected function getData(): array
     {
         return Cache::remember('dashboard.admin.news-chart.'.now()->year, now()->addMinutes(10), function (): array {

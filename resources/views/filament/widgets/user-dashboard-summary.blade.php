@@ -1,6 +1,8 @@
 <style>
     .user-dashboard-summary-card {
         container-type: inline-size;
+        width: 100%;
+        max-width: none;
         overflow: hidden;
         border-radius: 28px;
         border: 1px solid rgb(226 232 240);
@@ -18,11 +20,37 @@
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
         background: #3E271A;
         padding: 1rem 1.25rem;
         color: #ffffff;
         font-size: 1rem;
         font-weight: 700;
+    }
+
+    .user-dashboard-summary-card .user-dashboard-card-download {
+        border: 1px solid rgba(255, 255, 255, .35);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .12);
+        color: #ffffff;
+        cursor: pointer;
+        font-size: .8rem;
+        font-weight: 700;
+        padding: .55rem .9rem;
+        transition: background-color .15s ease, opacity .15s ease;
+    }
+
+    .user-dashboard-summary-card .user-dashboard-card-download:hover {
+        background: rgba(255, 255, 255, .22);
+    }
+
+    .user-dashboard-summary-card .user-dashboard-card-download:disabled {
+        cursor: wait;
+        opacity: .7;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-layout {
@@ -150,7 +178,24 @@
 </style>
 
 <div class="user-dashboard-summary-card">
-    <div class="user-dashboard-summary-topbar">Ringkasan Profil Anda</div>
+    <div class="user-dashboard-summary-topbar">
+        <span>Ringkasan Profil Anda</span>
+        <button
+            type="button"
+            class="user-dashboard-card-download"
+            data-download-member-card
+            data-photo="{{ $user->avatar_url }}"
+            data-qr="{{ $user->qr_code_url }}"
+            data-nta="{{ $user->nta ?: '-' }}"
+            data-name="{{ $user->name ?: '-' }}"
+            data-golongan="{{ $user->golongan ?: '-' }}"
+            data-satuan="{{ $user->satuan ?: '-' }}"
+            data-jabatan="{{ $user->jabatan ?: '-' }}"
+        >
+            Unduh Kartu JPG
+        </button>
+    </div>
+    <p class="sr-only" data-member-card-download-status role="status" aria-live="polite"></p>
 
     <div class="user-dashboard-summary-layout">
         <section class="user-dashboard-summary-identity">
@@ -195,3 +240,175 @@
         </dl>
     </div>
 </div>
+
+<script>
+    if (!window.memberCardDownloadHandlerBound) {
+        window.memberCardDownloadHandlerBound = true;
+
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-download-member-card]');
+            if (!button) return;
+
+            const card = button.closest('.user-dashboard-summary-card');
+            const status = card?.querySelector('[data-member-card-download-status]');
+            const originalLabel = button.textContent.trim();
+            button.disabled = true;
+            button.textContent = 'Menyiapkan kartu…';
+
+            try {
+                const [photo, qr] = await Promise.all([
+                    loadMemberCardImage(button.dataset.photo),
+                    loadMemberCardImage(button.dataset.qr),
+                ]);
+                const canvas = document.createElement('canvas');
+                canvas.width = 1600;
+                canvas.height = 1000;
+                const context = canvas.getContext('2d');
+
+                if (!context) throw new Error('Browser tidak dapat membuat gambar kartu.');
+
+                context.fillStyle = '#f7f2e9';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.fillStyle = '#3e271a';
+                context.fillRect(0, 0, canvas.width, 150);
+                context.fillStyle = '#c9a227';
+                context.fillRect(0, 150, canvas.width, 8);
+                context.fillStyle = '#ffffff';
+                context.font = '700 48px Arial, sans-serif';
+                context.fillText('KARTU ANGGOTA', 70, 78);
+                context.font = '500 25px Arial, sans-serif';
+                context.fillText('PRAMUKA UNIVERSITAS SUMATERA UTARA', 72, 119);
+
+                drawMemberCardRoundedRect(context, 70, 205, 330, 710, 28, '#ffffff');
+                context.save();
+                drawMemberCardRoundedPath(context, 78, 213, 314, 694, 22);
+                context.clip();
+                drawMemberCardCover(context, photo, 78, 213, 314, 694);
+                context.restore();
+
+                drawMemberCardRoundedRect(context, 450, 205, 700, 710, 26, '#fffdf9');
+                const memberFields = [
+                    ['NTA', button.dataset.nta],
+                    ['NAMA', button.dataset.name],
+                    ['GOLONGAN', button.dataset.golongan],
+                    ['SATUAN', button.dataset.satuan],
+                    ['JABATAN', button.dataset.jabatan],
+                ];
+                const fieldTops = [245, 365, 485, 605, 765];
+
+                memberFields.forEach(([label, value], index) => {
+                    const top = fieldTops[index];
+                    context.fillStyle = '#9b7658';
+                    context.font = '700 20px Arial, sans-serif';
+                    context.fillText(label, 490, top);
+                    drawMemberCardWrappedText(context, value || '-', 490, top + 48, 620, 38, 2, 34);
+
+                    if (index < memberFields.length - 1) {
+                        const separatorY = index === 3 ? 745 : top + 88;
+                        context.fillStyle = '#eadfd1';
+                        context.fillRect(490, separatorY, 620, 2);
+                    }
+                });
+
+                drawMemberCardRoundedRect(context, 1210, 285, 310, 310, 24, '#ffffff');
+                context.drawImage(qr, 1230, 305, 270, 270);
+                context.fillStyle = '#3e271a';
+                context.font = '700 20px Arial, sans-serif';
+                context.textAlign = 'center';
+                context.fillText('PINDAI UNTUK MEMBUKA PROFIL', 1365, 640);
+                context.textAlign = 'left';
+
+                const blob = await new Promise((resolve, reject) => {
+                    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .94);
+                });
+                const downloadUrl = URL.createObjectURL(blob);
+                const downloadLink = document.createElement('a');
+                const filename = (button.dataset.name || 'anggota-pramuka')
+                    .toLocaleLowerCase('id-ID')
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-|-$/g, '');
+                downloadLink.href = downloadUrl;
+                downloadLink.download = `kartu-anggota-${filename || 'pramuka'}.jpg`;
+                document.body.append(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+                window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+                if (status) status.textContent = 'Kartu Anggota Pramuka USU berhasil diunduh.';
+            } catch (error) {
+                console.error('Member card download failed:', error);
+                if (status) status.textContent = error instanceof Error ? error.message : 'Kartu gagal diunduh. Coba lagi.';
+            } finally {
+                button.disabled = false;
+                button.textContent = originalLabel;
+            }
+        });
+    }
+
+    function loadMemberCardImage(source) {
+        return new Promise((resolve, reject) => {
+            if (!source) {
+                reject(new Error('Foto atau QR profil belum tersedia.'));
+                return;
+            }
+
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error('Foto atau QR profil tidak dapat dimuat.'));
+            image.src = source;
+        });
+    }
+
+    function drawMemberCardRoundedPath(context, x, y, width, height, radius) {
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.lineTo(x + width - radius, y);
+        context.quadraticCurveTo(x + width, y, x + width, y + radius);
+        context.lineTo(x + width, y + height - radius);
+        context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        context.lineTo(x + radius, y + height);
+        context.quadraticCurveTo(x, y + height, x, y + height - radius);
+        context.lineTo(x, y + radius);
+        context.quadraticCurveTo(x, y, x + radius, y);
+        context.closePath();
+    }
+
+    function drawMemberCardRoundedRect(context, x, y, width, height, radius, color) {
+        drawMemberCardRoundedPath(context, x, y, width, height, radius);
+        context.fillStyle = color;
+        context.fill();
+    }
+
+    function drawMemberCardCover(context, image, x, y, width, height) {
+        const scale = Math.max(width / image.width, height / image.height);
+        const sourceWidth = width / scale;
+        const sourceHeight = height / scale;
+        const sourceX = (image.width - sourceWidth) / 2;
+        const sourceY = (image.height - sourceHeight) / 2;
+        context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+    }
+
+    function drawMemberCardWrappedText(context, value, x, y, maxWidth, lineHeight, maxLines, fontSize) {
+        const words = String(value).trim().split(/\s+/).filter(Boolean);
+        const lines = [];
+        let line = '';
+        context.fillStyle = '#172033';
+        context.font = `700 ${fontSize}px Arial, sans-serif`;
+
+        words.forEach((word) => {
+            const candidate = line ? `${line} ${word}` : word;
+            if (line && context.measureText(candidate).width > maxWidth) {
+                lines.push(line);
+                line = word;
+            } else {
+                line = candidate;
+            }
+        });
+        if (line) lines.push(line);
+
+        lines.slice(0, maxLines).forEach((text, index) => {
+            const finalText = index === maxLines - 1 && lines.length > maxLines ? `${text}…` : text;
+            context.fillText(finalText, x, y + index * lineHeight, maxWidth);
+        });
+    }
+</script>
