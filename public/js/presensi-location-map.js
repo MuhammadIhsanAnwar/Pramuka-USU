@@ -118,6 +118,7 @@
                 }
 
                 if (submitButton) {
+                    submitButton.hidden = !withinRadius;
                     submitButton.disabled = !(
                         (!requiresPhoto || form.dataset.photoCaptured === 'true')
                         && withinRadius
@@ -766,6 +767,7 @@
         };
 
         const updateSubmitAvailability = () => {
+            submitButton.hidden = form.dataset.withinRadius !== 'true';
             submitButton.disabled = !(
                 form.dataset.gpsReady === 'true'
                 && form.dataset.withinRadius === 'true'

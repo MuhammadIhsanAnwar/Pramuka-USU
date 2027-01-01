@@ -633,7 +633,7 @@ class SemanticSearchService
                         'archive-file:'.$folder->getKey().':'.$fileIndex,
                         'https://schema.org/DigitalDocument',
                         'Arsip',
-                        basename($filePath),
+                        $folder->file_names[$filePath] ?? basename($filePath),
                         $folderUrl,
                         [$folder->name, $folder->description, 'dokumen berkas arsip'],
                     );

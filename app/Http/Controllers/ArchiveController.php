@@ -39,6 +39,13 @@ class ArchiveController extends Controller
 
         abort_unless($disk->exists($filePath), 404);
 
-        return $disk->download($filePath, basename($filePath));
+        $downloadName = trim((string) ($archiveFolder->file_names[$filePath] ?? basename($filePath))) ?: basename($filePath);
+        $extension = pathinfo($filePath, PATHINFO_EXTENSION);
+
+        if ($extension !== '' && pathinfo($downloadName, PATHINFO_EXTENSION) === '') {
+            $downloadName .= '.'.$extension;
+        }
+
+        return $disk->download($filePath, $downloadName);
     }
 }

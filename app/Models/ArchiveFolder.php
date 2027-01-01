@@ -19,10 +19,12 @@ class ArchiveFolder extends Model
         'name',
         'description',
         'files',
+        'file_names',
     ];
 
     protected $casts = [
         'files' => 'array',
+        'file_names' => 'array',
     ];
 
     public function links(): HasMany

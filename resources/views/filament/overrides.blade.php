@@ -953,6 +953,23 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions {
   opacity: 1 !important;
 }
 
+html.fi .fi-topbar > .filament-panel-topbar-end {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+  min-width: 0 !important;
+  margin-inline-start: 0.5rem !important;
+}
+
+html.fi .fi-topbar > .filament-panel-topbar-end .filament-panel-topbar-actions {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 0.25rem !important;
+  margin: 0 !important;
+}
+
 html.fi .fi-topbar-end {
   display: flex !important;
   align-items: center !important;

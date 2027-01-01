@@ -10,6 +10,21 @@ class EditArchiveFolder extends EditRecord
 {
     protected static string $resource = ArchiveFolderResource::class;
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $fileNames = is_array($data['file_names'] ?? null) ? $data['file_names'] : [];
+
+        foreach ($data['files'] ?? [] as $file) {
+            if (is_string($file) && filled($file)) {
+                $fileNames[$file] ??= basename($file);
+            }
+        }
+
+        $data['file_names'] = $fileNames;
+
+        return $data;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

@@ -59,7 +59,7 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->renderHook('panels::topbar.start', fn () => view('filament.admin.topbar-brand'))
-            ->renderHook('panels::topbar.end', fn () => view('filament.shared.realtime-clock'))
+            ->renderHook('panels::topbar.end', fn () => view('filament.shared.topbar-end', ['panelSearchScope' => 'admin']))
             ->renderHook('panels::styles.after', fn () => view('filament.overrides'))
             ->renderHook('panels::scripts.after', fn () => view('filament.overrides-js'))
             ->colors([

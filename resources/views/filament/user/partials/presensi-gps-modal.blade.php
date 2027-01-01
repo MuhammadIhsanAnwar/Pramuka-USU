@@ -64,7 +64,7 @@
         ])
 
         <div class="user-attendance-form__actions">
-            <button type="submit" id="btn-submit-presensi" data-presensi-submit disabled>Kirim Presensi</button>
+            <button type="submit" id="btn-submit-presensi" data-presensi-submit hidden disabled>Kirim Presensi</button>
         </div>
 
         <p id="presensi-message" class="user-attendance-form__message" role="status" aria-live="polite"></p>

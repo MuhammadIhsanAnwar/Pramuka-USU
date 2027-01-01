@@ -8,6 +8,7 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -16,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
 class ArchiveFolderResource extends Resource
@@ -56,6 +58,16 @@ class ArchiveFolderResource extends Resource
                     ->label('Berkas Arsip')
                     ->multiple()
                     ->reorderable()
+                    ->panelLayout('grid')
+                    ->itemPanelAspectRatio(1.25)
+                    ->imagePreviewHeight('120')
+                    ->helperText('Berkas ditampilkan dalam kisi agar mudah ditinjau dan diatur saat jumlahnya banyak.')
+                    ->storeFileNamesIn('file_names')
+                    ->deleteUploadedFileUsing(static function (mixed $file): void {
+                        if (is_string($file)) {
+                            Storage::disk('public_storage')->delete($file);
+                        }
+                    })
                     ->directory(fn (Get $get): string => 'arsip/'.(Str::slug((string) $get('name')) ?: 'arsip'))
                     ->disk('public_storage')
                     ->visibility('public')
@@ -77,6 +89,15 @@ class ArchiveFolderResource extends Resource
                     ])
                     ->maxSize(20480)
                     ->maxFiles(100)
+                    ->columnSpanFull(),
+                KeyValue::make('file_names')
+                    ->label('Nama Setiap Berkas')
+                    ->keyLabel('Lokasi berkas')
+                    ->valueLabel('Nama berkas yang ditampilkan')
+                    ->helperText('Ubah nama tampilan tiap berkas di sini. Lokasi berkas dikunci agar file tetap terhubung dengan benar.')
+                    ->editableKeys(false)
+                    ->addable(false)
+                    ->deletable(false)
                     ->columnSpanFull(),
             ]);
     }

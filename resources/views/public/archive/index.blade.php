@@ -12,58 +12,60 @@
                 </div>
             @else
                 @foreach ($folders as $folder)
-                    <section class="mt-8 rounded-2xl border border-slate-200 p-6">
-                        <h2 class="text-xl font-bold text-slate-900">{{ $folder->name }}</h2>
-                        @if (filled($folder->description))
-                            <p class="mt-2 text-sm leading-6 text-slate-600">{{ $folder->description }}</p>
-                        @endif
+                    <details class="group mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white transition open:border-[#5D4037]/30 open:shadow-sm">
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 marker:content-none hover:bg-[#fbf8f2] [&::-webkit-details-marker]:hidden sm:px-6">
+                            <span class="min-w-0">
+                                <span class="block truncate text-lg font-bold text-slate-900">{{ $folder->name }}</span>
+                                <span class="mt-1 block text-sm text-slate-500">
+                                    {{ count($folder->files ?? []) }} berkas
+                                    @if ($folder->links->isNotEmpty())
+                                        · {{ $folder->links->count() }} tautan
+                                    @endif
+                                </span>
+                            </span>
+                            <svg class="h-5 w-5 shrink-0 text-[#5D4037] transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </summary>
 
-                        @if (filled($folder->files))
-                            <ul class="mt-4 divide-y divide-slate-100">
-                                @foreach ($folder->files as $fileIndex => $file)
-                                    <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-                                        <span class="break-all text-sm text-slate-700">{{ basename($file) }}</span>
-                                        <a href="{{ route('archive.download', [$folder, $fileIndex]) }}" class="inline-flex min-h-9 items-center rounded-lg bg-[#5D4037] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#3E271A]">
-                                            Unduh
-                                        </a>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        @endif
+                        <div class="border-t border-slate-100 px-5 pb-5 pt-4 sm:px-6">
+                            @if (filled($folder->description))
+                                <p class="mb-4 text-sm leading-6 text-slate-600">{{ $folder->description }}</p>
+                            @endif
 
-                        @if ($folder->links->isNotEmpty())
-                            <div class="mt-4 border-t border-slate-100 pt-4">
-                                <h3 class="text-sm font-semibold text-slate-800">Tautan Arsip</h3>
-                                <ul class="mt-2 space-y-2">
-                                    @foreach ($folder->links as $link)
-                                        <li>
-                                            <a href="{{ $link->url }}" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-[#5D4037] underline underline-offset-2">
-                                                {{ $link->title }}
+                            @if (filled($folder->files))
+                                <ul class="divide-y divide-slate-100 rounded-xl border border-slate-100 px-3">
+                                    @foreach ($folder->files as $fileIndex => $file)
+                                        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                                            <span class="min-w-0 flex-1 break-all text-sm text-slate-700">{{ $folder->file_names[$file] ?? basename($file) }}</span>
+                                            <a href="{{ route('archive.download', [$folder, $fileIndex]) }}" download class="inline-flex min-h-9 shrink-0 items-center rounded-lg bg-[#5D4037] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#3E271A]">
+                                                Unduh
                                             </a>
-                                            @if (filled($link->description))
-                                                <p class="mt-1 text-sm text-slate-600">{{ $link->description }}</p>
-                                            @endif
                                         </li>
                                     @endforeach
                                 </ul>
-                            </div>
-                        @endif
-                    </section>
+                            @endif
+
+                            @if ($folder->links->isNotEmpty())
+                                <div class="{{ filled($folder->files) ? 'mt-4 border-t border-slate-100 pt-4' : '' }}">
+                                    <h3 class="text-sm font-semibold text-slate-800">Tautan Arsip</h3>
+                                    <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+                                        @foreach ($folder->links as $link)
+                                            <li>@include('public.archive.partials.link-card', ['link' => $link])</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                        </div>
+                    </details>
                 @endforeach
 
                 @if ($unfiledLinks->isNotEmpty())
                     <section class="mt-8 rounded-2xl border border-slate-200 p-6">
                         <h2 class="text-xl font-bold text-slate-900">Tautan Arsip</h2>
-                        <ul class="mt-4 space-y-3">
+                        <ul class="mt-4 grid gap-3 sm:grid-cols-2">
                             @foreach ($unfiledLinks as $link)
-                                <li>
-                                    <a href="{{ $link->url }}" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-[#5D4037] underline underline-offset-2">
-                                        {{ $link->title }}
-                                    </a>
-                                    @if (filled($link->description))
-                                        <p class="mt-1 text-sm text-slate-600">{{ $link->description }}</p>
-                                    @endif
-                                </li>
+                                <li>@include('public.archive.partials.link-card', ['link' => $link])</li>
                             @endforeach
                         </ul>
                     </section>

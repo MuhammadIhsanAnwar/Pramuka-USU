@@ -28,7 +28,9 @@
         align-items: center;
         gap: .55rem;
         margin-inline: .5rem;
-        padding: .4rem .75rem;
+        box-sizing: border-box;
+        min-height: 3.625rem;
+        padding: .25rem .75rem;
         border: 1px solid rgba(62, 39, 26, .12);
         border-radius: 999px;
         background: #fbf8f2;
@@ -68,7 +70,7 @@
         .siprausu-realtime-clock {
             gap: .35rem;
             margin-inline: .25rem;
-            padding: .35rem .5rem;
+            padding: .25rem .5rem;
         }
 
         .siprausu-realtime-clock__icon {
