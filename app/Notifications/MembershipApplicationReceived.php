@@ -31,7 +31,9 @@ class MembershipApplicationReceived extends Notification
             ->line('Nomor HP: '.$application->phone)
             ->line('Status pendidikan: '.$application->applicantTypeLabel())
             ->line('Waktu pendaftaran: '.$application->created_at?->format('d M Y, H:i').' WIB')
-            ->action('Tinjau pendaftaran', url('/admin/membership-applications'))
+            ->action('Tinjau pendaftaran', route('login.with_intended', [
+                'intended' => url('/admin/membership-applications'),
+            ]))
             ->line('Silakan masuk ke panel admin untuk menyetujui atau menolak pendaftaran ini.');
     }
 }

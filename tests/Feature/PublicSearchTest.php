@@ -215,13 +215,13 @@ class PublicSearchTest extends TestCase
             ->assertJsonPath('results.0.url', route('filament.admin.resources.news-posts.index'));
     }
 
-    public function test_panel_navbars_show_only_the_search_for_admins(): void
+    public function test_panel_navbars_render_panel_scoped_search_and_user_notifications(): void
     {
         Role::query()->firstOrCreate(['name' => 'User', 'guard_name' => 'web']);
         Role::query()->firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
 
         $user = User::factory()->create([
-            'jenis_user' => 'peserta_didik',
+            'jenis_user' => 'purna',
             'is_active' => true,
         ]);
         $user->assignRole('User');
@@ -229,7 +229,9 @@ class PublicSearchTest extends TestCase
             ->get(route('filament.user.pages.dashboard'))
             ->assertOk()
             ->assertSee('data-panel-search-open', false)
-            ->assertSee('data-notification-toggle', false);
+            ->assertSee('data-panel-search-form action="'.route('user.search').'"', false)
+            ->assertSee('<button type="button" data-notification-toggle', false)
+            ->assertDontSee('fi-global-search-ctn', false);
 
         $admin = User::factory()->create(['is_active' => true]);
         $admin->assignRole('Admin');
@@ -237,7 +239,9 @@ class PublicSearchTest extends TestCase
             ->get(route('filament.admin.pages.dashboard'))
             ->assertOk()
             ->assertSee('data-panel-search-open', false)
-            ->assertDontSee('data-notification-toggle', false);
+            ->assertSee('data-panel-search-form action="'.route('admin.search').'"', false)
+            ->assertDontSee('<button type="button" data-notification-toggle', false)
+            ->assertDontSee('fi-global-search-ctn', false);
     }
 
     public function test_long_search_text_chunking_finishes_with_a_bounded_final_chunk(): void

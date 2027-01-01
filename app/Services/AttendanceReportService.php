@@ -1,0 +1,579 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\RoleName;
+use App\Models\Attendance;
+use App\Models\EventAgenda;
+use App\Models\PresensiRecord;
+use App\Models\PresensiSession;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class AttendanceReportService
+{
+    private const PRESENT_STATUSES = ['hadir', 'terlambat'];
+
+    private const REPORTABLE_STATUSES = ['published', 'publish', 'archived'];
+
+    private const MONTH_NAMES = [
+        1 => 'Januari',
+        2 => 'Februari',
+        3 => 'Maret',
+        4 => 'April',
+        5 => 'Mei',
+        6 => 'Juni',
+        7 => 'Juli',
+        8 => 'Agustus',
+        9 => 'September',
+        10 => 'Oktober',
+        11 => 'November',
+        12 => 'Desember',
+    ];
+
+    /**
+     * @return array<int, int>
+     */
+    public function availableYears(): array
+    {
+        $sessionDates = DB::table('presensi_sessions')
+            ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
+            ->whereNull('presensi_sessions.deleted_at')
+            ->whereNull('event_agendas.deleted_at')
+            ->whereIn('presensi_sessions.status', self::REPORTABLE_STATUSES)
+            ->whereIn('event_agendas.status', self::REPORTABLE_STATUSES)
+            ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external'])
+            ->selectRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) as starts_at')
+            ->pluck('starts_at');
+
+        $legacyDates = DB::table('event_agendas')
+            ->whereNull('event_agendas.deleted_at')
+            ->whereIn('event_agendas.status', self::REPORTABLE_STATUSES)
+            ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external'])
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('presensi_sessions')
+                    ->whereColumn('presensi_sessions.event_agenda_id', 'event_agendas.id')
+                    ->whereNull('presensi_sessions.deleted_at');
+            })
+            ->pluck('starts_at');
+
+        return collect($sessionDates)
+            ->merge($legacyDates)
+            ->filter()
+            ->map(static fn (string $date): int => (int) Carbon::parse($date)->year)
+            ->push((int) now()->year)
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function activitySummaries(int $year): array
+    {
+        $activities = $this->activitiesForYear($year);
+
+        if ($activities === []) {
+            return [];
+        }
+
+        $users = $this->usersForActivities($activities);
+        $summaries = [];
+
+        foreach ($activities as $activity) {
+            $eligibleCount = 0;
+            $presentCount = 0;
+
+            foreach ($users as $user) {
+                $record = $activity['records'][(string) $user->getKey()] ?? null;
+
+                if (! $this->isEligibleForActivity($user, $activity, $record !== null)) {
+                    continue;
+                }
+
+                $eligibleCount++;
+                $presentCount += (int) ($record !== null && in_array($record['status'], self::PRESENT_STATUSES, true));
+            }
+
+            $summaries[] = [
+                'source' => $activity['source'],
+                'id' => $activity['id'],
+                'name' => $activity['name'],
+                'type_label' => $this->activityTypeLabel($activity['type']),
+                'date' => $activity['starts_at']->format('d/m/Y H:i'),
+                'sort_timestamp' => $activity['starts_at']->getTimestamp(),
+                'present_count' => $presentCount,
+                'absent_count' => $eligibleCount - $presentCount,
+            ];
+        }
+
+        usort($summaries, static fn (array $left, array $right): int => $right['sort_timestamp'] <=> $left['sort_timestamp']);
+
+        return array_map(static function (array $activity): array {
+            unset($activity['sort_timestamp']);
+
+            return $activity;
+        }, $summaries);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function monthlyMatrix(int $year): array
+    {
+        $activities = $this->activitiesForYear($year);
+
+        if ($activities === []) {
+            return [];
+        }
+
+        $users = $this->usersForActivities($activities);
+        $activitiesByMonth = collect($activities)->groupBy(
+            static fn (array $activity): int => $activity['starts_at']->month,
+        )->sortKeys();
+        $months = [];
+
+        foreach ($activitiesByMonth as $monthNumber => $monthActivities) {
+            $activityCodeCounts = [];
+            $memberRows = [];
+            $memberIndexes = [];
+
+            foreach ($users as $user) {
+                $memberId = (string) $user->getKey();
+                $memberIndexes[$memberId] = count($memberRows);
+                $memberRows[] = [
+                    'id' => $memberId,
+                    'name' => $user->name ?: '-',
+                    'satuan' => $user->satuan ?: '-',
+                    'jabatan' => $user->jabatan ?: '-',
+                    'nta' => $user->nta ?: '-',
+                    'cells' => [],
+                    'hi' => 0,
+                    'he' => 0,
+                    'ai' => 0,
+                    'ae' => 0,
+                    'internal_total' => 0,
+                    'external_total' => 0,
+                ];
+            }
+
+            $activityRows = [];
+
+            foreach ($monthActivities as $activity) {
+                $activityType = $activity['type'];
+                $code = $activity['starts_at']->format('j').($activityType === 'internal' ? 'i' : 'e');
+                $activityCodeCounts[$code] = ($activityCodeCounts[$code] ?? 0) + 1;
+                $columnLabel = $activityCodeCounts[$code] === 1
+                    ? $code
+                    : $code.'-'.$activityCodeCounts[$code];
+                $eligibleCount = 0;
+                $presentCount = 0;
+                $key = $activity['key'];
+
+                foreach ($users as $user) {
+                    $memberId = (string) $user->getKey();
+                    $record = $activity['records'][$memberId] ?? null;
+
+                    if (! $this->isEligibleForActivity($user, $activity, $record !== null)) {
+                        continue;
+                    }
+
+                    $eligibleCount++;
+                    $isPresent = $record !== null && in_array($record['status'], self::PRESENT_STATUSES, true);
+                    $presentCount += (int) $isPresent;
+                    $rowIndex = $memberIndexes[$memberId];
+                    $memberRows[$rowIndex]['cells'][$key] = $isPresent ? 'H' : 'A';
+
+                    if ($activityType === 'internal') {
+                        $memberRows[$rowIndex]['internal_total']++;
+                        $memberRows[$rowIndex][$isPresent ? 'hi' : 'ai']++;
+                    } else {
+                        $memberRows[$rowIndex]['external_total']++;
+                        $memberRows[$rowIndex][$isPresent ? 'he' : 'ae']++;
+                    }
+                }
+
+                $activityRows[] = [
+                    'key' => $key,
+                    'source' => $activity['source'],
+                    'id' => $activity['id'],
+                    'name' => $activity['name'],
+                    'type' => $activityType,
+                    'type_label' => $this->activityTypeLabel($activityType),
+                    'date' => $activity['starts_at']->format('d/m/Y H:i'),
+                    'sort_timestamp' => $activity['starts_at']->getTimestamp(),
+                    'column_label' => $columnLabel,
+                    'present_count' => $presentCount,
+                    'absent_count' => $eligibleCount - $presentCount,
+                ];
+            }
+
+            foreach ($memberRows as &$memberRow) {
+                $memberRow['internal_percentage'] = $memberRow['internal_total'] > 0
+                    ? (int) round($memberRow['hi'] / $memberRow['internal_total'] * 100)
+                    : 0;
+                $memberRow['external_percentage'] = $memberRow['external_total'] > 0
+                    ? (int) round($memberRow['he'] / $memberRow['external_total'] * 100)
+                    : 0;
+            }
+            unset($memberRow);
+
+            $months[] = [
+                'number' => (int) $monthNumber,
+                'name' => self::MONTH_NAMES[$monthNumber],
+                'activities' => $activityRows,
+                'members' => $memberRows,
+            ];
+        }
+
+        return $months;
+    }
+
+    /**
+     * @return array{activity: array<string, string>, attendees: array<int, array<string, string>>}
+     */
+    public function activityDetail(string $source, string $id): array
+    {
+        $activity = $this->findActivity($source, $id);
+        $attendees = array_values(array_filter(
+            $activity['records'],
+            static fn (array $record): bool => in_array($record['status'], self::PRESENT_STATUSES, true),
+        ));
+        usort($attendees, static fn (array $left, array $right): int => strcasecmp($left['name'], $right['name']));
+
+        return [
+            'activity' => [
+                'name' => $activity['name'],
+                'type' => $this->activityTypeLabel($activity['type']),
+                'activity_date' => $activity['agenda_starts_at']?->format('d/m/Y H:i') ?? '-',
+                'attendance_date' => $activity['presensi_starts_at']?->format('d/m/Y H:i') ?? '-',
+                'date' => $activity['starts_at']->format('d/m/Y H:i'),
+                'location' => $activity['location'] ?: '-',
+                'organizer' => $activity['organizer'] ?: '-',
+                'description' => $activity['description'] ?: '-',
+                'target' => $activity['target'] ?: '-',
+            ],
+            'attendees' => array_map(static function (array $record): array {
+                return [
+                    'name' => $record['name'],
+                    'satuan' => $record['satuan'],
+                    'jabatan' => $record['jabatan'],
+                    'nta' => $record['nta'],
+                    'attendance_at' => $record['attendance_at'],
+                ];
+            }, $attendees),
+        ];
+    }
+
+    /**
+     * @return array{name: string, headers: array<int, string>, rows: array<int, array<int, string>>}
+     */
+    public function activityDetailExportData(string $source, string $id): array
+    {
+        $detail = $this->activityDetail($source, $id);
+        $activity = $detail['activity'];
+        $headers = [
+            'Nama Kegiatan',
+            'Jenis Kegiatan',
+            'Tanggal Kegiatan',
+            'Mulai Presensi',
+            'Lokasi',
+            'Penyelenggara',
+            'Deskripsi',
+            'Nama',
+            'Satuan',
+            'Jabatan',
+            'NTA',
+            'Waktu Presensi',
+        ];
+        $metadata = [
+            $activity['name'],
+            $activity['type'],
+            $activity['activity_date'],
+            $activity['attendance_date'],
+            $activity['location'],
+            $activity['organizer'],
+            $activity['description'],
+        ];
+        $rows = [];
+
+        foreach ($detail['attendees'] as $attendee) {
+            $rows[] = [
+                ...$metadata,
+                $attendee['name'],
+                $attendee['satuan'],
+                $attendee['jabatan'],
+                $attendee['nta'],
+                $attendee['attendance_at'],
+            ];
+        }
+
+        if ($rows === []) {
+            $rows[] = [...$metadata, '-', '-', '-', '-', '-'];
+        }
+
+        return [
+            'name' => $activity['name'],
+            'headers' => $headers,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function activitiesForYear(int $year): array
+    {
+        $start = Carbon::create($year, 1, 1)->startOfDay();
+        $end = $start->copy()->addYear();
+        /** @var Collection<int, PresensiSession> $sessions */
+        $sessions = PresensiSession::query()
+            ->select('presensi_sessions.*')
+            ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
+            ->with([
+                'agenda',
+                'records' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
+            ])
+            ->whereNull('event_agendas.deleted_at')
+            ->whereIn('event_agendas.status', self::REPORTABLE_STATUSES)
+            ->whereIn('presensi_sessions.status', self::REPORTABLE_STATUSES)
+            ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external'])
+            ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) >= ?', [$start])
+            ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) < ?', [$end])
+            ->orderByRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at)')
+            ->get();
+
+        $activities = [];
+
+        foreach ($sessions as $session) {
+            $activity = $this->sessionActivity($session);
+
+            if ($activity !== null) {
+                $activities[] = $activity;
+            }
+        }
+
+        /** @var Collection<int, EventAgenda> $legacyAgendas */
+        $legacyAgendas = EventAgenda::query()
+            ->with([
+                'attendances' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
+            ])
+            ->whereIn('status', self::REPORTABLE_STATUSES)
+            ->whereIn(DB::raw('LOWER(type)'), ['internal', 'external'])
+            ->where('starts_at', '>=', $start)
+            ->where('starts_at', '<', $end)
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('presensi_sessions')
+                    ->whereColumn('presensi_sessions.event_agenda_id', 'event_agendas.id')
+                    ->whereNull('presensi_sessions.deleted_at');
+            })
+            ->orderBy('starts_at')
+            ->get();
+
+        foreach ($legacyAgendas as $agenda) {
+            $activities[] = $this->legacyAgendaActivity($agenda);
+        }
+
+        usort($activities, static fn (array $left, array $right): int => $left['starts_at'] <=> $right['starts_at']);
+
+        return $activities;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function sessionActivity(PresensiSession $session): ?array
+    {
+        $agenda = $session->agenda;
+
+        if (! $agenda) {
+            return null;
+        }
+
+        $startsAt = $session->starts_at ?? $agenda->starts_at;
+
+        if (! $startsAt) {
+            return null;
+        }
+
+        return [
+            'key' => 'session:'.$session->getKey(),
+            'source' => 'session',
+            'id' => (string) $session->getKey(),
+            'name' => $session->name ?: $agenda->name,
+            'type' => strtolower((string) $agenda->type),
+            'starts_at' => $startsAt,
+            'agenda_starts_at' => $agenda->starts_at,
+            'presensi_starts_at' => $session->starts_at,
+            'location' => $session->location ?: $agenda->location,
+            'organizer' => $agenda->organizer,
+            'description' => $session->description ?: $agenda->description,
+            'target' => $session->targetTypeLabel(),
+            'target_user_kinds' => $session->targetUserKinds(),
+            'records' => $this->recordMap($session->records),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function legacyAgendaActivity(EventAgenda $agenda): array
+    {
+        return [
+            'key' => 'agenda:'.$agenda->getKey(),
+            'source' => 'agenda',
+            'id' => (string) $agenda->getKey(),
+            'name' => $agenda->name,
+            'type' => strtolower((string) $agenda->type),
+            'starts_at' => $agenda->starts_at,
+            'agenda_starts_at' => $agenda->starts_at,
+            'presensi_starts_at' => null,
+            'location' => $agenda->location,
+            'organizer' => $agenda->organizer,
+            'description' => $agenda->description,
+            'target' => 'Semua anggota aktif',
+            'target_user_kinds' => null,
+            'records' => $this->recordMap($agenda->attendances),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, PresensiRecord|Attendance>  $records
+     * @return array<string, array<string, string>>
+     */
+    private function recordMap(Collection $records): array
+    {
+        $mapped = [];
+
+        foreach ($records as $record) {
+            $user = $record->user;
+
+            if (! $user) {
+                continue;
+            }
+
+            $mapped[(string) $record->user_id] = [
+                'user_id' => (string) $record->user_id,
+                'status' => (string) $record->status,
+                'attendance_at' => $record->scanned_at?->format('d/m/Y H:i') ?? '-',
+                'name' => $user->name ?: '-',
+                'satuan' => $user->satuan ?: '-',
+                'jabatan' => $user->jabatan ?: '-',
+                'nta' => $user->nta ?: '-',
+            ];
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $activities
+     * @return Collection<int, User>
+     */
+    private function usersForActivities(array $activities): Collection
+    {
+        $recordedUserIds = collect($activities)
+            ->flatMap(static fn (array $activity): array => array_keys($activity['records']))
+            ->unique()
+            ->values()
+            ->all();
+
+        return User::withTrashed()
+            ->with('roles')
+            ->where(function (Builder $query) use ($recordedUserIds): void {
+                $query->where(function (Builder $activeMembers): void {
+                    $activeMembers
+                        ->where('is_active', true)
+                        ->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', RoleName::Admin->value));
+                });
+
+                if ($recordedUserIds !== []) {
+                    $query->orWhereIn('id', $recordedUserIds);
+                }
+            })
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * @param  array<string, mixed>  $activity
+     */
+    private function isEligibleForActivity(User $user, array $activity, bool $hasRecord): bool
+    {
+        if ($hasRecord) {
+            return true;
+        }
+
+        if (! $user->is_active || $user->trashed()) {
+            return false;
+        }
+
+        if (is_array($activity['target_user_kinds'])) {
+            $userKind = $user->jenis_user?->value;
+
+            return is_string($userKind) && in_array($userKind, $activity['target_user_kinds'], true);
+        }
+
+        return ! $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function findActivity(string $source, string $id): array
+    {
+        if ($source === 'session') {
+            $session = PresensiSession::query()
+                ->with([
+                    'agenda',
+                    'records' => fn ($query) => $query
+                        ->whereNull('deleted_at')
+                        ->with('user'),
+                ])
+                ->whereIn('status', self::REPORTABLE_STATUSES)
+                ->whereHas('agenda', fn (Builder $query) => $query
+                    ->whereNull('deleted_at')
+                    ->whereIn('status', self::REPORTABLE_STATUSES))
+                ->findOrFail($id);
+
+            $activity = $this->sessionActivity($session);
+
+            abort_if($activity === null, 404);
+
+            return $activity;
+        }
+
+        if ($source === 'agenda') {
+            $agenda = EventAgenda::query()
+                ->with([
+                    'attendances' => fn ($query) => $query
+                        ->whereNull('deleted_at')
+                        ->with('user'),
+                ])
+                ->whereIn('status', self::REPORTABLE_STATUSES)
+                ->whereNotExists(function ($query): void {
+                    $query->selectRaw('1')
+                        ->from('presensi_sessions')
+                        ->whereColumn('presensi_sessions.event_agenda_id', 'event_agendas.id')
+                        ->whereNull('presensi_sessions.deleted_at');
+                })
+                ->findOrFail($id);
+
+            return $this->legacyAgendaActivity($agenda);
+        }
+
+        abort(404);
+    }
+
+    private function activityTypeLabel(string $type): string
+    {
+        return $type === 'external' ? 'Eksternal' : 'Internal';
+    }
+}

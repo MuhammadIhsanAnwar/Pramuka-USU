@@ -55,10 +55,6 @@ class UserPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->renderHook('panels::topbar.start', fn () => view('filament.user.topbar-brand'))
-            ->renderHook('panels::global-search.after', fn () => view('filament.shared.topbar-actions', [
-                'scope' => 'user',
-                'showNotifications' => true,
-            ]))
             ->renderHook('panels::styles.after', fn () => view('filament.overrides'))
             ->renderHook('panels::scripts.after', fn () => view('filament.overrides-js'))
             ->colors([

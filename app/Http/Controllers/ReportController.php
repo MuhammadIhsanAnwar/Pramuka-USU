@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Exports\ArrayReportExport;
+use App\Exports\AttendanceMatrixExport;
 use App\Exports\UserDataExport;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\NewsPost;
 use App\Models\User;
+use App\Services\AttendanceReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ReportController extends Controller
@@ -44,14 +48,70 @@ class ReportController extends Controller
         return Excel::download(new ArrayReportExport($this->attendanceRows(), ['User', 'Agenda', 'Status', 'Waktu Scan', 'Latitude', 'Longitude']), 'laporan-presensi.xlsx');
     }
 
-    public function attendanceRecapPdf(): Response
+    public function attendanceRecapPdf(Request $request, AttendanceReportService $reports): Response
     {
-        return $this->pdfResponse('Rekapitulasi Presensi', $this->attendanceRecapRows(), ['Nama Kegiatan', 'Tanggal', 'Total Presensi', 'Hadir', 'Terlambat', 'Izin', 'Tidak Hadir']);
+        $year = $this->validatedYear($request, $reports);
+
+        return $this->pdfResponse(
+            'Rekapitulasi Kegiatan '.$year,
+            $this->attendanceRecapRows($year, $reports),
+            ['Nama Kegiatan', 'Jenis', 'Tanggal', 'Hadir', 'Tidak Hadir'],
+        );
     }
 
-    public function attendanceRecapExcel()
+    public function attendanceRecapExcel(Request $request, AttendanceReportService $reports)
     {
-        return Excel::download(new ArrayReportExport($this->attendanceRecapRows(), ['Nama Kegiatan', 'Tanggal', 'Total Presensi', 'Hadir', 'Terlambat', 'Izin', 'Tidak Hadir']), 'rekapitulasi-presensi.xlsx');
+        $year = $this->validatedYear($request, $reports);
+        $headers = ['Nama Kegiatan', 'Jenis', 'Tanggal', 'Hadir', 'Tidak Hadir'];
+
+        return Excel::download(
+            new ArrayReportExport($this->attendanceRecapRows($year, $reports), $headers),
+            'rekapitulasi-kegiatan-'.$year.'.xlsx',
+        );
+    }
+
+    public function attendanceActivityPdf(string $source, string $id, AttendanceReportService $reports): Response
+    {
+        $detail = $reports->activityDetail($source, $id);
+        $filename = 'presensi-kegiatan-'.str($detail['activity']['name'])->slug().'.pdf';
+
+        return Pdf::loadView('reports.attendance-activity', compact('detail'))
+            ->setPaper('a4', 'landscape')
+            ->download($filename);
+    }
+
+    public function attendanceActivityExcel(string $source, string $id, AttendanceReportService $reports)
+    {
+        $export = $reports->activityDetailExportData($source, $id);
+        $name = str($export['name'])->slug();
+
+        return Excel::download(
+            new ArrayReportExport($export['rows'], $export['headers']),
+            'presensi-kegiatan-'.$name.'.xlsx',
+        );
+    }
+
+    public function attendanceMatrixPdf(Request $request, AttendanceReportService $reports): Response
+    {
+        $year = $this->validatedYear($request, $reports);
+        $monthNumber = $this->validatedMonth($request);
+        $months = $this->selectedMonths($reports->monthlyMatrix($year), $monthNumber);
+        $filename = 'rekapitulasi-presensi-'.$year.($monthNumber ? '-bulan-'.$monthNumber : '').'.pdf';
+
+        return Pdf::loadView('reports.attendance-matrix', [
+            'year' => $year,
+            'months' => $months,
+        ])->setPaper('a3', 'landscape')->download($filename);
+    }
+
+    public function attendanceMatrixExcel(Request $request, AttendanceReportService $reports)
+    {
+        $year = $this->validatedYear($request, $reports);
+        $monthNumber = $this->validatedMonth($request);
+        $months = $this->selectedMonths($reports->monthlyMatrix($year), $monthNumber);
+        $filename = 'rekapitulasi-presensi-'.$year.($monthNumber ? '-bulan-'.$monthNumber : '').'.xlsx';
+
+        return Excel::download(new AttendanceMatrixExport($months), $filename);
     }
 
     public function userPdf(): Response
@@ -180,28 +240,49 @@ class ReportController extends Controller
             ->all();
     }
 
-    private function attendanceRecapRows(): array
+    private function attendanceRecapRows(int $year, AttendanceReportService $reports): array
     {
-        return EventAgenda::query()
-            ->published()
-            ->withCount([
-                'attendances as total_attendances',
-                'attendances as hadir_count' => fn ($query) => $query->where('status', 'hadir'),
-                'attendances as terlambat_count' => fn ($query) => $query->where('status', 'terlambat'),
-                'attendances as izin_count' => fn ($query) => $query->where('status', 'izin'),
-                'attendances as tidak_count' => fn ($query) => $query->where('status', 'tidak'),
-            ])
-            ->orderBy('starts_at', 'desc')
-            ->get()
-            ->map(static fn (EventAgenda $agenda): array => [
-                $agenda->name,
-                $agenda->starts_at?->format('d M Y H:i'),
-                $agenda->total_attendances,
-                $agenda->hadir_count,
-                $agenda->terlambat_count,
-                $agenda->izin_count,
-                $agenda->tidak_count,
-            ])
-            ->all();
+        return array_map(static fn (array $activity): array => [
+            $activity['name'],
+            $activity['type_label'],
+            $activity['date'],
+            $activity['present_count'],
+            $activity['absent_count'],
+        ], $reports->activitySummaries($year));
+    }
+
+    private function validatedYear(Request $request, AttendanceReportService $reports): int
+    {
+        $availableYears = $reports->availableYears();
+        $validated = $request->validate([
+            'year' => ['nullable', 'integer', Rule::in($availableYears)],
+        ]);
+
+        return (int) ($validated['year'] ?? $availableYears[0] ?? now()->year);
+    }
+
+    private function validatedMonth(Request $request): ?int
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', 'integer', 'between:1,12'],
+        ]);
+
+        return isset($validated['month']) ? (int) $validated['month'] : null;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $months
+     * @return array<int, array<string, mixed>>
+     */
+    private function selectedMonths(array $months, ?int $monthNumber): array
+    {
+        if ($monthNumber === null) {
+            return $months;
+        }
+
+        return array_values(array_filter(
+            $months,
+            static fn (array $month): bool => $month['number'] === $monthNumber,
+        ));
     }
 }

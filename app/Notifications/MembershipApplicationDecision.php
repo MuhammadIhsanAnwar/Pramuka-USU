@@ -43,7 +43,9 @@ class MembershipApplicationDecision extends Notification
             ->line('Email akun: '.$notifiable->routeNotificationFor('mail'))
             ->line('Password awal: '.$this->defaultPassword)
             ->line('Silakan masuk dan segera selesaikan Heregistrasi wajib Anda sebelum '.$this->heregistrationDeadline.'.')
-            ->action('Masuk dan Heregistrasi', url('/login'))
+            ->action('Masuk dan Heregistrasi', route('login.with_intended', [
+                'intended' => url('/user/heregistrasi'),
+            ]))
             ->line('Demi keamanan, ganti password awal setelah masuk.');
     }
 }

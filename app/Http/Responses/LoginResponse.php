@@ -5,17 +5,20 @@ namespace App\Http\Responses;
 use App\Enums\RoleName;
 use App\Models\User;
 use App\Services\HeregistrationService;
+use App\Support\IntendedPanelUrl;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Symfony\Component\HttpFoundation\Response;
 
 class LoginResponse implements LoginResponseContract
 {
     /**
      * Create an HTTP response that represents the object.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Symfony\Component\HttpFoundation\Response
+     * @param  Request  $request
+     * @return Response
      */
     public function toResponse($request)
     {
@@ -37,8 +40,10 @@ class LoginResponse implements LoginResponseContract
             return new JsonResponse(['two_factor' => false]);
         }
 
+        $intendedUrl = $this->intendedUrl($request, $user);
+
         if ($user instanceof User && $user->hasRole(RoleName::Admin->value)) {
-            return redirect()->to(url('/admin'));
+            return redirect()->to($intendedUrl ?? url('/admin'));
         }
 
         if ($user instanceof User && app(HeregistrationService::class)->pendingCampaignFor($user) !== null) {
@@ -49,6 +54,22 @@ class LoginResponse implements LoginResponseContract
             return redirect()->to(url('/user'));
         }
 
-        return redirect()->to(url('/user'));
+        return redirect()->to($intendedUrl ?? url('/user'));
+    }
+
+    private function intendedUrl(Request $request, ?User $user): ?string
+    {
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        $intendedUrl = IntendedPanelUrl::normalize(
+            $request,
+            $request->session()->pull('url.intended'),
+        );
+
+        return $intendedUrl !== null && IntendedPanelUrl::userCanAccess($user, $intendedUrl)
+            ? $intendedUrl
+            : null;
     }
 }

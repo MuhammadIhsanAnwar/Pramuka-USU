@@ -1,10 +1,5 @@
-@props([
-    'scope',
-    'showNotifications' => false,
-])
-
 <div class="filament-panel-topbar-actions">
-    @if ($showNotifications && in_array(filament()->auth()->user()?->jenis_user?->value, ['pembina', 'peserta_didik'], true))
+    @if ($panelSearchScope === 'user')
         @include('components.notification-bell')
     @endif
 
@@ -26,9 +21,9 @@
             <button type="button" data-panel-search-close aria-label="Tutup pencarian" class="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">×</button>
         </header>
         <div class="p-5">
-            <form data-panel-search-form action="{{ $scope === 'admin' ? route('admin.search') : route('user.search') }}" role="search" class="flex gap-2">
-                <label class="sr-only" for="panel-search-{{ $scope }}">Cari konten</label>
-                <input id="panel-search-{{ $scope }}" data-panel-search-input type="search" minlength="2" maxlength="120" required
+            <form data-panel-search-form action="{{ $panelSearchScope === 'admin' ? route('admin.search') : route('user.search') }}" role="search" class="flex gap-2">
+                <label class="sr-only" for="panel-search-{{ $panelSearchScope }}">Cari konten</label>
+                <input id="panel-search-{{ $panelSearchScope }}" data-panel-search-input type="search" minlength="2" maxlength="120" required
                     placeholder="Ketik kata kunci…" class="min-w-0 flex-1 rounded-2xl border border-slate-300 px-4 py-3 text-sm text-slate-900 focus:border-[#5D4037] focus:outline-none focus:ring-2 focus:ring-[#5D4037]/10">
                 <button type="submit" class="shrink-0 rounded-2xl bg-[#3E271A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#2B1B10]">Cari</button>
             </form>

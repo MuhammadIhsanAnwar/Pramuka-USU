@@ -17,8 +17,9 @@ use App\Observers\EventAgendaObserver;
 use App\Observers\GalleryObserver;
 use App\Observers\NewsPostObserver;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponseContract;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Select;
+use Filament\Support\Facades\FilamentView;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -65,6 +66,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        FilamentView::registerRenderHook('panels::global-search.after', static function () {
+            $panelSearchScope = filament()->getCurrentPanel()?->getId();
+
+            if (! in_array($panelSearchScope, ['admin', 'user'], true)) {
+                return '';
+            }
+
+            return view('filament.shared.topbar-actions', [
+                'panelSearchScope' => $panelSearchScope,
+            ]);
+        });
+
         Select::configureUsing(fn (Select $select) => $select->native(false));
         SelectFilter::configureUsing(fn (SelectFilter $filter) => $filter->native(false));
         DateTimePicker::configureUsing(fn (DateTimePicker $picker) => $picker->native(false));

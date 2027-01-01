@@ -69,10 +69,17 @@ class SiteSettingResource extends Resource
                     ->rows(4)
                     ->helperText(fn (callable $get) => $get('setting_value_preview') ? 'Saat ini: ' . Str::limit((string) $get('setting_value_preview'), 300) : null),
                 TextInput::make('setting_value')
-                    ->label('Upload')
+                    ->label(fn (callable $get): string => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
+                        ? 'Persentase Minimum (%)'
+                        : 'Upload')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => ($get('setting_type') === 'text' || $get('setting_type') === 'number') && ($record?->setting_key !== 'maintenance_mode'))
                     ->columnSpanFull()
-                    ->helperText(fn (callable $get) => $get('setting_value_preview') ? 'Saat ini: ' . Str::limit((string) $get('setting_value_preview'), 300) : null),
+                    ->rules(fn (callable $get): array => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
+                        ? ['required', 'integer', 'min:0', 'max:100']
+                        : [])
+                    ->helperText(fn (callable $get) => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
+                        ? 'Persentase harus 0–100 dan ambang Sangat Aktif > Aktif > Kurang Aktif.'
+                        : ($get('setting_value_preview') ? 'Saat ini: ' . Str::limit((string) $get('setting_value_preview'), 300) : null)),
                 Repeater::make('home_brand_logos')
                     ->label('Logo Beranda Bawah Video')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => $get('setting_key') === 'home_brand_logos' || $record?->setting_key === 'home_brand_logos')
@@ -169,6 +176,7 @@ class SiteSettingResource extends Resource
                         $key = $record?->setting_key ?? null;
                         if ($key === 'maintenance_mode') {
                             $val = $record?->setting_value ?? null;
+
                             return (bool) ($val[0] ?? $val);
                         }
 

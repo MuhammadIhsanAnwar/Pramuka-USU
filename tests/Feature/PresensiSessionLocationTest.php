@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserKind;
 use App\Models\EventAgenda;
 use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
@@ -19,7 +20,7 @@ class PresensiSessionLocationTest extends TestCase
 
     public function test_qr_scan_page_renders_openstreetmap_and_gps_accuracy_controls(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['jenis_user' => UserKind::PesertaDidik]);
         $agenda = EventAgenda::query()->create([
             'name' => 'Latihan Rutin',
             'location' => 'Sekretariat',
@@ -92,7 +93,7 @@ class PresensiSessionLocationTest extends TestCase
     {
         Storage::fake('public_storage');
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['jenis_user' => UserKind::PesertaDidik]);
         $agenda = EventAgenda::query()->create([
             'name' => 'Latihan Rutin',
             'location' => 'Sekretariat',

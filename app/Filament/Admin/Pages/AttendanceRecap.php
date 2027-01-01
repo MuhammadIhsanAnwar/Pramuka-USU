@@ -2,48 +2,61 @@
 
 namespace App\Filament\Admin\Pages;
 
-use App\Models\EventAgenda;
+use App\Services\AttendanceReportService;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 
 class AttendanceRecap extends Page
 {
-    protected static ?string $title = 'Rekapitulasi Presensi';
-    protected static ?string $navigationLabel = 'Rekapitulasi Presensi';
+    protected static ?string $title = 'Rekapitulasi Kegiatan';
+
+    protected static ?string $navigationLabel = 'Rekapitulasi Kegiatan';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Manajemen Kegiatan';
+
     protected string $view = 'filament.admin.rekapitulasi-presensi';
 
-    public array $agendas = [];
+    public array $activities = [];
+
+    public array $availableYears = [];
+
+    public int $year;
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('exportPdf')
-                ->label('PDF Rekap Presensi')
+                ->label('PDF Rekap Kegiatan')
                 ->icon('heroicon-o-document-text')
-                ->url(fn (): string => route('reports.attendance_recap.pdf'))
+                ->url(fn (): string => route('reports.attendance_recap.pdf', ['year' => $this->year]))
                 ->openUrlInNewTab(),
             Action::make('exportExcel')
-                ->label('Excel Rekap Presensi')
+                ->label('Excel Rekap Kegiatan')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->url(fn (): string => route('reports.attendance_recap.excel'))
+                ->url(fn (): string => route('reports.attendance_recap.excel', ['year' => $this->year]))
                 ->openUrlInNewTab(),
         ];
     }
 
-    public function mount(): void
+    public function mount(AttendanceReportService $reports): void
     {
-        $this->agendas = EventAgenda::published()
-            ->withCount([
-                'attendances as total_attendances',
-                'attendances as hadir_count' => function ($q) { $q->where('status', 'hadir'); },
-                'attendances as terlambat_count' => function ($q) { $q->where('status', 'terlambat'); },
-                'attendances as izin_count' => function ($q) { $q->where('status', 'izin'); },
-                'attendances as tidak_count' => function ($q) { $q->where('status', 'tidak'); },
-            ])
-            ->orderBy('starts_at', 'desc')
-            ->get()
-            ->toArray();
+        $this->availableYears = $reports->availableYears();
+        $this->year = $this->availableYears[0] ?? (int) now()->year;
+        $this->loadActivities($reports);
+    }
+
+    public function updatedYear(AttendanceReportService $reports): void
+    {
+        $this->year = in_array($this->year, $this->availableYears, true)
+            ? $this->year
+            : ($this->availableYears[0] ?? (int) now()->year);
+        $this->loadActivities($reports);
+    }
+
+    private function loadActivities(AttendanceReportService $reports): void
+    {
+        $this->activities = $reports->activitySummaries($this->year);
     }
 }

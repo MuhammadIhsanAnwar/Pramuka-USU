@@ -12,6 +12,24 @@ class SiteSetting extends Model
 {
     use HasFactory;
 
+    public const ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS = [
+        'attendance_activity_very_active_min' => [
+            'name' => 'very_active',
+            'label' => 'Ambang Sangat Aktif',
+            'default' => 80,
+        ],
+        'attendance_activity_active_min' => [
+            'name' => 'active',
+            'label' => 'Ambang Aktif',
+            'default' => 60,
+        ],
+        'attendance_activity_less_active_min' => [
+            'name' => 'less_active',
+            'label' => 'Ambang Kurang Aktif',
+            'default' => 40,
+        ],
+    ];
+
     public static function ensureDefaultSettings(): void
     {
         $defaults = [
@@ -115,12 +133,70 @@ class SiteSetting extends Model
             ],
         ];
 
+        foreach (self::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS as $key => $threshold) {
+            $defaults[$key] = [
+                'setting_group' => 'attendance',
+                'label' => $threshold['label'],
+                'setting_type' => 'number',
+                'setting_value' => [$threshold['default']],
+                'is_public' => false,
+            ];
+        }
+
         foreach ($defaults as $key => $data) {
             static::query()->firstOrCreate(
                 ['setting_key' => $key],
                 array_merge(['setting_key' => $key], $data),
             );
         }
+    }
+
+    /**
+     * @return array{very_active: int, active: int, less_active: int}
+     */
+    public static function attendanceActivityThresholds(): array
+    {
+        $settings = static::query()
+            ->whereIn('setting_key', array_keys(self::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS))
+            ->get()
+            ->keyBy('setting_key');
+
+        $thresholds = [];
+
+        foreach (self::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS as $key => $definition) {
+            $setting = $settings->get($key);
+            $value = $setting?->setting_value;
+            $value = \is_array($value) ? ($value[0] ?? null) : $value;
+
+            if ($setting === null) {
+                $value = $definition['default'];
+            } elseif (! is_numeric($value) || (int) $value < 0 || (int) $value > 100 || (float) $value !== (float) (int) $value) {
+                throw new \UnexpectedValueException("Pengaturan {$key} harus berupa bilangan bulat antara 0 dan 100.");
+            }
+
+            $thresholds[$definition['name']] = (int) $value;
+        }
+
+        if (! self::hasValidAttendanceActivityThresholds($thresholds)) {
+            throw new \UnexpectedValueException('Ambang keaktifan harus berurutan: Sangat Aktif > Aktif > Kurang Aktif.');
+        }
+
+        return $thresholds;
+    }
+
+    /**
+     * @param  array{very_active: int, active: int, less_active: int}  $thresholds
+     */
+    public static function hasValidAttendanceActivityThresholds(array $thresholds): bool
+    {
+        return $thresholds['very_active'] >= 0
+            && $thresholds['very_active'] <= 100
+            && $thresholds['active'] >= 0
+            && $thresholds['active'] <= 100
+            && $thresholds['less_active'] >= 0
+            && $thresholds['less_active'] <= 100
+            && $thresholds['very_active'] > $thresholds['active']
+            && $thresholds['active'] > $thresholds['less_active'];
     }
 
     protected $fillable = [

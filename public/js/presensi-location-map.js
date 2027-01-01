@@ -14,9 +14,21 @@
         return Number(value);
     };
 
+    const findById = (container, id) => {
+        if (!container || !id) {
+            return null;
+        }
+
+        if (container === document) {
+            return document.getElementById(id);
+        }
+
+        return Array.from(container.querySelectorAll('[id]')).find((element) => element.id === id) || null;
+    };
+
     const initializeMap = (root) => {
         const dialog = root.closest('dialog[data-presensi-map-dialog]');
-        const selectButton = document.getElementById(root.dataset.selectButtonId);
+        const selectButton = findById(root.closest('form') || document, root.dataset.selectButtonId);
 
         if (dialog && !dialog.open) {
             if (selectButton && !selectButton.dataset.mapDialogReady) {
@@ -44,8 +56,8 @@
         }
 
         const canvas = root.querySelector('[data-presensi-map-canvas]');
-        const status = document.getElementById(root.dataset.statusId);
-        const locateButton = document.getElementById(root.dataset.locateButtonId);
+        const status = findById(root, root.dataset.statusId);
+        const locateButton = findById(root, root.dataset.locateButtonId);
         const placeSearchForm = root.querySelector('[data-place-search-form]');
         const placeSearchInput = root.querySelector('[data-place-search-input]');
         const placeSearchSubmit = root.querySelector('[data-place-search-submit]');
@@ -58,16 +70,16 @@
         const form = root.closest('form') || document;
         const latitudeInput = isPicker
             ? form.querySelector('[data-presensi-location-latitude]')
-            : document.getElementById(root.dataset.latitudeInputId);
+            : findById(form, root.dataset.latitudeInputId);
         const longitudeInput = isPicker
             ? form.querySelector('[data-presensi-location-longitude]')
-            : document.getElementById(root.dataset.longitudeInputId);
+            : findById(form, root.dataset.longitudeInputId);
         const radiusInput = isPicker
             ? form.querySelector('[data-presensi-location-radius]')
             : null;
         const submitButton = isPicker
             ? null
-            : document.getElementById(root.dataset.submitButtonId);
+            : findById(form, root.dataset.submitButtonId);
 
         if (!latitudeInput || !longitudeInput) {
             status.textContent = 'Input koordinat tidak ditemukan pada formulir.';
@@ -505,7 +517,7 @@
         }
 
         const submitButton = form.querySelector('[data-presensi-submit]');
-        const message = document.getElementById(form.dataset.messageId);
+        const message = findById(form, form.dataset.messageId);
         if (!submitButton || !message) {
             return;
         }

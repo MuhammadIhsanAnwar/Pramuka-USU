@@ -273,12 +273,15 @@ class UserDataResource extends Resource
             ->filtersFormColumns(1)
             ->filtersFormWidth('md')
             ->filtersResetActionPosition(FiltersResetActionPosition::Footer)
+            ->filtersResetAction(fn (Action $action): Action => $action
+                ->icon('heroicon-o-x-mark'))
             ->filtersTriggerAction(fn (Action $action): Action => $action
-                ->button()
+                ->iconButton()
                 ->label('Filter')
+                ->tooltip('Filter')
                 ->icon('heroicon-o-funnel')
-                ->color('gray')
-                ->outlined())
+                ->color('gray'))
+            ->columnManager(false)
             ->actions([
                 EditAction::make()
                     ->url(fn (User $record): string => UserResource::getUrl('edit', ['record' => $record]))

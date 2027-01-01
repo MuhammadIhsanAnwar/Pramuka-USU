@@ -163,12 +163,14 @@ class UserResource extends Resource
             ->filtersFormColumns(1)
             ->filtersFormWidth('md')
             ->filtersResetActionPosition(FiltersResetActionPosition::Footer)
+            ->filtersResetAction(fn (TableAction $action): TableAction => $action
+                ->icon('heroicon-o-x-mark'))
             ->filtersTriggerAction(fn (TableAction $action): TableAction => $action
-                ->button()
+                ->iconButton()
                 ->label('Filter')
+                ->tooltip('Filter')
                 ->icon('heroicon-o-funnel')
-                ->color('gray')
-                ->outlined())
+                ->color('gray'))
             ->actions([
                 TableAction::make('generateQr')
                     ->label('Generate QR')

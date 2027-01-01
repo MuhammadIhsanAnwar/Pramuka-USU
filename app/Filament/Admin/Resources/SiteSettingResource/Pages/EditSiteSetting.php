@@ -3,7 +3,9 @@
 namespace App\Filament\Admin\Resources\SiteSettingResource\Pages;
 
 use App\Filament\Admin\Resources\SiteSettingResource;
+use App\Models\SiteSetting;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Validation\ValidationException;
 
 class EditSiteSetting extends EditRecord
 {
@@ -65,6 +67,12 @@ class EditSiteSetting extends EditRecord
             }
 
             $data['setting_value'] = filled($value) ? $value : null;
+        }
+
+        if (\in_array($settingKey, array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)) {
+            $value = $data['setting_value'] ?? null;
+            $value = \is_array($value) ? ($value[0] ?? null) : $value;
+            $data['setting_value'] = filled($value) ? (string) $value : null;
         }
 
         // Normalize simple text/textarea settings so the form receives a string
@@ -161,6 +169,29 @@ class EditSiteSetting extends EditRecord
                 ->filter(fn ($item) => is_array($item) || is_string($item))
                 ->values()
                 ->all();
+        }
+
+        if (\in_array($settingKey, array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)) {
+            $value = $data['setting_value'] ?? null;
+            $value = \is_array($value) ? ($value[0] ?? null) : $value;
+
+            if (! \is_numeric($value) || (string) (int) $value !== (string) $value || (int) $value < 0 || (int) $value > 100) {
+                throw ValidationException::withMessages([
+                    'data.setting_value' => 'Masukkan persentase bilangan bulat antara 0 dan 100.',
+                ]);
+            }
+
+            $thresholds = SiteSetting::attendanceActivityThresholds();
+            $thresholdName = SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS[$settingKey]['name'];
+            $thresholds[$thresholdName] = (int) $value;
+
+            if (! SiteSetting::hasValidAttendanceActivityThresholds($thresholds)) {
+                throw ValidationException::withMessages([
+                    'data.setting_value' => 'Ambang harus berurutan: Sangat Aktif > Aktif > Kurang Aktif.',
+                ]);
+            }
+
+            $data['setting_value'] = [(int) $value];
         }
 
         if (in_array($settingKey, ['home_background_image', 'intro_video'], true)) {

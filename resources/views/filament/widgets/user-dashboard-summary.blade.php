@@ -5,6 +5,14 @@
         min-width: 0 !important;
     }
 
+    .user-dashboard-summary-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(220px, 1fr));
+        align-items: stretch;
+        gap: 1rem;
+        width: 100%;
+    }
+
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) > * {
         width: 100% !important;
         min-width: 0 !important;
@@ -14,13 +22,93 @@
     .user-dashboard-summary-card {
         container-type: inline-size;
         width: 100%;
-        min-width: 100%;
+        min-width: 0;
         max-width: none;
         overflow: hidden;
         border-radius: 28px;
         border: 1px solid rgb(226 232 240);
         background: #ffffff;
         box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+    }
+
+    .attendance-activity-card {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1.25rem;
+        overflow: hidden;
+        border: 1px solid rgb(226 232 240);
+        border-top: 4px solid #16804a;
+        border-radius: 28px;
+        background: #ffffff;
+        padding: 1.25rem;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+    }
+
+    .attendance-activity-card--external {
+        border-top-color: #2563eb;
+    }
+
+    .attendance-activity-card-heading {
+        margin: 0;
+        color: #475569;
+        font-size: .8rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+
+    .attendance-activity-card-percentage {
+        margin: .5rem 0 0;
+        color: #0f172a;
+        font-size: clamp(2.5rem, 4vw, 3.5rem);
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .attendance-activity-card-status {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        border-radius: 999px;
+        background: #f0fdf4;
+        padding: .4rem .75rem;
+        color: #166534;
+        font-size: .8rem;
+        font-weight: 800;
+    }
+
+    .attendance-activity-card--external .attendance-activity-card-status {
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .attendance-activity-card-detail {
+        margin: 0;
+        color: #64748b;
+        font-size: .8rem;
+        line-height: 1.5;
+    }
+
+    @media (max-width: 960px) {
+        .user-dashboard-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .user-dashboard-summary-card {
+            grid-column: 1 / -1;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .user-dashboard-summary-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .user-dashboard-summary-card {
+            grid-column: auto;
+        }
     }
 
     .user-dashboard-summary-card * {
@@ -190,66 +278,89 @@
     }
 </style>
 
-<div class="user-dashboard-summary-card">
-    <div class="user-dashboard-summary-topbar">
-        <span>Ringkasan Profil Anda</span>
-        <button
-            type="button"
-            class="user-dashboard-card-download"
-            data-download-member-card
-            data-photo="{{ $user->avatar_url }}"
-            data-qr="{{ $user->qr_code_url }}"
-            data-nta="{{ $user->nta ?: '-' }}"
-            data-name="{{ $user->name ?: '-' }}"
-            data-golongan="{{ $user->golongan ?: '-' }}"
-            data-satuan="{{ $user->satuan ?: '-' }}"
-            data-jabatan="{{ $user->jabatan ?: '-' }}"
-        >
-            Unduh Kartu JPG
-        </button>
+<div class="user-dashboard-summary-grid">
+    <div class="user-dashboard-summary-card">
+        <div class="user-dashboard-summary-topbar">
+            <span>Ringkasan Profil Anda</span>
+            <button
+                type="button"
+                class="user-dashboard-card-download"
+                data-download-member-card
+                data-photo="{{ $user->avatar_url }}"
+                data-qr="{{ $user->qr_code_url }}"
+                data-logo="{{ asset('storage/logo/Logo Pramuka USU.png') }}"
+                data-nta="{{ $user->nta ?: '-' }}"
+                data-name="{{ $user->name ?: '-' }}"
+                data-golongan="{{ $user->golongan ?: '-' }}"
+                data-satuan="{{ $user->satuan ?: '-' }}"
+                data-jabatan="{{ $user->jabatan ?: '-' }}"
+            >
+                Unduh Kartu JPG
+            </button>
+        </div>
+        <div class="user-dashboard-summary-layout">
+            <section class="user-dashboard-summary-identity">
+                <div class="user-dashboard-summary-avatar">
+                    <img src="{{ $user->avatar_url }}" alt="Foto profil {{ $user->name }}" />
+                </div>
+
+                <div>
+                    <h3 class="user-dashboard-summary-name">{{ $user?->name }}</h3>
+                    <p class="user-dashboard-summary-email">{{ $user?->email }}</p>
+                </div>
+            </section>
+
+            <section>
+                <div class="user-dashboard-summary-qr">
+                    <img src="{{ $user->qr_code_url }}" alt="QR Code profil {{ $user->name }}" />
+                </div>
+            </section>
+
+            <dl class="user-dashboard-summary-meta" style="grid-column: 1 / -1;">
+                <div class="user-dashboard-summary-meta-item" style="grid-column: 1 / -1;">
+                    <dt>Nomor Tanda Anggota</dt>
+                    <dd>{{ $user?->nta ?: '-' }}</dd>
+                </div>
+
+                <div class="user-dashboard-summary-meta-item">
+                    <dt>Jabatan</dt>
+                    <dd>{{ $user?->jabatan ?: '-' }}</dd>
+                </div>
+                <div class="user-dashboard-summary-meta-item">
+                    <dt>Satuan</dt>
+                    <dd>{{ $user?->satuan ?: '-' }}</dd>
+                </div>
+                <div class="user-dashboard-summary-meta-item">
+                    <dt>Golongan</dt>
+                    <dd>{{ $user?->golongan ?: '-' }}</dd>
+                </div>
+                <div class="user-dashboard-summary-meta-item">
+                    <dt>Tingkatan</dt>
+                    <dd>{{ $user?->tingkatan ?: '-' }}</dd>
+                </div>
+            </dl>
+        </div>
     </div>
-    <div class="user-dashboard-summary-layout">
-        <section class="user-dashboard-summary-identity">
-            <div class="user-dashboard-summary-avatar">
-                <img src="{{ $user->avatar_url }}" alt="Foto profil {{ $user->name }}" />
+
+    @foreach ($attendanceActivitySummaries as $type => $summary)
+        <section class="attendance-activity-card {{ $type === 'external' ? 'attendance-activity-card--external' : '' }}" aria-label="Persentase kehadiran {{ strtolower($summary['activity']) }}">
+            <div>
+                <h3 class="attendance-activity-card-heading">Kehadiran {{ $summary['activity'] }}</h3>
+                <p class="attendance-activity-card-percentage">{{ $summary['percentage'] }}%</p>
             </div>
 
             <div>
-                <h3 class="user-dashboard-summary-name">{{ $user?->name }}</h3>
-                <p class="user-dashboard-summary-email">{{ $user?->email }}</p>
+                <span class="attendance-activity-card-status">{{ $summary['label'] }}</span>
+                <p class="attendance-activity-card-detail" style="margin-top: .75rem;">
+                    @if ($summary['total'] > 0)
+                        {{ $summary['attended'] }} dari {{ $summary['total'] }} kegiatan selesai dihadiri
+                    @else
+                        Belum ada kegiatan selesai.
+                    @endif
+                </p>
             </div>
         </section>
-
-        <section>
-            <div class="user-dashboard-summary-qr">
-                <img src="{{ $user->qr_code_url }}" alt="QR Code profil {{ $user->name }}" />
-            </div>
-        </section>
-
-        <dl class="user-dashboard-summary-meta" style="grid-column: 1 / -1;">
-            <div class="user-dashboard-summary-meta-item" style="grid-column: 1 / -1;">
-                <dt>Nomor Tanda Anggota</dt>
-                <dd>{{ $user?->nta ?: '-' }}</dd>
-            </div>
-
-            <div class="user-dashboard-summary-meta-item">
-                <dt>Jabatan</dt>
-                <dd>{{ $user?->jabatan ?: '-' }}</dd>
-            </div>
-            <div class="user-dashboard-summary-meta-item">
-                <dt>Satuan</dt>
-                <dd>{{ $user?->satuan ?: '-' }}</dd>
-            </div>
-            <div class="user-dashboard-summary-meta-item">
-                <dt>Golongan</dt>
-                <dd>{{ $user?->golongan ?: '-' }}</dd>
-            </div>
-            <div class="user-dashboard-summary-meta-item">
-                <dt>Tingkatan</dt>
-                <dd>{{ $user?->tingkatan ?: '-' }}</dd>
-            </div>
-        </dl>
-    </div>
+    @endforeach
 </div>
 
 <script>
@@ -265,9 +376,10 @@
             button.textContent = 'Menyiapkan kartu…';
 
             try {
-                const [photo, qr] = await Promise.all([
+                const [photo, qr, logo] = await Promise.all([
                     loadMemberCardImage(button.dataset.photo),
                     loadMemberCardImage(button.dataset.qr),
+                    loadMemberCardImage(button.dataset.logo),
                 ]);
                 const canvas = document.createElement('canvas');
                 canvas.width = 1600;
@@ -276,26 +388,40 @@
 
                 if (!context) throw new Error('Browser tidak dapat membuat gambar kartu.');
 
-                context.fillStyle = '#f7f2e9';
+                context.fillStyle = '#e9e4dc';
                 context.fillRect(0, 0, canvas.width, canvas.height);
-                context.fillStyle = '#3e271a';
-                context.fillRect(0, 0, canvas.width, 150);
+
+                drawMemberCardRoundedRect(context, 34, 34, 1532, 932, 42, '#fffdf9');
+                drawMemberCardRoundedRect(context, 34, 34, 1532, 192, 42, '#173c35');
+                context.fillStyle = '#173c35';
+                context.fillRect(34, 160, 1532, 66);
+
                 context.fillStyle = '#c9a227';
-                context.fillRect(0, 150, canvas.width, 8);
+                context.fillRect(34, 224, 1532, 7);
+
+                drawMemberCardRoundedRect(context, 70, 66, 116, 116, 30, '#ffffff');
+                drawMemberCardContain(context, logo, 82, 78, 92, 92);
+
                 context.fillStyle = '#ffffff';
                 context.font = '700 48px Arial, sans-serif';
-                context.fillText('KARTU ANGGOTA', 70, 78);
-                context.font = '500 25px Arial, sans-serif';
-                context.fillText('PRAMUKA UNIVERSITAS SUMATERA UTARA', 72, 119);
+                context.fillText('KARTU ANGGOTA', 218, 112);
+                context.fillStyle = '#e8d9a8';
+                context.font = '500 24px Arial, sans-serif';
+                context.fillText('PRAMUKA UNIVERSITAS SUMATERA UTARA', 220, 157);
+                context.fillStyle = '#ffffff';
+                context.font = '700 19px Arial, sans-serif';
+                context.textAlign = 'right';
+                context.fillText('IDENTITAS ANGGOTA', 1510, 112);
+                context.textAlign = 'left';
 
-                drawMemberCardRoundedRect(context, 70, 340, 330, 440, 28, '#ffffff');
+                drawMemberCardRoundedRect(context, 72, 286, 310, 480, 28, '#f5f0e8');
                 context.save();
-                drawMemberCardRoundedPath(context, 77.5, 350, 315, 420, 22);
+                drawMemberCardRoundedPath(context, 80, 294, 294, 464, 22);
                 context.clip();
-                drawMemberCardCover(context, photo, 77.5, 350, 315, 420);
+                drawMemberCardCover(context, photo, 80, 294, 294, 464);
                 context.restore();
 
-                drawMemberCardRoundedRect(context, 450, 340, 700, 440, 26, '#fffdf9');
+                drawMemberCardRoundedRect(context, 416, 286, 730, 480, 28, '#ffffff');
                 const memberFields = [
                     ['NTA', button.dataset.nta],
                     ['NAMA', button.dataset.name],
@@ -303,24 +429,41 @@
                     ['SATUAN', button.dataset.satuan],
                     ['JABATAN', button.dataset.jabatan],
                 ];
-                const fieldTops = [375, 450, 525, 600, 675];
+                const fieldTops = [326, 410, 494, 578, 662];
 
                 memberFields.forEach(([label, value], index) => {
                     const top = fieldTops[index];
                     context.fillStyle = '#9b7658';
-                    context.font = '700 20px Arial, sans-serif';
-                    context.fillText(label, 490, top);
-                    drawMemberCardWrappedText(context, value || '-', 490, top + 38, 620, 32, 1, 28);
+                    context.font = '700 17px Arial, sans-serif';
+                    context.fillText(label, 456, top);
+                    drawMemberCardWrappedText(context, value || '-', 456, top + 34, 650, 31, 1, 27);
 
                     if (index < memberFields.length - 1) {
-                        const separatorY = top + 60;
-                        context.fillStyle = '#eadfd1';
-                        context.fillRect(490, separatorY, 620, 2);
+                        const separatorY = top + 65;
+                        context.fillStyle = '#eee8df';
+                        context.fillRect(456, separatorY, 650, 2);
                     }
                 });
 
-                drawMemberCardRoundedRect(context, 1245, 440, 240, 240, 22, '#ffffff');
-                context.drawImage(qr, 1265, 460, 200, 200);
+                drawMemberCardRoundedRect(context, 1180, 350, 340, 340, 30, '#f7f3ec');
+                drawMemberCardRoundedRect(context, 1204, 374, 292, 292, 24, '#ffffff');
+                context.drawImage(qr, 1220, 390, 260, 260);
+                context.fillStyle = '#173c35';
+                context.font = '700 18px Arial, sans-serif';
+                context.textAlign = 'center';
+                context.fillText('PINDAI UNTUK PROFIL ANGGOTA', 1350, 725);
+                context.textAlign = 'left';
+
+                context.fillStyle = '#c9a227';
+                context.fillRect(72, 830, 1456, 2);
+                context.fillStyle = '#6b6258';
+                context.font = '500 20px Arial, sans-serif';
+                context.fillText('Kartu identitas anggota Pramuka USU', 76, 878);
+                context.textAlign = 'right';
+                context.fillStyle = '#173c35';
+                context.font = '700 18px Arial, sans-serif';
+                context.fillText('SALAM PRAMUKA', 1524, 878);
+                context.textAlign = 'left';
 
                 const blob = await new Promise((resolve, reject) => {
                     canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .94);
@@ -428,6 +571,13 @@
         const sourceX = (image.width - sourceWidth) / 2;
         const sourceY = (image.height - sourceHeight) / 2;
         context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+    }
+
+    function drawMemberCardContain(context, image, x, y, width, height) {
+        const scale = Math.min(width / image.width, height / image.height);
+        const drawWidth = image.width * scale;
+        const drawHeight = image.height * scale;
+        context.drawImage(image, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight);
     }
 
     function drawMemberCardWrappedText(context, value, x, y, maxWidth, lineHeight, maxLines, fontSize) {

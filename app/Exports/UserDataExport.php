@@ -3,6 +3,8 @@
 namespace App\Exports;
 
 use App\Models\User;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Concerns\FromCollection;
@@ -10,6 +12,7 @@ use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Events\AfterExport;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 
@@ -17,6 +20,9 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
 {
     /** @var Collection<int, User> */
     private Collection $users;
+
+    /** @var array<int, string> */
+    private array $temporaryImages = [];
 
     public function collection(): Collection
     {
@@ -28,6 +34,7 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
 
         return $this->users->map(fn (User $user): array => [
             null,
+            filled($user->qr_code_path) && filled($user->uuid) ? null : '-',
             $user->name,
             $user->nickname,
             $user->email,
@@ -42,6 +49,7 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
             $user->phone,
             $user->whatsapp_number,
             $user->marital_status,
+            $user->is_active ? 'Ya' : 'Tidak',
             $this->addressPart($user->residentialAddress, 'country'),
             $this->addressPart($user->residentialAddress, 'province'),
             $this->addressPart($user->residentialAddress, 'city'),
@@ -62,15 +70,12 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
             $this->addressPart($user->originAddress, 'street'),
             $user->father?->name,
             $user->father?->status,
-            $user->father?->address,
             $user->father?->phone,
             $user->mother?->name,
             $user->mother?->status,
-            $user->mother?->address,
             $user->mother?->phone,
             $user->guardianContact?->name,
             $user->guardianContact?->status,
-            $user->guardianContact?->address,
             $user->guardianContact?->phone,
             $user->education_status,
             $user->educations
@@ -88,8 +93,6 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
                     $education->nim,
                 ])->filter()->implode(' — '))
                 ->implode("\n"),
-            $user->job,
-            $user->workplace,
             $user->satuan,
             $user->jabatan,
             $user->nta,
@@ -97,20 +100,21 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
             $user->nama_omantaru,
             $user->golongan,
             $user->tingkatan,
-            filled($user->kta_path) ? Storage::disk('public_storage')->url($user->kta_path) : null,
-            $user->is_active ? 'Ya' : 'Tidak',
+            $this->ktaCellValue($user),
+            $user->job,
+            $user->workplace,
         ]);
     }
 
     public function headings(): array
     {
         return [
-            'Foto', 'Nama Lengkap', 'Nama Panggilan', 'Email', 'Jenis Pengguna', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Agama', 'Golongan Darah', 'Hobi', 'Jumlah Saudara', 'Nomor HP', 'WhatsApp', 'Status Perkawinan',
+            'Foto', 'QR Code', 'Nama Lengkap', 'Nama Panggilan', 'Email', 'Jenis Pengguna', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Agama', 'Golongan Darah', 'Hobi', 'Jumlah Saudara', 'Nomor HP', 'WhatsApp', 'Status Perkawinan', 'Akun Aktif',
             'Domisili Negara', 'Domisili Provinsi', 'Domisili Kota/Kabupaten', 'Domisili Kecamatan', 'Domisili Kelurahan/Desa', 'Domisili RT', 'Domisili RW', 'Domisili Kode Pos', 'Domisili Jalan',
             'Asal Negara', 'Asal Provinsi', 'Asal Kota/Kabupaten', 'Asal Kecamatan', 'Asal Kelurahan/Desa', 'Asal RT', 'Asal RW', 'Asal Kode Pos', 'Asal Jalan',
-            'Nama Ayah', 'Status Ayah', 'Alamat Ayah', 'HP Ayah', 'Nama Ibu', 'Status Ibu', 'Alamat Ibu', 'HP Ibu', 'Nama Wali', 'Status Wali', 'Alamat Wali', 'HP Wali',
-            'Status Pendidikan', 'Riwayat Pendidikan (S1/S2/S3/Profesi)', 'Pekerjaan', 'Instansi Tempat Bekerja',
-            'Satuan', 'Jabatan', 'NTA', 'Tahun Masuk Pramuka USU', 'Nama Omantaru', 'Golongan', 'Tingkatan', 'KTA', 'Akun Aktif',
+            'Nama Ayah', 'Status Ayah', 'HP Ayah', 'Nama Ibu', 'Status Ibu', 'HP Ibu', 'Nama Wali', 'Status Wali', 'HP Wali',
+            'Status Pendidikan', 'Riwayat Pendidikan (S1/S2/S3/Profesi)',
+            'Satuan', 'Jabatan', 'NTA', 'Tahun Masuk Pramuka USU', 'Nama Omantaru', 'Golongan', 'Tingkatan', 'KTA', 'Pekerjaan', 'Instansi Tempat Bekerja',
         ];
     }
 
@@ -120,19 +124,42 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
         $drawings = [];
 
         foreach (($this->users ?? collect())->values() as $index => $user) {
-            if (blank($user->avatar_path) || ! Storage::disk('public_storage')->exists($user->avatar_path)) {
-                continue;
+            $row = $index + 2;
+
+            if (filled($user->avatar_path) && Storage::disk('public_storage')->exists($user->avatar_path)) {
+                $drawings[] = $this->makeDrawing(
+                    Storage::disk('public_storage')->path($user->avatar_path),
+                    'Foto '.$user->name,
+                    'Foto profil '.$user->name,
+                    'A'.$row,
+                );
             }
 
-            $drawing = new Drawing;
-            $drawing->setName('Foto '.$user->name);
-            $drawing->setDescription('Foto profil '.$user->name);
-            $drawing->setPath(Storage::disk('public_storage')->path($user->avatar_path));
-            $drawing->setHeight(72);
-            $drawing->setCoordinates('A'.($index + 2));
-            $drawing->setOffsetX(8);
-            $drawing->setOffsetY(6);
-            $drawings[] = $drawing;
+            if (filled($user->qr_code_path) && filled($user->uuid)) {
+                $qrImagePath = $this->makeQrImage($user);
+
+                if ($qrImagePath !== null) {
+                    $drawings[] = $this->makeDrawing(
+                        $qrImagePath,
+                        'QR '.$user->name,
+                        'QR Code profil '.$user->name,
+                        'B'.$row,
+                    );
+                }
+            }
+
+            if (filled($user->kta_path) && $this->isImagePath($user->kta_path)) {
+                $ktaImagePath = $this->prepareKtaImage($user->kta_path);
+
+                if ($ktaImagePath !== null) {
+                    $drawings[] = $this->makeDrawing(
+                        $ktaImagePath,
+                        'KTA '.$user->name,
+                        'KTA Pramuka '.$user->name,
+                        'BB'.$row,
+                    );
+                }
+            }
         }
 
         return $drawings;
@@ -141,7 +168,18 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
     /** @return array<string, int> */
     public function columnWidths(): array
     {
-        return ['A' => 16, 'B' => 28, 'C' => 20, 'D' => 30, 'J' => 16, 'AU' => 38];
+        return [
+            'A' => 16,
+            'B' => 18,
+            'C' => 28,
+            'D' => 20,
+            'E' => 30,
+            'K' => 16,
+            'AT' => 38,
+            'BB' => 20,
+            'BC' => 26,
+            'BD' => 36,
+        ];
     }
 
     /** @return array<class-string, callable> */
@@ -157,14 +195,129 @@ class UserDataExport implements FromCollection, WithColumnWidths, WithDrawings, 
                 $sheet->getStyle('A1:'.$lastColumn.'1')->getFill()->setFillType('solid')->getStartColor()->setRGB('5D4037');
                 $sheet->getRowDimension(1)->setRowHeight(32);
 
+                if ($lastRow >= 2) {
+                    $sheet->getStyle('A2:A'.$lastRow)->getAlignment()->setHorizontal('center');
+                    $sheet->getStyle('B2:B'.$lastRow)->getAlignment()->setHorizontal('center');
+                    $sheet->getStyle('BB2:BB'.$lastRow)->getAlignment()->setHorizontal('center');
+                }
+
                 for ($row = 2; $row <= $lastRow; $row++) {
-                    $sheet->getRowDimension($row)->setRowHeight(66);
+                    $sheet->getRowDimension($row)->setRowHeight(90);
+
+                    $user = $this->users->get($row - 2);
+
+                    if (filled($user?->kta_path) && ! $this->isImagePath($user->kta_path)) {
+                        $sheet->getCell('BB'.$row)->getHyperlink()->setUrl(Storage::disk('public_storage')->url($user->kta_path));
+                    }
                 }
 
                 $sheet->freezePane('B2');
                 $sheet->setAutoFilter('A1:'.$lastColumn.$lastRow);
             },
+            AfterExport::class => function (): void {
+                foreach ($this->temporaryImages as $path) {
+                    if (is_file($path)) {
+                        @unlink($path);
+                    }
+                }
+
+                $this->temporaryImages = [];
+            },
         ];
+    }
+
+    private function makeDrawing(string $path, string $name, string $description, string $coordinates): Drawing
+    {
+        $drawing = new Drawing;
+        $drawing->setName($name);
+        $drawing->setDescription($description);
+        $drawing->setPath($path);
+        $drawing->setHeight(72);
+        $drawing->setCoordinates($coordinates);
+        $drawing->setOffsetX(8);
+        $drawing->setOffsetY(6);
+
+        return $drawing;
+    }
+
+    private function makeQrImage(User $user): ?string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'userdata-qr-');
+
+        if ($path === false) {
+            return null;
+        }
+
+        $this->temporaryImages[] = $path;
+        $appUrl = rtrim(config('app.url', env('APP_URL', 'http://localhost')), '/');
+        $profileUrl = sprintf('%s/member/%s', $appUrl, $user->uuid);
+        $options = new QROptions([
+            'outputType' => QRCode::OUTPUT_IMAGE_PNG,
+            'imageBase64' => false,
+            'scale' => 6,
+            'quietzoneSize' => 2,
+        ]);
+
+        (new QRCode($options))->render($profileUrl, $path);
+
+        return $path;
+    }
+
+    private function isImagePath(string $path): bool
+    {
+        $absolutePath = Storage::disk('public_storage')->path($path);
+
+        return Storage::disk('public_storage')->exists($path)
+            && str_starts_with((string) @mime_content_type($absolutePath), 'image/');
+    }
+
+    private function prepareKtaImage(string $path): ?string
+    {
+        $absolutePath = Storage::disk('public_storage')->path($path);
+
+        if (! Storage::disk('public_storage')->exists($path)) {
+            return null;
+        }
+
+        $imageInfo = @getimagesize($absolutePath);
+
+        if ($imageInfo === false) {
+            return null;
+        }
+
+        if (($imageInfo[2] ?? null) !== IMAGETYPE_WEBP) {
+            return $absolutePath;
+        }
+
+        if (! function_exists('imagecreatefromwebp')) {
+            return null;
+        }
+
+        $source = @imagecreatefromwebp($absolutePath);
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'userdata-kta-');
+
+        if ($source === false || $temporaryPath === false) {
+            if ($source !== false) {
+                imagedestroy($source);
+            }
+
+            return null;
+        }
+
+        imagepng($source, $temporaryPath);
+        imagedestroy($source);
+        $this->temporaryImages[] = $temporaryPath;
+
+        return $temporaryPath;
+    }
+
+    private function ktaCellValue(User $user): ?string
+    {
+        if (blank($user->kta_path)) {
+            return '-';
+        }
+
+        return $this->isImagePath($user->kta_path) ? null : 'Lihat KTA';
     }
 
     private function addressPart(?object $address, string $field): ?string

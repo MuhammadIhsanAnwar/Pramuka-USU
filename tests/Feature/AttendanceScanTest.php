@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserKind;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\User;
@@ -15,6 +16,49 @@ use Tests\TestCase;
 class AttendanceScanTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_authenticated_user_can_submit_attendance_from_gps_modal(): void
+    {
+        Storage::fake('public_storage');
+
+        $user = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik,
+        ]);
+        $agenda = EventAgenda::query()->create([
+            'name' => 'Latihan GPS',
+            'location' => 'Sekretariat',
+            'description' => 'Presensi melalui GPS',
+            'starts_at' => now()->addHour(),
+            'ends_at' => now()->addHours(2),
+            'status' => 'published',
+            'latitude' => 3.5617,
+            'longitude' => 98.6561,
+            'radius' => 500,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('user.presensi.gps'), [
+                'event_agenda_id' => $agenda->id,
+                'latitude' => 3.5617,
+                'longitude' => 98.6561,
+                'photo' => UploadedFile::fake()->image('bukti.jpg'),
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'Hadir');
+
+        $this->assertDatabaseHas('attendances', [
+            'user_id' => $user->id,
+            'event_agenda_id' => $agenda->id,
+            'status' => 'hadir',
+        ]);
+
+        $attendance = Attendance::query()
+            ->where('user_id', $user->id)
+            ->where('event_agenda_id', $agenda->id)
+            ->firstOrFail();
+        Storage::disk('public_storage')->assertExists($attendance->photo_path);
+    }
 
     public function test_qr_scan_page_and_submit_creates_attendance_record(): void
     {

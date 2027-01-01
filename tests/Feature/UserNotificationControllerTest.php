@@ -60,13 +60,15 @@ class UserNotificationControllerTest extends TestCase
         $this->assertNull($notification->fresh()->read_at);
     }
 
-    public function test_other_user_kinds_cannot_open_the_notification_api(): void
+    public function test_panel_user_with_another_user_kind_can_open_their_notifications(): void
     {
         $user = $this->createMember(UserKind::Purna->value);
 
         $this->actingAs($user)
             ->getJson(route('user.notifications.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0)
+            ->assertJsonPath('notifications', []);
     }
 
     private function createMember(string $kind = UserKind::PesertaDidik->value): User

@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\NewsPost;
 use App\Models\User;
+use App\Services\MemberAttendanceActivityService;
 use App\Services\MemberQrCodeService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +29,7 @@ class UserDashboardSummaryWidget extends Widget
 
         return [
             'user' => $user,
+            'attendanceActivitySummaries' => app(MemberAttendanceActivityService::class)->forUser($user),
             'attendanceCount' => Attendance::query()
                 ->where('user_id', $user->id)
                 ->count(),

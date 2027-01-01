@@ -19,6 +19,7 @@ use App\Http\Middleware\TrackWebsiteVisit;
 use App\Models\EventAgenda;
 use App\Models\PresensiSession;
 use App\Services\PresensiSessionQrCodeService;
+use App\Support\IntendedPanelUrl;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ValidateSignature;
 use Illuminate\Support\Facades\Auth;
@@ -129,7 +130,16 @@ Route::middleware('guest:web')->group(function (): void {
 
 // Helper route: set the intended URL in session and redirect to the login page.
 Route::get('/login/with-intended', function (Request $request) {
-    $intended = $request->query('intended', url()->full());
+    $intended = IntendedPanelUrl::normalize($request, $request->query('intended'));
+
+    if ($intended === null) {
+        return redirect()->route('login');
+    }
+
+    if (Auth::check()) {
+        return redirect()->to($intended);
+    }
+
     $request->session()->put('url.intended', $intended);
 
     return redirect()->route('login');
@@ -215,6 +225,10 @@ Route::middleware(['auth', 'role:Admin'])->group(function (): void {
         Route::get('/presensi/excel', [ReportController::class, 'attendanceExcel'])->name('reports.attendance.excel');
         Route::get('/presensi/rekap/pdf', [ReportController::class, 'attendanceRecapPdf'])->name('reports.attendance_recap.pdf');
         Route::get('/presensi/rekap/excel', [ReportController::class, 'attendanceRecapExcel'])->name('reports.attendance_recap.excel');
+        Route::get('/presensi/kegiatan/{source}/{id}/pdf', [ReportController::class, 'attendanceActivityPdf'])->name('reports.attendance_activity.pdf');
+        Route::get('/presensi/kegiatan/{source}/{id}/excel', [ReportController::class, 'attendanceActivityExcel'])->name('reports.attendance_activity.excel');
+        Route::get('/presensi/matriks/pdf', [ReportController::class, 'attendanceMatrixPdf'])->name('reports.attendance_matrix.pdf');
+        Route::get('/presensi/matriks/excel', [ReportController::class, 'attendanceMatrixExcel'])->name('reports.attendance_matrix.excel');
         Route::get('/user/pdf', [ReportController::class, 'userPdf'])->name('reports.user.pdf');
         Route::get('/user/excel', [ReportController::class, 'userExcel'])->name('reports.user.excel');
         Route::get('/user/data/pdf', [ReportController::class, 'userDataPdf'])->name('reports.userdata.pdf');

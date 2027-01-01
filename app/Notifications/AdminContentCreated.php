@@ -2,8 +2,8 @@
 
 namespace App\Notifications;
 
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class AdminContentCreated extends Notification
@@ -69,6 +69,15 @@ class AdminContentCreated extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $url = $this->url ?? route('home');
+        $path = parse_url($url, PHP_URL_PATH);
+
+        if (\is_string($path)
+            && ($path === '/admin' || str_starts_with($path, '/admin/')
+                || $path === '/user' || str_starts_with($path, '/user/'))) {
+            $url = route('login.with_intended', ['intended' => $url]);
+        }
+
         $message = (new MailMessage)
             ->subject($this->contentType.' baru - Pramuka USU')
             ->greeting('Salam Pramuka!')
@@ -80,7 +89,7 @@ class AdminContentCreated extends Notification
         }
 
         return $message
-            ->action('Lihat '.$this->contentType, $this->url ?? route('home'))
+            ->action('Lihat '.$this->contentType, $url)
             ->line('Email ini dikirim sebagai pemberitahuan otomatis.');
     }
 }

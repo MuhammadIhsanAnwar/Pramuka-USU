@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Services\HeregistrationService;
+use App\Support\IntendedPanelUrl;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate as FilamentAuthenticate;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,20 @@ class RedirectFilamentToLogin extends FilamentAuthenticate
             if (! $isHeregistrationRequest && ! $isLogoutRequest && $service->pendingCampaignFor($user) !== null) {
                 return redirect()->to(url('/user/heregistrasi'));
             }
+        }
+
+        if ($user instanceof User && $panel !== null && ! $user->canAccessPanel($panel)) {
+            $intendedUrl = IntendedPanelUrl::normalize($request, $request->fullUrl());
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if ($intendedUrl !== null) {
+                $request->session()->put('url.intended', $intendedUrl);
+            }
+
+            return redirect()->route('login');
         }
 
         return parent::handle($request, $next, ...$guards);

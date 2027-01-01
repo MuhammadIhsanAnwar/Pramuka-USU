@@ -76,23 +76,36 @@
         });
     };
 
-    const loadNotifications = async (center) => {
+    const loadNotifications = async (center, { silent = false } = {}) => {
+        if (center.dataset.loading === 'true') return;
+
+        center.dataset.loading = 'true';
         const status = center.querySelector('[data-notification-status]');
-        status.hidden = false;
-        status.textContent = 'Memuat notifikasi…';
+        const popover = center.querySelector('[data-notification-popover]');
+        if (!silent) {
+            status.hidden = false;
+            status.textContent = 'Memuat notifikasi…';
+        }
 
         try {
             const response = await fetch(center.dataset.notificationsUrl, {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
+                cache: 'no-store',
             });
             if (!response.ok) throw new Error('Notification request failed.');
 
             const payload = await response.json();
+            if (!Array.isArray(payload.notifications)) throw new Error('Notification response is invalid.');
             updateBadge(center, Number(payload.unread_count || 0));
-            renderNotifications(center, payload.notifications || []);
+            if (!popover.hidden) renderNotifications(center, payload.notifications);
         } catch {
-            status.textContent = 'Notifikasi belum dapat dimuat. Coba muat ulang.';
+            if (!silent || !popover.hidden) {
+                status.hidden = false;
+                status.textContent = 'Notifikasi belum dapat dimuat. Coba muat ulang.';
+            }
+        } finally {
+            center.dataset.loading = 'false';
         }
     };
 
@@ -119,7 +132,9 @@
         }
     };
 
-    document.querySelectorAll('[data-notification-center]').forEach((center) => {
+    const notificationCenters = Array.from(document.querySelectorAll('[data-notification-center]'));
+
+    notificationCenters.forEach((center) => {
         const toggle = center.querySelector('[data-notification-toggle]');
         const popover = center.querySelector('[data-notification-popover]');
         const refresh = center.querySelector('[data-notification-refresh]');
@@ -141,6 +156,19 @@
             }
         });
     });
+
+    const refreshVisibleNotificationCenter = () => {
+        if (document.visibilityState !== 'visible') return;
+
+        const center = notificationCenters.find((item) => item.getClientRects().length > 0);
+        if (center) loadNotifications(center, { silent: true });
+    };
+
+    if (notificationCenters.length) {
+        refreshVisibleNotificationCenter();
+        window.setInterval(refreshVisibleNotificationCenter, 15000);
+        document.addEventListener('visibilitychange', refreshVisibleNotificationCenter);
+    }
 
     document.querySelectorAll('[data-panel-search-dialog]').forEach((dialog) => {
         const root = dialog.parentElement;

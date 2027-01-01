@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RoleName;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class UserNotificationController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        $this->authorizeNotificationAccess($user);
+        abort_unless($user->hasRole(RoleName::User->value), 403);
         $notifications = $user->notifications()
             ->latest()
             ->limit(8)
@@ -38,7 +39,7 @@ class UserNotificationController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        $this->authorizeNotificationAccess($user);
+        abort_unless($user->hasRole(RoleName::User->value), 403);
 
         $user->notifications()->whereKey($notification)->firstOrFail()->markAsRead();
 
@@ -51,17 +52,12 @@ class UserNotificationController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        $this->authorizeNotificationAccess($user);
+        abort_unless($user->hasRole(RoleName::User->value), 403);
 
         $user->notifications()->whereKey($notification)->firstOrFail()->delete();
 
         return response()->json([
             'unread_count' => $user->unreadNotifications()->count(),
         ]);
-    }
-
-    private function authorizeNotificationAccess(User $user): void
-    {
-        abort_unless(in_array($user->jenis_user?->value, ['pembina', 'peserta_didik'], true), 403);
     }
 }
