@@ -2,6 +2,8 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Enums\RoleName;
+use App\Enums\UserKind;
 use App\Models\User;
 use BackedEnum;
 use Filament\Facades\Filament;
@@ -10,6 +12,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use UnitEnum;
@@ -22,11 +25,11 @@ class UsersPage extends Page implements HasTable
 
     protected static ?string $slug = 'pengguna';
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-identification';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-identification';
 
     protected static ?string $navigationLabel = 'Pengguna';
 
-    protected static string | UnitEnum | null $navigationGroup = 'User';
+    protected static string|UnitEnum|null $navigationGroup = 'User';
 
     protected string $view = 'filament.user.pages.users';
 
@@ -35,6 +38,8 @@ class UsersPage extends Page implements HasTable
         return User::query()
             ->select(['id', 'uuid', 'qr_code_path', 'avatar_path', 'name', 'email', 'satuan', 'jabatan', 'nta'])
             ->where('id', '!=', Filament::auth()->id())
+            ->whereDoesntHave('roles', fn (Builder $query): Builder => $query->where('name', RoleName::Admin->value))
+            ->orderBy('satuan')
             ->orderBy('name');
     }
 
@@ -45,18 +50,18 @@ class UsersPage extends Page implements HasTable
                 ->label('QR')
                 ->getStateUsing(function (User $record): string {
                     if (filled($record->qr_code_url)) {
-                        return '<img src="'.e($record->qr_code_url).'" alt="QR pengguna '.e($record->name).'" style="height: 5rem; width: 5rem; object-fit: contain;">';
+                        return '<img src="'.e($record->qr_code_url).'" alt="QR pengguna '.e($record->name).'" style="height: 8rem; width: 8rem; object-fit: contain;">';
                     }
 
-                    return QrCode::size(80)->margin(1)->generate((string) $record->uuid);
+                    return QrCode::size(128)->margin(1)->generate((string) $record->uuid);
                 })
                 ->html()
                 ->alignCenter(),
             ImageColumn::make('avatar_url')
                 ->label('Foto Profil')
-                ->height(80)
-                ->width(64)
-                ->defaultImageUrl(fn (): string => asset('images/default-avatar.png'))
+                ->height(120)
+                ->width(90)
+                ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg'))
                 ->extraImgAttributes(['style' => 'object-fit: cover; border-radius: 0.75rem']),
             TextColumn::make('name')
                 ->label('Nama')
@@ -67,13 +72,36 @@ class UsersPage extends Page implements HasTable
                 ->searchable(),
             TextColumn::make('satuan')
                 ->label('Satuan')
-                ->searchable(),
+                ->searchable()
+                ->sortable(),
             TextColumn::make('jabatan')
                 ->label('Jabatan')
                 ->searchable(),
             TextColumn::make('nta')
                 ->label('NTA')
                 ->searchable(),
+        ];
+    }
+
+    protected function getTableFilters(): array
+    {
+        return [
+            SelectFilter::make('jenis_user')
+                ->label('Jenis Pengguna')
+                ->options([
+                    UserKind::Pembina->value => 'Pembina',
+                    UserKind::PesertaDidik->value => 'Peserta Didik',
+                    UserKind::Purna->value => 'Alumni',
+                    UserKind::Tamu->value => 'Tamu',
+                ]),
+            SelectFilter::make('satuan')
+                ->label('Satuan')
+                ->options(fn (): array => User::query()
+                    ->whereNotNull('satuan')
+                    ->distinct()
+                    ->orderBy('satuan')
+                    ->pluck('satuan', 'satuan')
+                    ->all()),
         ];
     }
 }

@@ -101,7 +101,7 @@ class UserResource extends Resource
                     ->label('Foto')
                     ->imageHeight(120)
                     ->imageWidth(90)
-                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.png'))
+                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg'))
                     ->extraImgAttributes(['style' => 'object-fit: cover'])
                     ->url(fn (?string $state): ?string => $state)
                     ->openUrlInNewTab(),

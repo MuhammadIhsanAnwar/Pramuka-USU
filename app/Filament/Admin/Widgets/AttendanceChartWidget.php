@@ -2,7 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
-use App\Models\Attendance;
+use App\Models\PresensiRecord;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Cache;
 
@@ -28,47 +28,51 @@ class AttendanceChartWidget extends ChartWidget
                 $from = $yearStart->copy()->addMonths($month - 1);
                 $until = $from->copy()->addMonth();
 
-                foreach (['hadir', 'terlambat'] as $status) {
-                    $alias = $status === 'hadir' ? 'present' : 'late';
-                    $columns[] = "SUM(CASE WHEN status = ? AND scanned_at >= ? AND scanned_at < ? THEN 1 ELSE 0 END) AS {$alias}_{$month}";
-                    array_push($bindings, $status, $from, $until);
+                foreach (['internal', 'external'] as $type) {
+                    foreach (['hadir', 'tidak_hadir'] as $status) {
+                        $alias = $type.'_'.($status === 'hadir' ? 'present' : 'absent');
+                        $statusCondition = $status === 'hadir' ? "presensi_records.status IN ('hadir', 'terlambat')" : "presensi_records.status IN ('tidak', 'izin')";
+                        $columns[] = "SUM(CASE WHEN LOWER(event_agendas.type) = ? AND {$statusCondition} AND COALESCE(presensi_records.scanned_at, presensi_sessions.starts_at) >= ? AND COALESCE(presensi_records.scanned_at, presensi_sessions.starts_at) < ? THEN 1 ELSE 0 END) AS {$alias}_{$month}";
+                        array_push($bindings, $type, $from, $until);
+                    }
                 }
             }
 
-            $totals = Attendance::query()
-                ->whereIn('status', ['hadir', 'terlambat'])
-                ->where('scanned_at', '>=', $yearStart)
-                ->where('scanned_at', '<', $yearStart->copy()->addYear())
+            $totals = PresensiRecord::query()
+                ->join('presensi_sessions', 'presensi_sessions.id', '=', 'presensi_records.presensi_session_id')
+                ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
+                ->whereIn('presensi_records.status', ['hadir', 'terlambat', 'tidak', 'izin'])
                 ->selectRaw(implode(', ', $columns), $bindings)
                 ->first();
 
-            $presentData = [];
-            $lateData = [];
+            $data = [];
 
             for ($month = 1; $month <= 12; $month++) {
-                $presentData[] = (int) ($totals?->{"present_{$month}"} ?? 0);
-                $lateData[] = (int) ($totals?->{"late_{$month}"} ?? 0);
+                foreach (['internal_present', 'internal_absent', 'external_present', 'external_absent'] as $series) {
+                    $data[$series][] = (int) ($totals?->{"{$series}_{$month}"} ?? 0);
+                }
             }
 
             return [
                 'datasets' => [
-                    [
-                        'label' => 'Hadir',
-                        'data' => $presentData,
-                        'borderColor' => '#22c55e',
-                        'backgroundColor' => 'rgba(34, 197, 94, 0.5)',
-                        'fill' => true,
-                    ],
-                    [
-                        'label' => 'Terlambat',
-                        'data' => $lateData,
-                        'borderColor' => '#f59e0b',
-                        'backgroundColor' => 'rgba(245, 158, 11, 0.5)',
-                        'fill' => true,
-                    ],
+                    $this->dataset('Internal Hadir', $data['internal_present'], '#16a34a'),
+                    $this->dataset('Internal Tidak Hadir', $data['internal_absent'], '#86efac'),
+                    $this->dataset('Eksternal Hadir', $data['external_present'], '#2563eb'),
+                    $this->dataset('Eksternal Tidak Hadir', $data['external_absent'], '#93c5fd'),
                 ],
                 'labels' => $labels,
             ];
         });
+    }
+
+    /** @param array<int, int> $data */
+    private function dataset(string $label, array $data, string $color): array
+    {
+        return [
+            'label' => $label,
+            'data' => $data,
+            'borderColor' => $color,
+            'backgroundColor' => $color.'80',
+        ];
     }
 }

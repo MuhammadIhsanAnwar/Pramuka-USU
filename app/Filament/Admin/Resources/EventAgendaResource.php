@@ -132,7 +132,6 @@ class EventAgendaResource extends Resource
     {
         return [
             'index' => Pages\ListEventAgendas::route('/'),
-            'create' => Pages\CreateEventAgenda::route('/create'),
             'edit' => Pages\EditEventAgenda::route('/{record}/edit'),
             'view' => Pages\ViewEventAgenda::route('/{record}'),
         ];

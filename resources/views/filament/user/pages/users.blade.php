@@ -1,5 +1,5 @@
 <div class="space-y-4">
-    <p class="text-sm text-slate-600">Lihat QR dan informasi dasar anggota lainnya.</p>
+    <h1 class="text-3xl font-bold text-slate-900">Pengguna</h1>
 
     {{ $this->table }}
 </div>

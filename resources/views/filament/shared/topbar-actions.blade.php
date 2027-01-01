@@ -3,7 +3,7 @@
     'showNotifications' => false,
 ])
 
-<div class="flex items-center gap-1">
+<div class="filament-panel-topbar-actions flex items-center gap-1">
     @if ($showNotifications && in_array(filament()->auth()->user()?->jenis_user?->value, ['pembina', 'peserta_didik'], true))
         @include('components.notification-bell')
     @endif

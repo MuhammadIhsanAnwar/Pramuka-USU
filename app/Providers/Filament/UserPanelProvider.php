@@ -51,7 +51,7 @@ class UserPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->renderHook('panels::topbar.start', fn () => view('filament.user.topbar-brand'))
-            ->renderHook('panels::user-menu.before', fn () => view('filament.shared.topbar-actions', [
+            ->renderHook('panels::topbar.end', fn () => view('filament.shared.topbar-actions', [
                 'scope' => 'user',
                 'showNotifications' => true,
             ]))

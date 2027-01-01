@@ -48,29 +48,38 @@ class PresensiSessionResource extends Resource
             ->columns(2)
             ->components([
                 Section::make('Detail Presensi')->schema([
-                    Select::make('event_agenda_id')
-                        ->label('Agenda')
-                        ->relationship('agenda', 'name')
-                        ->required()
-                        ->searchable()
-                        ->preload(),
                     TextInput::make('name')
-                        ->label('Nama Presensi')
+                        ->label('Nama Kegiatan')
                         ->required()
                         ->maxLength(255),
+                    Select::make('event_type')
+                        ->label('Jenis Kegiatan')
+                        ->options(['internal' => 'Internal', 'external' => 'Eksternal'])
+                        ->default('internal')
+                        ->required(),
+                    TextInput::make('organizer')
+                        ->label('Penyelenggara')
+                        ->maxLength(255)
+                        ->visible(fn (callable $get): bool => $get('event_type') === 'external'),
                     RichEditor::make('description')
                         ->label('Deskripsi')
                         ->toolbarButtons(['bold', 'italic', 'bulletList', 'orderedList', 'link'])
                         ->nullable(),
                     TextInput::make('location')
-                        ->label('Lokasi Presensi')
+                        ->label('Lokasi Kegiatan')
                         ->maxLength(255)
                         ->nullable(),
+                    DateTimePicker::make('agenda_starts_at')
+                        ->label('Waktu Mulai Agenda')
+                        ->required(),
+                    DateTimePicker::make('agenda_ends_at')
+                        ->label('Waktu Selesai Agenda')
+                        ->nullable(),
                     DateTimePicker::make('starts_at')
-                        ->label('Mulai Presensi')
+                        ->label('Waktu Mulai Presensi')
                         ->required(),
                     DateTimePicker::make('ends_at')
-                        ->label('Batas Presensi')
+                        ->label('Waktu Selesai Presensi')
                         ->required(),
                     Select::make('status')
                         ->label('Status')

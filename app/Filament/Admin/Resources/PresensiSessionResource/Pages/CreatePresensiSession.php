@@ -3,9 +3,13 @@
 namespace App\Filament\Admin\Resources\PresensiSessionResource\Pages;
 
 use App\Filament\Admin\Resources\PresensiSessionResource;
+use App\Models\EventAgenda;
 use App\Models\PresensiSession;
 use App\Services\EmailNotificationService;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CreatePresensiSession extends CreateRecord
 {
@@ -16,6 +20,32 @@ class CreatePresensiSession extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         return $data;
+    }
+
+    protected function handleRecordCreation(array $data): Model
+    {
+        return DB::transaction(function () use ($data): PresensiSession {
+            $agenda = EventAgenda::query()->create([
+                'name' => $data['name'],
+                'location' => $data['location'] ?? null,
+                'latitude' => $data['latitude'],
+                'longitude' => $data['longitude'],
+                'radius' => $data['radius'],
+                'type' => $data['event_type'],
+                'organizer' => $data['organizer'] ?? null,
+                'description' => $data['description'] ?? null,
+                'starts_at' => $data['agenda_starts_at'],
+                'ends_at' => $data['agenda_ends_at'] ?? null,
+                'status' => $data['status'],
+                'created_by' => Auth::id(),
+            ]);
+
+            unset($data['event_type'], $data['organizer'], $data['agenda_starts_at'], $data['agenda_ends_at']);
+            $data['event_agenda_id'] = $agenda->getKey();
+            $data['created_by'] = Auth::id();
+
+            return PresensiSession::query()->create($data);
+        });
     }
 
     protected function afterCreate(): void

@@ -90,6 +90,29 @@ class AdminUserKindFilterTest extends TestCase
         $this->assertStringContainsString('object-fit: cover', $html);
     }
 
+    public function test_admin_user_tables_show_the_about_page_placeholder_when_a_profile_photo_is_missing(): void
+    {
+        $user = User::factory()->create([
+            'avatar_path' => null,
+            'is_active' => true,
+        ]);
+        $placeholderUrl = asset('images/default-avatar.svg');
+
+        $this->assertSame($placeholderUrl, $user->avatar_url);
+        $this->assertFileExists(public_path('images/default-avatar.svg'));
+
+        $usersTableHtml = Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$user])
+            ->html();
+
+        $userDataTableHtml = Livewire::test(ListUserData::class)
+            ->assertCanSeeTableRecords([$user])
+            ->html();
+
+        $this->assertStringContainsString('src="'.$placeholderUrl.'"', $usersTableHtml);
+        $this->assertStringContainsString('src="'.$placeholderUrl.'"', $userDataTableHtml);
+    }
+
     public function test_admin_stats_show_the_mabigus_lpk_count_without_a_purna_count(): void
     {
         foreach (range(1, 2) as $index) {

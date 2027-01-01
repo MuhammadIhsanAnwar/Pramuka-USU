@@ -9,9 +9,7 @@ class WebsiteVisitChartWidget extends ChartWidget
 {
     protected ?string $heading = 'Kunjungan Website (30 Hari Terakhir)';
 
-    protected ?string $description = 'Satu kunjungan dihitung per sesi setiap hari; alamat IP tidak disimpan.';
-
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     protected function getType(): string
     {

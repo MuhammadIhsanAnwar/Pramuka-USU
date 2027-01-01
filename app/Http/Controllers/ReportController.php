@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\ArrayReportExport;
+use App\Exports\UserDataExport;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\NewsPost;
@@ -70,7 +71,7 @@ class ReportController extends Controller
 
     public function userDataExcel()
     {
-        return Excel::download(new ArrayReportExport($this->userDataRows(), ['Nama', 'Email', 'Role', 'Jenis User', 'Aktif']), 'data-pengguna.xlsx');
+        return Excel::download(new UserDataExport, 'data-pengguna.xlsx');
     }
 
     private function pdfResponse(string $title, array $rows, array $headers): Response

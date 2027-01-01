@@ -585,6 +585,8 @@ class PublicController extends Controller
 
     public function agendaShow(EventAgenda $eventAgenda): View
     {
+        $eventAgenda->loadMissing(['creator', 'presensiSessions' => fn ($query) => $query->where('status', 'published')->orderBy('starts_at')]);
+
         return view('public.agenda.show', [
             'siteName' => $this->siteName(),
             'agenda' => $eventAgenda,

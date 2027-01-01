@@ -32,6 +32,21 @@ html.fi, html.fi body, html.fi .fi-body {
 }
 /* Force livewire progress bar color */
 html.fi .livewire-progress { background-color: #3E271A !important; }
+html.fi .fi-topbar {
+  position: relative;
+}
+html.fi .filament-panel-topbar-actions {
+  position: absolute;
+  z-index: 40;
+  top: 50%;
+  right: 4rem;
+  transform: translateY(-50%);
+}
+@media (max-width: 640px) {
+  html.fi .filament-panel-topbar-actions {
+    right: 3.5rem;
+  }
+}
 html.fi .fi-ta-header-cell-sort-btn,
 html.fi .fi-ta-header-cell-sort-btn:hover,
 html.fi .fi-ta-header-cell-sort-btn:focus,

@@ -18,7 +18,9 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class UserDataResource extends Resource
@@ -63,7 +65,7 @@ class UserDataResource extends Resource
                     ->label('Foto')
                     ->imageHeight(120)
                     ->imageWidth(90)
-                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.png'))
+                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg'))
                     ->extraImgAttributes(['style' => 'object-fit: cover'])
                     ->url(fn (?string $state): ?string => $state)
                     ->openUrlInNewTab(),
@@ -155,26 +157,29 @@ class UserDataResource extends Resource
                 TextColumn::make('education_status')
                     ->label('Status Pendidikan')
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('educations.education_level')
+                TextColumn::make('education_summary')
                     ->label('Riwayat Pendidikan')
-                    ->wrap()
-                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('educations.nim')
-                    ->label('NIM')
-                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('educations.kampus')
-                    ->label('Kampus')
-                    ->limit(25)
-                    ->wrap()
-                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('educations.fakultas')
-                    ->label('Fakultas')
-                    ->limit(25)
-                    ->wrap()
-                    ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
-                TextColumn::make('educations.program_studi')
-                    ->label('Program Studi')
-                    ->limit(30)
+                    ->state(fn (User $record): HtmlString => new HtmlString($record->educations
+                        ->sortBy(function ($education): int {
+                            $order = array_search($education->education_level, ['Sarjana', 'Magister', 'Doktor', 'Profesi'], true);
+
+                            return $order === false ? 99 : $order;
+                        })
+                        ->map(function ($education): string {
+                            $level = match ($education->education_level) {
+                                'Sarjana' => 'S1',
+                                'Magister' => 'S2',
+                                'Doktor' => 'S3',
+                                default => $education->education_level,
+                            };
+                            $details = collect([$education->kampus, $education->fakultas, $education->program_studi, $education->nim])
+                                ->filter()
+                                ->implode(' · ');
+
+                            return '<div><strong>'.e($level).'</strong>'.(filled($details) ? '<br>'.e($details) : '').'</div>';
+                        })
+                        ->implode('')))
+                    ->html()
                     ->wrap()
                     ->visible(fn (HasTable $livewire): bool => $livewire->activeTab === 'riwayat-pendidikan'),
                 TextColumn::make('job')
@@ -275,5 +280,17 @@ class UserDataResource extends Resource
         return [
             'index' => Pages\ListUserData::route('/'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with([
+            'educations',
+            'residentialAddress',
+            'originAddress',
+            'father',
+            'mother',
+            'guardianContact',
+        ]);
     }
 }

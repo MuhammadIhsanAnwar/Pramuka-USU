@@ -311,7 +311,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return Attribute::make(
             get: fn (mixed $value, array $attributes): string => blank($attributes['avatar_path'] ?? null)
-                ? asset('images/default-avatar.png')
+                ? asset('images/default-avatar.svg')
                 : asset('storage/'.$attributes['avatar_path']),
         );
     }

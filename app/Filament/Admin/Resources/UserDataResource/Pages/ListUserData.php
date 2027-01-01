@@ -17,11 +17,11 @@ class ListUserData extends ListRecords
     {
         return [
             'biodata' => Tab::make('Biodata')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
-            'data-pekerjaan' => Tab::make('Data Pekerjaan')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'alamat' => Tab::make('Alamat')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'riwayat-pendidikan' => Tab::make('Riwayat Pendidikan')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'orang-tua' => Tab::make('Orang Tua')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
             'data-pramuka' => Tab::make('Data Pramuka')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
+            'data-pekerjaan' => Tab::make('Data Pekerjaan')->query(fn (Builder $query): Builder => $this->excludeAdminUsers($query)),
         ];
     }
 
@@ -38,12 +38,12 @@ class ListUserData extends ListRecords
             Action::make('exportPdf')
                 ->label('PDF Data Pengguna')
                 ->icon('heroicon-o-document-text')
-                ->url(fn (): string => route('reports.user.pdf'))
+                ->url(fn (): string => route('reports.userdata.pdf'))
                 ->openUrlInNewTab(),
             Action::make('exportExcel')
                 ->label('Excel Data Pengguna')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->url(fn (): string => route('reports.user.excel'))
+                ->url(fn (): string => route('reports.userdata.excel'))
                 ->openUrlInNewTab(),
         ];
     }
