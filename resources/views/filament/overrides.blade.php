@@ -982,6 +982,285 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle]
   visibility: visible !important;
 }
 
+html.fi .fi-topbar-end .panel-search-trigger {
+  display: inline-flex !important;
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  flex: 0 0 2.5rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #3e271a !important;
+  cursor: pointer !important;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease !important;
+}
+
+html.fi .fi-topbar-end .panel-search-trigger:hover,
+html.fi .fi-topbar-end .panel-search-trigger:focus-visible {
+  border-color: #eadfce !important;
+  background: #f8f3e9 !important;
+  color: #5d4037 !important;
+}
+
+html.fi .fi-topbar-end .panel-search-trigger svg {
+  display: block !important;
+  width: 1.35rem !important;
+  height: 1.35rem !important;
+}
+
+html.fi .panel-search-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  display: none;
+  flex-direction: column !important;
+  width: min(42rem, calc(100vw - 2rem)) !important;
+  max-width: none !important;
+  max-height: min(78vh, 42rem) !important;
+  margin: auto !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid #e9dfd2 !important;
+  border-radius: 1.25rem !important;
+  background: #fff !important;
+  color: #26313f !important;
+  text-align: left !important;
+  box-shadow: 0 24px 70px rgba(35, 25, 18, .24) !important;
+}
+
+html.fi .panel-search-dialog[open] {
+  display: flex !important;
+}
+
+html.fi .panel-search-dialog::backdrop {
+  background: rgba(28, 24, 21, .48) !important;
+  backdrop-filter: blur(3px);
+}
+
+html.fi .panel-search-dialog__header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 1rem !important;
+  padding: 1.25rem 1.5rem !important;
+  border-bottom: 1px solid #eee7df !important;
+  background: linear-gradient(135deg, #fbf8f2, #fff) !important;
+}
+
+html.fi .panel-search-dialog__heading {
+  display: flex !important;
+  align-items: center !important;
+  gap: .85rem !important;
+}
+
+html.fi .panel-search-dialog__mark {
+  display: inline-flex !important;
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  flex: 0 0 2.75rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: .9rem !important;
+  background: #efe5d7 !important;
+  color: #5d4037 !important;
+}
+
+html.fi .panel-search-dialog__mark svg {
+  width: 1.35rem !important;
+  height: 1.35rem !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+
+html.fi .panel-search-dialog__header h2 {
+  margin: 0 !important;
+  color: #3e271a !important;
+  font-size: 1.1rem !important;
+  font-weight: 750 !important;
+  line-height: 1.35 !important;
+}
+
+html.fi .panel-search-dialog__header p {
+  margin: .25rem 0 0 !important;
+  color: #76695f !important;
+  font-size: .82rem !important;
+  line-height: 1.4 !important;
+}
+
+html.fi .panel-search-dialog__close {
+  display: inline-flex !important;
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  flex: 0 0 2.25rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px solid #e9dfd2 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #64564c !important;
+  font-size: 1.4rem !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+
+html.fi .panel-search-dialog__close:hover {
+  background: #f6eee4 !important;
+  color: #3e271a !important;
+}
+
+html.fi .panel-search-dialog__body {
+  padding: 1.4rem 1.5rem 1.5rem !important;
+  overflow-y: auto !important;
+}
+
+html.fi .panel-search-form {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: .65rem !important;
+}
+
+html.fi .panel-search-form__input-wrap {
+  display: flex !important;
+  min-width: 0 !important;
+  min-height: 3rem !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  gap: .65rem !important;
+  padding: 0 .9rem !important;
+  border: 1px solid #ddd3c7 !important;
+  border-radius: .8rem !important;
+  background: #fff !important;
+  box-shadow: 0 1px 2px rgba(35, 25, 18, .04) !important;
+}
+
+html.fi .panel-search-form__input-wrap:focus-within {
+  border-color: #9b735c !important;
+  box-shadow: 0 0 0 3px rgba(155, 115, 92, .15) !important;
+}
+
+html.fi .panel-search-form__input-wrap svg {
+  width: 1.15rem !important;
+  height: 1.15rem !important;
+  flex: 0 0 1.15rem !important;
+  stroke: #9a897b !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+
+html.fi .panel-search-form__input {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 2.75rem !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  color: #26313f !important;
+  font: inherit !important;
+  font-size: .95rem !important;
+  box-shadow: none !important;
+}
+
+html.fi .panel-search-form__input::placeholder {
+  color: #9a9189 !important;
+}
+
+html.fi .panel-search-form__submit {
+  min-width: 5.25rem !important;
+  padding: 0 1.1rem !important;
+  border: 0 !important;
+  border-radius: .8rem !important;
+  background: #4a3022 !important;
+  color: #fff !important;
+  font-size: .9rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: background-color .18s ease, transform .18s ease !important;
+}
+
+html.fi .panel-search-form__submit:hover {
+  background: #342116 !important;
+  transform: translateY(-1px);
+}
+
+html.fi .panel-search-dialog__status {
+  min-height: 1.25rem !important;
+  margin: .85rem 0 .55rem !important;
+  color: #786d64 !important;
+  font-size: .82rem !important;
+}
+
+html.fi .panel-search-dialog__results {
+  display: grid !important;
+  max-height: min(52vh, 25rem) !important;
+  gap: .55rem !important;
+  overflow-y: auto !important;
+}
+
+html.fi .panel-search-result {
+  display: block !important;
+  padding: .8rem .95rem !important;
+  border: 1px solid #eee7df !important;
+  border-radius: .8rem !important;
+  background: #fff !important;
+  color: inherit !important;
+  text-decoration: none !important;
+  transition: border-color .18s ease, background-color .18s ease, transform .18s ease !important;
+}
+
+html.fi .panel-search-result:hover {
+  border-color: #d7c5b2 !important;
+  background: #fbf8f2 !important;
+  transform: translateY(-1px);
+}
+
+html.fi .panel-search-result__section,
+html.fi .panel-search-result__title,
+html.fi .panel-search-result__excerpt {
+  display: block !important;
+}
+
+html.fi .panel-search-result__section {
+  color: #9a7353 !important;
+  font-size: .68rem !important;
+  font-weight: 750 !important;
+  letter-spacing: .08em !important;
+  text-transform: uppercase !important;
+}
+
+html.fi .panel-search-result__title {
+  margin-top: .22rem !important;
+  color: #30251e !important;
+  font-size: .92rem !important;
+  font-weight: 700 !important;
+}
+
+html.fi .panel-search-result__excerpt {
+  margin-top: .2rem !important;
+  color: #72675e !important;
+  font-size: .82rem !important;
+  line-height: 1.45 !important;
+}
+
+@media (max-width: 560px) {
+  html.fi .panel-search-dialog__header,
+  html.fi .panel-search-dialog__body {
+    padding-inline: 1rem !important;
+  }
+
+  html.fi .panel-search-form {
+    flex-direction: column !important;
+  }
+
+  html.fi .panel-search-form__submit {
+    min-height: 2.8rem !important;
+  }
+}
+
 /* Keep archive file names editable inline in each FilePond preview card. */
 html.fi .archive-file-names {
   position: absolute !important;

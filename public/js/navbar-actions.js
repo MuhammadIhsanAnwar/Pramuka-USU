@@ -223,15 +223,15 @@
 
                     const link = document.createElement('a');
                     link.href = target.toString();
-                    link.className = 'block rounded-xl border border-slate-200 px-4 py-3 hover:bg-amber-50';
+                    link.className = 'panel-search-result';
                     const section = document.createElement('span');
-                    section.className = 'block text-xs font-semibold uppercase tracking-wide text-[#5D4037]';
+                    section.className = 'panel-search-result__section';
                     section.textContent = result.section;
                     const title = document.createElement('span');
-                    title.className = 'mt-1 block text-sm font-semibold text-slate-900';
+                    title.className = 'panel-search-result__title';
                     title.textContent = result.title;
                     const excerpt = document.createElement('span');
-                    excerpt.className = 'mt-1 block text-sm text-slate-600';
+                    excerpt.className = 'panel-search-result__excerpt';
                     excerpt.textContent = result.excerpt;
                     link.append(section, title, excerpt);
                     results.append(link);

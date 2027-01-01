@@ -62,7 +62,6 @@ class ArchiveFolderResource extends Resource
                     ->panelLayout('grid')
                     ->itemPanelAspectRatio(1.25)
                     ->imagePreviewHeight('120')
-                    ->helperText('Berkas ditampilkan dalam kisi agar mudah ditinjau dan diatur saat jumlahnya banyak.')
                     ->storeFileNamesIn('file_names')
                     ->deleteUploadedFileUsing(static function (mixed $file): void {
                         if (is_string($file)) {
