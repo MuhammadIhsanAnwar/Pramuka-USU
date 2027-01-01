@@ -982,6 +982,16 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle]
   visibility: visible !important;
 }
 
+/* Keep archive upload names editable while hiding internal storage paths. */
+html.fi .archive-file-names .fi-fo-key-value-table thead th:first-child,
+html.fi .archive-file-names .fi-fo-key-value-table tbody td:first-child {
+  display: none !important;
+}
+
+html.fi .archive-file-names .fi-fo-key-value-table tbody td:nth-child(2) {
+  width: 100% !important;
+}
+
 /* Remove the brown close-button circle from confirmation and action modals. */
 html.fi .fi-modal-close-btn,
 html.fi .fi-modal-close-btn:hover,

@@ -91,13 +91,14 @@ class ArchiveFolderResource extends Resource
                     ->maxFiles(100)
                     ->columnSpanFull(),
                 KeyValue::make('file_names')
-                    ->label('Nama Setiap Berkas')
-                    ->keyLabel('Lokasi berkas')
-                    ->valueLabel('Nama berkas yang ditampilkan')
-                    ->helperText('Ubah nama tampilan tiap berkas di sini. Lokasi berkas dikunci agar file tetap terhubung dengan benar.')
+                    ->label('Nama Berkas di Pratinjau')
+                    ->keyLabel('Berkas')
+                    ->valueLabel('Nama pratinjau')
+                    ->helperText('Ubah nama di sini; nama pada kartu pratinjau akan mengikuti perubahan ini.')
                     ->editableKeys(false)
                     ->addable(false)
                     ->deletable(false)
+                    ->extraAttributes(['class' => 'archive-file-names'])
                     ->columnSpanFull(),
             ]);
     }
