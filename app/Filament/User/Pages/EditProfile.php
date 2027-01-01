@@ -176,7 +176,6 @@ class EditProfile extends BaseEditProfile
                                                     ->maxSize(5120)
                                                     ->openable()
                                                     ->downloadable()
-                                                    ->imageCropAspectRatio('3:4')
                                                     ->getUploadedFileNameForStorageUsing(static function (FileUpload $component, $file): string {
                                                         $name = $component->getRecord()?->name ?? 'user';
 

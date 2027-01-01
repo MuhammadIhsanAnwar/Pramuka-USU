@@ -68,8 +68,8 @@ class UsersPage extends Page implements HasTable
                 ->label('Foto Profil')
                 ->height(120)
                 ->width(90)
-                ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg'))
-                ->extraImgAttributes(['style' => 'object-fit: cover; border-radius: 0.75rem']),
+                ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg?v=2'))
+                ->extraImgAttributes(['style' => 'object-fit: cover; border-radius: 0']),
             TextColumn::make('name')
                 ->label('Nama')
                 ->searchable()

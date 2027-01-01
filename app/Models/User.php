@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -185,6 +186,21 @@ class User extends Authenticatable implements FilamentUser
         return $query->where('is_active', true);
     }
 
+    public function scopeCalonAnggota(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->whereRaw("LOWER(COALESCE(jabatan, '')) LIKE ?", ['%tamu ambalan%'])
+                ->orWhereRaw("LOWER(COALESCE(jabatan, '')) LIKE ?", ['%calon anggota%']);
+        });
+    }
+
+    public function scopeWithoutCalonAnggota(Builder $query): Builder
+    {
+        return $query
+            ->whereRaw("LOWER(COALESCE(jabatan, '')) NOT LIKE ?", ['%tamu ambalan%'])
+            ->whereRaw("LOWER(COALESCE(jabatan, '')) NOT LIKE ?", ['%calon anggota%']);
+    }
+
     public function scopePembina($query)
     {
         return $query->where('jenis_user', UserKind::Pembina->value);
@@ -311,7 +327,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return Attribute::make(
             get: fn (mixed $value, array $attributes): string => blank($attributes['avatar_path'] ?? null)
-                ? asset('images/default-avatar.svg')
+                ? asset('images/default-avatar.svg?v=2')
                 : asset('storage/'.$attributes['avatar_path']),
         );
     }

@@ -17,6 +17,7 @@ use App\Http\Controllers\UserNotificationController;
 use App\Http\Middleware\TrackWebsiteVisit;
 use App\Models\EventAgenda;
 use App\Models\PresensiSession;
+use App\Services\PresensiSessionQrCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ValidateSignature;
 use Illuminate\Support\Facades\Auth;
@@ -187,17 +188,9 @@ Route::middleware(['auth', 'role:Admin'])->group(function (): void {
     })->name('admin.attendance.scan-user');
 
     Route::get('/admin/presensi/session/{presensiSession}/scan-user', function (PresensiSession $presensiSession) {
-        $relative = URL::temporarySignedRoute(
-            'presensi.scan',
-            now()->addHours(6),
-            [
-                'presensiSession' => $presensiSession->id,
-                'token' => $presensiSession->qr_token,
-            ],
-            false,
-        );
-
-        $url = rtrim(config('app.url'), '/').$relative;
+        $qrCodeService = app(PresensiSessionQrCodeService::class);
+        $qrCodeService->ensureGenerated($presensiSession);
+        $url = $qrCodeService->getSignedScanUrl($presensiSession);
 
         return view('filament.admin.presensi-session-scan-user', compact('presensiSession', 'url'));
     })->name('admin.presensi.scan-user');

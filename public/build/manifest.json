@@ -28,7 +28,7 @@
     "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
   },
   "node_modules/@huggingface/transformers/dist/transformers.web.js": {
-    "file": "assets/transformers.web-DYGo_1SB.js",
+    "file": "assets/transformers.web-By4EnRDI.js",
     "name": "transformers.web",
     "src": "node_modules/@huggingface/transformers/dist/transformers.web.js",
     "isDynamicEntry": true,
@@ -41,7 +41,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-B80sWNNO.css",
+    "file": "assets/app-ABPstsl7.css",
     "name": "app",
     "names": [
       "app.css"
@@ -65,7 +65,7 @@
     "isEntry": true
   },
   "resources/js/background-removal.js": {
-    "file": "assets/background-removal-CXW6gfxp.js",
+    "file": "assets/background-removal-BU5cYWhw.js",
     "name": "background-removal",
     "src": "resources/js/background-removal.js",
     "isEntry": true,

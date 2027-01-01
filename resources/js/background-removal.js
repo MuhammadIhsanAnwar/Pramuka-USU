@@ -36,20 +36,13 @@ function setStatus(input, message, isError = false) {
 async function getRemover(onProgress) {
     if (!removerPromise) {
         removerPromise = import('@huggingface/transformers')
-            .then(async ({ AutoModel, AutoProcessor, env }) => {
+            .then(async ({ pipeline, env }) => {
                 env.allowLocalModels = false;
 
-                const [model, processor] = await Promise.all([
-                    AutoModel.from_pretrained(MODEL_ID, {
-                        dtype: 'fp32',
-                        progress_callback: onProgress,
-                    }),
-                    AutoProcessor.from_pretrained(MODEL_ID, {
-                        progress_callback: onProgress,
-                    }),
-                ]);
-
-                return { model, processor };
+                return pipeline('background-removal', MODEL_ID, {
+                    dtype: 'fp32',
+                    progress_callback: onProgress,
+                });
             })
             .catch((error) => {
                 removerPromise = undefined;
@@ -61,7 +54,7 @@ async function getRemover(onProgress) {
 }
 
 async function removeBackground(file, input) {
-    const { model, processor } = await getRemover((progress) => {
+    const remover = await getRemover((progress) => {
         if (progress?.status === 'progress' && Number.isFinite(progress.progress)) {
             setStatus(input, `Menyiapkan model penghapus latar: ${Math.round(progress.progress)}%`);
         } else if (progress?.status === 'done') {
@@ -72,24 +65,17 @@ async function removeBackground(file, input) {
     const imageUrl = URL.createObjectURL(file);
 
     try {
-        const { RawImage } = await import('@huggingface/transformers');
-        const image = await RawImage.fromURL(imageUrl);
-        const { pixel_values } = await processor(image);
-        const { output_image } = await model({ input_image: pixel_values });
+        const image = await remover(imageUrl);
 
-        if (!output_image?.[0]) {
-            throw new Error('Model tidak menghasilkan mask latar.');
+        if (!image || image.channels !== 4) {
+            throw new Error('Model tidak menghasilkan foto dengan latar transparan.');
         }
 
-        const mask = await RawImage.fromTensor(
-            output_image[0].sigmoid().mul(255).to('uint8'),
-        ).resize(image.width, image.height);
-        image.putAlpha(mask);
         const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
         const output = scale < 1
             ? await image.resize(Math.round(image.width * scale), Math.round(image.height * scale))
             : image;
-        const blob = await output.toBlob();
+        const blob = await output.toBlob('image/png');
 
         if (!(blob instanceof Blob) || blob.size === 0) {
             throw new Error('Model tidak menghasilkan gambar PNG.');
@@ -152,33 +138,11 @@ async function cropToPortrait(file) {
 }
 
 async function processProfilePhoto(file, input) {
-    let processedFile = file;
-    let backgroundRemoved = false;
+    const processedFile = await removeBackground(file, input);
+    const croppedFile = await cropToPortrait(processedFile);
+    setStatus(input, 'Latar foto berhasil dihapus dan foto otomatis dipotong ke rasio 3:4.');
 
-    try {
-        processedFile = await removeBackground(file, input);
-        backgroundRemoved = true;
-    } catch (error) {
-        console.error('Background removal failed:', error);
-    }
-
-    try {
-        const croppedFile = await cropToPortrait(processedFile);
-        setStatus(
-            input,
-            backgroundRemoved
-                ? 'Latar foto dihapus dan foto otomatis dipotong ke rasio 3:4.'
-                : 'Foto otomatis dipotong ke rasio 3:4. Latar asli dipertahankan karena penghapusan latar gagal.',
-            !backgroundRemoved,
-        );
-
-        return { file: croppedFile, backgroundRemoved, cropped: true };
-    } catch (error) {
-        console.error('Photo crop failed:', error);
-        setStatus(input, 'Foto tidak dapat dipotong otomatis. Foto asli tetap dipilih.', true);
-
-        return { file: processedFile, backgroundRemoved, cropped: false };
-    }
+    return croppedFile;
 }
 
 function dispatchUploadChange(input) {
@@ -216,26 +180,16 @@ document.addEventListener('change', async (event) => {
         const processed = await Promise.all(files.map((file) => (
             file.type.startsWith('image/')
                 ? processProfilePhoto(file, input)
-                : Promise.resolve({ file, backgroundRemoved: false, cropped: false })
+                : Promise.resolve(file)
         )));
         const transfer = new DataTransfer();
 
-        processed.forEach(({ file }) => transfer.items.add(file));
+        processed.forEach((file) => transfer.items.add(file));
         input.files = transfer.files;
-        const allBackgroundsRemoved = processed.every(({ backgroundRemoved }) => backgroundRemoved);
-        const allPhotosCropped = processed.every(({ cropped }) => cropped);
-        setStatus(
-            input,
-            !allPhotosCropped
-                ? 'Crop otomatis 3:4 gagal. Periksa foto dan coba unggah ulang.'
-                : allBackgroundsRemoved
-                    ? 'Latar berhasil dihapus. Foto siap diunggah dengan rasio 3:4.'
-                    : 'Foto siap diunggah dengan rasio 3:4. Latar asli dipertahankan jika proses penghapus latar gagal.',
-            !allPhotosCropped || !allBackgroundsRemoved,
-        );
     } catch (error) {
         console.error('Background removal failed:', error);
-        setStatus(input, 'Foto asli tetap dipilih. Coba unggah ulang untuk menghapus latar dan crop 3:4.', true);
+        input.files = new DataTransfer().files;
+        setStatus(input, 'Penghapusan latar atau crop gagal. Foto tidak diunggah; coba pilih foto lagi.', true);
     } finally {
         processingInputs.delete(input);
         dispatchUploadChange(input);

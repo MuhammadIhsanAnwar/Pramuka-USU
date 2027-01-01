@@ -3,14 +3,15 @@
 namespace App\Filament\Admin\Resources\PresensiSessionResource\Pages;
 
 use App\Filament\Admin\Resources\PresensiSessionResource;
+use App\Models\PresensiSession;
 use App\Models\User;
+use App\Services\PresensiSessionQrCodeService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\HtmlString;
 
 class ViewPresensiSession extends ViewRecord
 {
@@ -31,17 +32,15 @@ class ViewPresensiSession extends ViewRecord
                 ->label('Munculkan QR Presensi')
                 ->modalHeading('QR Presensi')
                 ->modalContent(function () use ($session) {
-                    if (filled($session->qr_token)) {
-                        return view('filament.admin.presensi-session-qr', [
-                            'session' => $session,
-                            'signedUrl' => rtrim(config('app.url'), '/').route('presensi.scan', [
-                                'presensiSession' => $session,
-                                'token' => $session->qr_token,
-                            ], false),
-                        ]);
-                    }
+                    /** @var PresensiSession $session */
+                    $session = $session->fresh();
+                    $qrService = app(PresensiSessionQrCodeService::class);
+                    $qrService->ensureGenerated($session);
 
-                    return new HtmlString('<div class="p-6 text-sm text-slate-700">QR Presensi belum dihasilkan untuk sesi ini.</div>');
+                    return view('filament.admin.presensi-session-qr', [
+                        'session' => $session->fresh(),
+                        'signedUrl' => $qrService->getSignedScanUrl($session),
+                    ]);
                 }),
         ];
     }

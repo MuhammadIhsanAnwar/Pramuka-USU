@@ -71,8 +71,6 @@ class UserResource extends Resource
                     ->options([
                         'pembina' => 'Pembina',
                         'peserta_didik' => 'Peserta Didik',
-                        'purna' => 'Alumni',
-                        'tamu' => 'Tamu',
                     ])
                     ->required(fn (callable $get): bool => $get('role_name') !== RoleName::Admin->value)
                     ->hidden(fn (callable $get): bool => $get('role_name') === RoleName::Admin->value),
@@ -101,7 +99,7 @@ class UserResource extends Resource
                     ->label('Foto')
                     ->imageHeight(120)
                     ->imageWidth(90)
-                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg'))
+                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg?v=2'))
                     ->extraImgAttributes(['style' => 'object-fit: cover'])
                     ->url(fn (?string $state): ?string => $state)
                     ->openUrlInNewTab(),

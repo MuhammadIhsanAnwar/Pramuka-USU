@@ -49,6 +49,8 @@ class PublicAboutTeamTest extends TestCase
             ['name' => 'Ambalan Unit', 'satuan' => 'Ambalan Soetan Koemala Pontas', 'nta' => '08-137-002', 'jabatan' => 'Pradana'],
             ['name' => 'Racana Unit', 'satuan' => 'Racana Rasuna Said', 'nta' => '08-137-003', 'jabatan' => 'Ketua Racana'],
             ['name' => 'Tamu Pramuka', 'satuan' => null, 'jabatan' => 'Tamu', 'jenis_user' => UserKind::Tamu->value],
+            ['name' => 'Tamu Ambalan', 'satuan' => 'Ambalan Soetan Koemala Pontas', 'jabatan' => 'Tamu Ambalan', 'jenis_user' => UserKind::PesertaDidik->value],
+            ['name' => 'Calon Racana', 'satuan' => 'Racana Rasuna Said', 'jabatan' => 'Calon Anggota Racana', 'jenis_user' => UserKind::Pembina->value],
         ])->map(fn (array $attributes): User => User::factory()->create([
             ...$attributes,
             'avatar_path' => 'profiles/'.str_replace(' ', '-', strtolower($attributes['name'])).'.jpg',
@@ -74,7 +76,7 @@ class PublicAboutTeamTest extends TestCase
 
         $qrCodeService = Mockery::mock(MemberQrCodeService::class);
         $qrCodeService->shouldReceive('generateFor')
-            ->times(15)
+            ->times(18)
             ->andReturnUsing(function (User|MabigusMember $member): string {
                 $path = $member instanceof MabigusMember
                     ? 'qr_profil/mabigus-'.$member->id.'.svg'
@@ -125,7 +127,7 @@ class PublicAboutTeamTest extends TestCase
             ->assertDontSee('name="about-member-category"', false)
             ->assertDontSee('Nonaktif Tidak Ditampilkan')
             ->assertDontSee('Satuan Tidak Dikenali')
-            ->assertSee('Tamu Pramuka');
+            ->assertDontSee('Tamu Pramuka');
 
         $this->assertCategoryPanelHidden($response->getContent(), 'Racana');
         $this->assertCategoryPanelHidden($response->getContent(), 'Calon Anggota');
@@ -149,7 +151,9 @@ class PublicAboutTeamTest extends TestCase
 
         $prospectiveMembersResponse = $this->get(route('about', ['kategori' => 'Calon Anggota']));
         $prospectiveMembersResponse->assertOk()
-            ->assertSee('Tamu Pramuka')
+            ->assertSee('Tamu Ambalan')
+            ->assertSee('Calon Racana')
+            ->assertDontSee('Tamu Pramuka')
             ->assertSee('Calon Anggota')
             ->assertSee('<p class="min-h-8 text-xs font-semibold uppercase tracking-[0.12em] text-[#5D4037]">Calon Anggota</p>', false);
     }

@@ -1,8 +1,14 @@
 <style>
-    html.fi .fi-wi-widget:has(> .user-dashboard-summary-card) {
+    html.fi .fi-wi-widget:has(.user-dashboard-summary-card) {
         grid-column: 1 / -1 !important;
         width: 100% !important;
         min-width: 0 !important;
+    }
+
+    html.fi .fi-wi-widget:has(.user-dashboard-summary-card) > * {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
     }
 
     .user-dashboard-summary-card {
@@ -351,19 +357,19 @@
             toast.dataset.memberCardDownloadToast = '';
             toast.setAttribute('role', isError ? 'alert' : 'status');
             toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
-            toast.style.cssText = 'position:fixed;top:5.5rem;right:1.25rem;z-index:10000;display:flex;align-items:center;gap:.75rem;width:min(24rem,calc(100vw - 2rem));padding:1rem 1.125rem;border:1px solid #e8dfd8;border-left:4px solid #3e271a;border-radius:1rem;background:#fff;color:#33251e;box-shadow:0 16px 42px rgba(39,26,19,.2);font:600 .9rem/1.5 Inter,ui-sans-serif,system-ui,sans-serif;opacity:0;transform:translateY(-.5rem);transition:opacity .18s ease,transform .18s ease;';
+            toast.style.cssText = 'position:fixed;top:5.5rem;right:1.25rem;z-index:10000;display:flex;align-items:center;gap:.75rem;width:min(24rem,calc(100vw - 2rem));padding:1rem 1.125rem;border:1px solid #e8dfd8;border-left:4px solid #16a34a;border-radius:1rem;background:#fff;color:#33251e;box-shadow:0 16px 42px rgba(39,26,19,.2);font:600 .9rem/1.5 Inter,ui-sans-serif,system-ui,sans-serif;opacity:0;transform:translateY(-.5rem);transition:opacity .18s ease,transform .18s ease;';
             document.body.append(toast);
         }
 
         toast.setAttribute('role', isError ? 'alert' : 'status');
         toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
-        toast.style.borderLeftColor = isError ? '#b91c1c' : '#3e271a';
+        toast.style.borderLeftColor = isError ? '#b91c1c' : '#16a34a';
         toast.replaceChildren();
 
         const icon = document.createElement('span');
         icon.setAttribute('aria-hidden', 'true');
         icon.textContent = isError ? '!' : '✓';
-        icon.style.cssText = `display:grid;flex:0 0 1.75rem;width:1.75rem;height:1.75rem;place-items:center;border-radius:50%;background:${isError ? '#fef2f2' : '#f5ede8'};color:${isError ? '#b91c1c' : '#3e271a'};font-size:1rem;font-weight:800;`;
+        icon.style.cssText = `display:grid;flex:0 0 1.75rem;width:1.75rem;height:1.75rem;place-items:center;border-radius:50%;background:${isError ? '#fef2f2' : '#f0fdf4'};color:${isError ? '#b91c1c' : '#16a34a'};font-size:1rem;font-weight:800;`;
 
         const text = document.createElement('span');
         text.textContent = message;

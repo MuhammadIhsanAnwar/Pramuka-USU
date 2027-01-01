@@ -40,6 +40,7 @@ class UserPanelProvider extends PanelProvider
                     ->sort(-2),
             ])
             ->topbar(true)
+            ->globalSearch(false)
             ->darkMode(false)
             ->middleware(['maintenance'])
             ->middleware([

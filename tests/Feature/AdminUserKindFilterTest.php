@@ -130,6 +130,28 @@ class AdminUserKindFilterTest extends TestCase
             ->assertDontSee('Purna');
     }
 
+    public function test_admin_stats_count_prospective_members_by_jabatan(): void
+    {
+        User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'jabatan' => 'Anggota Tamu Ambalan',
+            'satuan' => 'Ambalan Soetan Koemala Pontas',
+        ]);
+        User::factory()->create([
+            'jenis_user' => UserKind::Pembina->value,
+            'jabatan' => 'Calon Anggota Racana',
+        ]);
+        User::factory()->create([
+            'jenis_user' => UserKind::Tamu->value,
+            'jabatan' => 'Tamu',
+        ]);
+        Cache::forget('dashboard.admin.stats');
+
+        Livewire::test(AdminStatsOverview::class)
+            ->assertSeeInOrder(['Calon Anggota', '2'])
+            ->assertDontSee('Tamu');
+    }
+
     public function test_user_data_table_can_filter_to_pembina_and_peserta_didik(): void
     {
         $pembina = User::factory()->create(['jenis_user' => UserKind::Pembina->value]);

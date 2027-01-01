@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\PresensiSessionResource;
 use App\Models\EventAgenda;
 use App\Models\PresensiSession;
 use App\Services\EmailNotificationService;
+use App\Services\PresensiSessionQrCodeService;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -44,7 +45,10 @@ class CreatePresensiSession extends CreateRecord
             $data['event_agenda_id'] = $agenda->getKey();
             $data['created_by'] = Auth::id();
 
-            return PresensiSession::query()->create($data);
+            $session = PresensiSession::query()->create($data);
+            app(PresensiSessionQrCodeService::class)->ensureGenerated($session);
+
+            return $session;
         });
     }
 

@@ -553,6 +553,21 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions {
   align-items: center !important;
   gap: 0.25rem !important;
   margin-inline-end: 0.5rem !important;
+  position: relative !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+html.fi .fi-topbar-end {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.25rem !important;
+}
+
+html.fi .fi-topbar-end .filament-panel-topbar-actions > button,
+html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle] {
+  display: inline-flex !important;
+  visibility: visible !important;
 }
 
 /* Remove the brown close-button circle from confirmation and action modals. */
@@ -861,6 +876,34 @@ html.fi .fi-page-content .fi-input-wrp-actions .fi-icon-btn .fi-icon {
 html.fi .fi-page-content .fi-checkbox,
 html.fi .fi-page-content .fi-radio {
   accent-color: #3E271A !important;
+}
+
+html.fi .fi-page-content .presensi-target-toggle .fi-fo-toggle-buttons-btn-ctn > label {
+  align-items: center !important;
+  background: #fff !important;
+  border: 1px solid #cbbcaf !important;
+  box-shadow: none !important;
+  color: #3E271A !important;
+  display: inline-flex !important;
+  gap: 0.45rem !important;
+}
+
+html.fi .fi-page-content .presensi-target-toggle .fi-fo-toggle-buttons-btn-ctn > input:checked + label {
+  background: #3E271A !important;
+  border-color: #3E271A !important;
+  box-shadow: 0 0 0 2px #c9a227 !important;
+  color: #fff !important;
+}
+
+html.fi .fi-page-content .presensi-target-toggle .fi-fo-toggle-buttons-btn-ctn > input:checked + label::after {
+  content: '✓';
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+html.fi .fi-page-content .presensi-target-toggle .fi-fo-toggle-buttons-btn-ctn > input:focus-visible + label {
+  outline: 2px solid #c9a227 !important;
+  outline-offset: 3px !important;
 }
 
 html.fi .fi-page-content .fi-fo-rich-editor-panel p,

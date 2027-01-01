@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\PresensiSessionResource\Pages;
 use App\Filament\Admin\Resources\PresensiSessionResource;
 use App\Models\EventAgenda;
 use App\Models\PresensiSession;
+use App\Services\PresensiSessionQrCodeService;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,7 @@ class EditPresensiSession extends EditRecord
             $data['event_agenda_id'] = $agenda->getKey();
 
             $record->update($data);
+            app(PresensiSessionQrCodeService::class)->ensureGenerated($record, force: true);
 
             return $record;
         });

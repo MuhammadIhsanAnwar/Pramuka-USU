@@ -65,7 +65,7 @@ class UserDataResource extends Resource
                     ->label('Foto')
                     ->imageHeight(120)
                     ->imageWidth(90)
-                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg'))
+                    ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg?v=2'))
                     ->extraImgAttributes(['style' => 'object-fit: cover'])
                     ->url(fn (?string $state): ?string => $state)
                     ->openUrlInNewTab(),

@@ -200,6 +200,7 @@ class PublicController extends Controller
                 $query->whereNull('jenis_user')
                     ->orWhere('jenis_user', '!=', UserKind::Tamu->value);
             })
+            ->withoutCalonAnggota()
             ->whereNotNull('satuan')
             ->where('satuan', '!=', '')
             ->where(function (Builder $query) use ($unitCategories): void {
@@ -339,20 +340,20 @@ class PublicController extends Controller
             );
         }
 
-        $tamuMembers = User::query()
+        $calonAnggotaMembers = User::query()
             ->active()
-            ->where('jenis_user', UserKind::Tamu->value)
+            ->calonAnggota()
             ->orderBy('satuan')
             ->orderBy('name')
             ->get(['id', 'name', 'satuan', 'jabatan', 'avatar_path', 'uuid', 'qr_code_path']);
 
-        $tamuMembers->each(
+        $calonAnggotaMembers->each(
             fn (User $member) => $memberQrCodeService->generateFor($member),
         );
 
         $teamGroups->put(
             'Calon Anggota',
-            $tamuMembers->groupBy(fn (): string => 'Calon Anggota'),
+            $calonAnggotaMembers->groupBy(fn (): string => 'Calon Anggota'),
         );
 
         $defaultTeamCategory = 'Majelis Pembimbing Gugus Depan dan LPK';
@@ -371,22 +372,26 @@ class PublicController extends Controller
             'pembina_08_137' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count(),
             'pembina_08_138' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count(),
             'anggota_racana_soetan' => User::query()
+                ->withoutCalonAnggota()
                 ->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])
                 ->where('satuan', 'Racana Soetan Koemala Pontas')
                 ->count(),
             'anggota_racana_rasuna' => User::query()
+                ->withoutCalonAnggota()
                 ->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])
                 ->where('satuan', 'Racana Rasuna Said')
                 ->count(),
             'anggota_ambalan_soetan' => User::query()
+                ->withoutCalonAnggota()
                 ->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])
                 ->where('satuan', 'Ambalan Soetan Koemala Pontas')
                 ->count(),
             'anggota_ambalan_rasuna' => User::query()
+                ->withoutCalonAnggota()
                 ->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])
                 ->where('satuan', 'Ambalan Rasuna Said')
                 ->count(),
-            'tamu' => User::query()->where('jenis_user', UserKind::Tamu->value)->count(),
+            'calon_anggota' => User::query()->calonAnggota()->count(),
         ];
 
         return view('public.about', [

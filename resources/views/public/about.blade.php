@@ -52,7 +52,7 @@
                         </div>
                         <div class="rounded-3xl bg-white p-4 shadow-sm">
                             <div class="text-xs font-semibold uppercase tracking-[0.2em] text-[#5D4037]">Calon Anggota</div>
-                            <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['tamu']) }}</div>
+                            <div class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($memberStats['calon_anggota']) }}</div>
                         </div>
                     </div>
                 </div>

@@ -104,4 +104,28 @@ class UserDashboardSummaryWidgetTest extends TestCase
             ->assertSee('Jumlah Anggota Mabigus dan LPK')
             ->assertSee('2');
     }
+
+    public function test_user_dashboard_counts_prospective_members_by_jabatan(): void
+    {
+        $user = User::factory()->create();
+        User::factory()->create([
+            'jenis_user' => 'peserta_didik',
+            'jabatan' => 'Tamu Ambalan',
+            'satuan' => 'Ambalan Soetan Koemala Pontas',
+        ]);
+        User::factory()->create([
+            'jenis_user' => 'pembina',
+            'jabatan' => 'Calon Anggota Racana',
+        ]);
+        User::factory()->create([
+            'jenis_user' => 'tamu',
+            'jabatan' => 'Tamu',
+        ]);
+        Cache::forget('dashboard.user.stats.'.$user->id);
+
+        Livewire::actingAs($user)
+            ->test(UserStatsOverviewWidget::class)
+            ->assertSeeInOrder(['Jumlah Calon Anggota', '2'])
+            ->assertDontSee('Jumlah Tamu');
+    }
 }

@@ -31,11 +31,11 @@ class UserStatsOverviewWidget extends StatsOverviewWidget
             'active_users' => User::query()->where('is_active', true)->whereHas('roles', fn ($query) => $query->where('name', RoleName::User->value))->count(),
             'pembina_08_137' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-137')->count(),
             'pembina_08_138' => User::query()->where('satuan', 'Gugus Depan Gerakan Pramuka Kota Medan 08-138')->count(),
-            'racana_soetan' => User::query()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Racana Soetan Koemala Pontas')->count(),
-            'racana_rasuna' => User::query()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Racana Rasuna Said')->count(),
-            'ambalan_soetan' => User::query()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Ambalan Soetan Koemala Pontas')->count(),
-            'ambalan_rasuna' => User::query()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Ambalan Rasuna Said')->count(),
-            'guests' => User::query()->where('jenis_user', UserKind::Tamu->value)->count(),
+            'racana_soetan' => User::query()->withoutCalonAnggota()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Racana Soetan Koemala Pontas')->count(),
+            'racana_rasuna' => User::query()->withoutCalonAnggota()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Racana Rasuna Said')->count(),
+            'ambalan_soetan' => User::query()->withoutCalonAnggota()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Ambalan Soetan Koemala Pontas')->count(),
+            'ambalan_rasuna' => User::query()->withoutCalonAnggota()->whereNotIn('jenis_user', [UserKind::Purna->value, UserKind::Tamu->value])->where('satuan', 'Ambalan Rasuna Said')->count(),
+            'calon_anggota' => User::query()->calonAnggota()->count(),
             'attendance' => Attendance::query()->where('user_id', $user?->id)->count(),
             'upcoming_agendas' => EventAgenda::query()->published()->upcoming()->count(),
             'own_news' => NewsPost::query()->where('author_id', $user?->id)->count(),
@@ -58,7 +58,7 @@ class UserStatsOverviewWidget extends StatsOverviewWidget
                 ->color('secondary'),
             Stat::make('Jumlah Anggota Ambalan Rasuna Said', $counts['ambalan_rasuna'])
                 ->color('secondary'),
-            Stat::make('Jumlah Tamu', $counts['guests'])
+            Stat::make('Jumlah Calon Anggota', $counts['calon_anggota'])
                 ->color('danger'),
             Stat::make('Presensi', $counts['attendance'])
                 ->description('Total riwayat kehadiran Anda')

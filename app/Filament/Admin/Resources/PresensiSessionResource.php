@@ -67,6 +67,7 @@ class PresensiSessionResource extends Resource
                         ])
                         ->default('all')
                         ->inline()
+                        ->extraAttributes(['class' => 'presensi-target-toggle'])
                         ->required()
                         ->rules(['in:peserta_didik,pembina,all'])
                         ->helperText('Pilih jenis anggota yang dapat melakukan dan dicatat dalam presensi.'),
