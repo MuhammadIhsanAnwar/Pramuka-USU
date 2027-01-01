@@ -28,16 +28,28 @@
                             <th scope="col" class="px-4 py-3">Tanggal</th>
                             <th scope="col" class="px-4 py-3 text-center">Hadir</th>
                             <th scope="col" class="px-4 py-3 text-center">Tidak Hadir</th>
+                            <th scope="col" class="px-4 py-3 text-center">Detail</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($activities as $activity)
+                            @php
+                                $detailUrl = \App\Filament\User\Pages\AttendanceActivityDetail::getUrl([
+                                    'source' => $activity['source'],
+                                    'activityId' => $activity['id'],
+                                ]);
+                            @endphp
                             <tr>
-                                <td class="attendance-recap-table__name">{{ $activity['name'] }}</td>
+                                <td class="attendance-recap-table__name">
+                                    <a href="{{ $detailUrl }}" class="hover:text-primary-600 hover:underline">{{ $activity['name'] }}</a>
+                                </td>
                                 <td>{{ $activity['type_label'] }}</td>
                                 <td class="attendance-recap-table__nowrap">{{ $activity['date'] }}</td>
                                 <td class="attendance-recap-table__present">{{ $activity['present_count'] }}</td>
                                 <td class="attendance-recap-table__absent">{{ $activity['absent_count'] }}</td>
+                                <td class="attendance-recap-table__detail">
+                                    <a href="{{ $detailUrl }}" class="text-primary-700 hover:underline dark:text-primary-300">Lihat</a>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

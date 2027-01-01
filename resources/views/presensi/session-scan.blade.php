@@ -60,7 +60,7 @@
                 </div>
 
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <button id="presensi-session-submit" type="submit" data-presensi-submit disabled class="inline-flex items-center justify-center rounded-2xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">Kirim Presensi</button>
+                    <button id="presensi-session-submit" type="submit" data-presensi-submit disabled class="inline-flex items-center justify-center rounded-2xl bg-[#3e271a] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#2b1b10] disabled:cursor-not-allowed disabled:opacity-50">Kirim Presensi</button>
                 </div>
             </form>
         </article>

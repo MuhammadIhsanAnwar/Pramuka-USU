@@ -9,6 +9,7 @@ use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Support\UnitMemberOrdering;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -250,7 +251,7 @@ class AttendanceReportService
             $activity['records'],
             static fn (array $record): bool => in_array($record['status'], self::PRESENT_STATUSES, true),
         ));
-        usort($attendees, static fn (array $left, array $right): int => strcasecmp($left['name'], $right['name']));
+        $attendees = UnitMemberOrdering::sortRows($attendees);
 
         return [
             'activity' => [
@@ -490,7 +491,7 @@ class AttendanceReportService
             ->values()
             ->all();
 
-        return User::withTrashed()
+        return UnitMemberOrdering::apply(User::withTrashed()
             ->with('roles')
             ->where(function (Builder $query) use ($recordedUserIds): void {
                 $query->where(function (Builder $activeMembers): void {
@@ -502,8 +503,7 @@ class AttendanceReportService
                 if ($recordedUserIds !== []) {
                     $query->orWhereIn('id', $recordedUserIds);
                 }
-            })
-            ->orderBy('name')
+            }))
             ->get();
     }
 

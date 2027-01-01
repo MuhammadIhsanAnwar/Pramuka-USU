@@ -29,6 +29,9 @@
             Tekan tombol untuk meminta izin lokasi dan mengambil GPS dengan akurasi tinggi.
         </p>
     </div>
+    <p data-radius-alert hidden role="alert" style="margin:.75rem 0 0;padding:.75rem 1rem;border:1px solid #fecaca;border-radius:.75rem;background:#fef2f2;color:#b42318;font-size:.875rem;font-weight:600;line-height:1.45;">
+        Anda berada di luar radius presensi. Pindah mendekati lokasi kegiatan lalu ambil GPS kembali. Tombol Kirim Presensi akan aktif saat lokasi Anda sudah berada dalam radius.
+    </p>
 </div>
 
 @once

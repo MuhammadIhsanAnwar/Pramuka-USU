@@ -95,7 +95,17 @@ class PresensiController extends Controller
         $validated = $request->validate([
             'user_id' => ['required'],
             'status' => ['required', 'in:hadir,tidak'],
+            'time_mode' => ['sometimes', 'in:automatic,manual'],
+            'scanned_at' => ['nullable', 'date'],
         ]);
+
+        $timeMode = $validated['time_mode'] ?? 'automatic';
+        if ($validated['status'] === 'hadir' && $timeMode === 'manual' && blank($validated['scanned_at'] ?? null)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Isi jam presensi manual terlebih dahulu.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         $user = User::findOrFail($validated['user_id']);
         abort_unless($presensiSession->targets($user), Response::HTTP_FORBIDDEN);
@@ -106,20 +116,23 @@ class PresensiController extends Controller
             ->first();
 
         if ($validated['status'] === 'hadir') {
+            $scannedAt = $timeMode === 'manual' ? $validated['scanned_at'] : now();
+            $method = $timeMode === 'manual' ? 'admin_manual' : 'admin_auto';
+
             if (! $record) {
                 $record = PresensiRecord::create([
                     'user_id' => $user->id,
                     'presensi_session_id' => $presensiSession->id,
-                    'scanned_at' => now(),
+                    'scanned_at' => $scannedAt,
                     'status' => 'hadir',
-                    'method' => 'admin',
+                    'method' => $method,
                     'notes' => 'Presensi dibuat oleh admin.',
                 ]);
             } else {
                 $record->update([
                     'status' => 'hadir',
-                    'scanned_at' => now(),
-                    'method' => 'admin',
+                    'scanned_at' => $scannedAt,
+                    'method' => $method,
                 ]);
             }
         } else {
@@ -146,7 +159,12 @@ class PresensiController extends Controller
                 'success' => true,
                 'statusLabel' => $validated['status'] === 'hadir' ? 'Hadir' : 'Tidak Hadir',
                 'scannedAt' => $record->scanned_at?->format('d M Y H:i') ?? '-',
-                'method' => $record->method ? ucfirst($record->method) : '-',
+                'scannedAtInput' => $record->scanned_at?->format('Y-m-d\\TH:i') ?? '',
+                'method' => match ($record->method) {
+                    'admin_auto' => 'Admin (Otomatis)',
+                    'admin_manual' => 'Admin (Manual)',
+                    default => $record->method ? ucfirst($record->method) : '-',
+                },
             ]);
         }
 

@@ -57,6 +57,7 @@
 
         const canvas = root.querySelector('[data-presensi-map-canvas]');
         const status = findById(root, root.dataset.statusId);
+        const radiusAlert = root.querySelector('[data-radius-alert]');
         const locateButton = findById(root, root.dataset.locateButtonId);
         const placeSearchForm = root.querySelector('[data-place-search-form]');
         const placeSearchInput = root.querySelector('[data-place-search-input]');
@@ -104,6 +105,9 @@
                 const withinRadius = hasTarget && distance <= radiusMeters;
                 form.dataset.withinRadius = String(withinRadius);
                 status.dataset.radiusCheck = withinRadius ? 'inside' : 'outside';
+                if (radiusAlert) {
+                    radiusAlert.hidden = !hasTarget || withinRadius;
+                }
 
                 if (withinRadius) {
                     status.textContent = `Lokasi dalam radius presensi. Jarak ke kegiatan sekitar ${Math.round(distance)} meter (batas ${radiusMeters} meter).`;

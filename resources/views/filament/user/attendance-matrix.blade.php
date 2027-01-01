@@ -17,6 +17,35 @@
         </p>
     </div>
 
+    <div class="attendance-matrix-export-tools" style="display:flex;flex-wrap:wrap;align-items:end;gap:.75rem 1rem;margin:0 0 1.25rem;padding:1rem 1.1rem;border:1px solid #eadfd4;border-radius:1rem;background:#fff;">
+        <div style="display:grid;gap:.35rem;min-width:12rem;">
+            <label for="attendance-export-month" class="text-sm font-medium text-gray-700 dark:text-gray-200">Pilih bulan untuk diunduh</label>
+            <select id="attendance-export-month" wire:model.live="exportMonth" class="year-select-control">
+                <option value="">Pilih bulan</option>
+                @foreach ($months as $availableMonth)
+                    <option value="{{ $availableMonth['number'] }}">{{ $availableMonth['name'] }}</option>
+                @endforeach
+            </select>
+        </div>
+        @php($selectedExportMonth = collect($months)->firstWhere('number', (int) $exportMonth))
+        @if ($selectedExportMonth)
+            <a href="{{ route('reports.user_attendance_matrix.pdf', ['year' => $year, 'month' => $selectedExportMonth['number']]) }}" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg bg-[#3e271a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#2b1b10]">Unduh PDF</a>
+            <a href="{{ route('reports.user_attendance_matrix.excel', ['year' => $year, 'month' => $selectedExportMonth['number']]) }}" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg border border-[#d7c3b2] bg-white px-4 py-2.5 text-sm font-semibold text-[#3e271a] hover:bg-[#f8f3ee]">Unduh Excel</a>
+        @else
+            <button type="button" disabled class="inline-flex items-center rounded-lg bg-[#3e271a] px-4 py-2.5 text-sm font-semibold text-white opacity-45">Unduh PDF</button>
+            <button type="button" disabled class="inline-flex items-center rounded-lg border border-[#d7c3b2] bg-white px-4 py-2.5 text-sm font-semibold text-[#3e271a] opacity-45">Unduh Excel</button>
+        @endif
+    </div>
+
+    <div style="margin:0 0 1rem;padding:.85rem 1rem;border-left:4px solid #c9a227;border-radius:.65rem;background:#fbf7ed;color:#594638;font-size:.85rem;line-height:1.55;">
+        <strong>Ambang keaktifan:</strong>
+        Sangat Aktif ≥ {{ $activityThresholds['very_active'] }}%,
+        Aktif ≥ {{ $activityThresholds['active'] }}%,
+        Kurang Aktif ≥ {{ $activityThresholds['less_active'] }}%,
+        Tidak Aktif &lt; {{ $activityThresholds['less_active'] }}%.
+        Keterangan anggota mengikuti persentase tertinggi dari keaktifan internal dan eksternal.
+    </div>
+
     @if (empty($months))
         <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 shadow-sm dark:border-gray-700 dark:bg-gray-900" role="status">
             Belum ada kegiatan untuk tahun {{ $year }}.
@@ -25,23 +54,6 @@
         <div class="space-y-6">
             @foreach ($months as $month)
                 <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                    <div class="attendance-matrix-month-toolbar">
-                        <span>Unduh rekap bulan ini</span>
-                        <div class="flex flex-wrap gap-2">
-                            <a
-                                href="{{ route('reports.user_attendance_matrix.pdf', ['year' => $year, 'month' => $month['number']]) }}"
-                                target="_blank"
-                                rel="noopener"
-                                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                            >PDF Bulan Ini</a>
-                            <a
-                                href="{{ route('reports.user_attendance_matrix.excel', ['year' => $year, 'month' => $month['number']]) }}"
-                                target="_blank"
-                                rel="noopener"
-                                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                            >Excel Bulan Ini</a>
-                        </div>
-                    </div>
                     <div class="max-w-full overflow-x-auto" tabindex="0" role="region" aria-label="Rekap presensi {{ $month['name'] }}">
                         <table class="attendance-matrix-table">
                             <thead>

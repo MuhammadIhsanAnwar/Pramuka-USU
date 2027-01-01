@@ -84,24 +84,118 @@
     .presensi-roster-table tbody tr:hover { background: #fcfaf8; }
     .presensi-roster-table .presensi-roster-kind { white-space: nowrap; }
 
-    .presensi-roster-table select {
+    .presensi-status-dropdown { position: relative; min-width: 8.5rem; }
+    .attendance-status-select {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
+    }
+    .presensi-status-dropdown__trigger {
+        display: inline-flex;
         width: 100%;
-        min-width: 8rem;
-        border: 1px solid #ded5ce !important;
-        border-radius: .75rem !important;
-        background: #fff !important;
-        padding: .55rem .7rem !important;
-        color: #3e271a !important;
-        font-size: .8rem;
-        font-weight: 600;
-        box-shadow: none !important;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: space-between;
+        gap: .65rem;
+        border: 1px solid #e7dcd3;
+        border-radius: .8rem;
+        background: #fff;
+        padding: .55rem .75rem;
+        color: #3e271a;
+        font-size: .82rem;
+        font-weight: 650;
+        box-shadow: 0 2px 6px rgba(62, 39, 26, .05);
+        cursor: pointer;
+        transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
     }
-
-    .presensi-roster-table select:focus {
-        border-color: #8b6b56 !important;
-        outline: 3px solid rgba(139, 107, 86, .15) !important;
-        outline-offset: 1px;
+    .presensi-status-dropdown__trigger:hover,
+    .presensi-status-dropdown__trigger[aria-expanded="true"] {
+        border-color: #b89a82;
+        background: #fffdfb;
+        box-shadow: 0 0 0 3px rgba(169, 120, 82, .1);
     }
+    .presensi-status-dropdown__trigger:disabled { cursor: wait; opacity: .6; }
+    .presensi-status-dropdown__chevron { width: 1rem; height: 1rem; flex: none; transition: transform .15s ease; }
+    .presensi-status-dropdown__trigger[aria-expanded="true"] .presensi-status-dropdown__chevron { transform: rotate(180deg); }
+    .presensi-status-dropdown__menu {
+        position: absolute;
+        z-index: 30;
+        top: calc(100% + .4rem);
+        left: 0;
+        width: 100%;
+        min-width: 10rem;
+        padding: .35rem;
+        border: 1px solid #eee4dc;
+        border-radius: .85rem;
+        background: #fff;
+        box-shadow: 0 12px 28px rgba(38, 26, 18, .16);
+    }
+    .presensi-status-dropdown__menu[hidden] { display: none !important; }
+    .presensi-status-dropdown__option {
+        display: flex;
+        width: 100%;
+        min-height: 2.5rem;
+        align-items: center;
+        justify-content: space-between;
+        border: 0;
+        border-radius: .55rem;
+        background: transparent;
+        padding: .55rem .65rem;
+        color: #594638;
+        font-size: .82rem;
+        text-align: left;
+        cursor: pointer;
+    }
+    .presensi-status-dropdown__option:hover,
+    .presensi-status-dropdown__option[aria-selected="true"] { background: #f7f1eb; color: #3e271a; }
+    .presensi-status-dropdown__option[aria-selected="true"] { font-weight: 700; }
+    .presensi-status-dropdown__check { visibility: hidden; width: 1rem; height: 1rem; }
+    .presensi-status-dropdown__option[aria-selected="true"] .presensi-status-dropdown__check { visibility: visible; }
+    .presensi-time-editor { display: grid; min-width: 12rem; gap: .4rem; }
+    .presensi-time-mode {
+        width: 100%;
+        min-height: 2.25rem;
+        appearance: none;
+        border: 1px solid #e7dcd3;
+        border-radius: .65rem;
+        background: #fffdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%235d4037' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .55rem center / 1rem;
+        padding: .4rem 1.8rem .4rem .65rem;
+        color: #594638;
+        font-size: .75rem;
+        font-weight: 650;
+    }
+    .presensi-time-mode:focus,
+    .presensi-manual-time:focus { border-color: #a97852; outline: 3px solid rgba(169, 120, 82, .12); }
+    .presensi-manual-time {
+        width: 100%;
+        min-height: 2.25rem;
+        border: 1px solid #e7dcd3;
+        border-radius: .65rem;
+        background: #fff;
+        padding: .4rem .6rem;
+        color: #3e271a;
+        font-size: .75rem;
+    }
+    .presensi-manual-time[hidden] { display: none !important; }
+    .presensi-save-time {
+        width: fit-content;
+        border: 0;
+        border-radius: .6rem;
+        background: #f3e9dd;
+        padding: .38rem .65rem;
+        color: #573923;
+        font-size: .72rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .presensi-save-time:hover { background: #e9dacb; }
+    .presensi-save-time:disabled { cursor: not-allowed; opacity: .5; }
 
     .presensi-roster-empty {
         margin: 1.25rem;
@@ -139,7 +233,7 @@
                     <col style="width: 12%">
                     <col style="width: 25%">
                     <col style="width: 15%">
-                    <col style="width: 16%">
+                    <col style="width: 22%">
                     <col style="width: 10%">
                 </colgroup>
                 <thead>
@@ -163,13 +257,44 @@
                             <td class="presensi-roster-kind">{{ $user->jenis_user_label }}</td>
                             <td>{{ $user->satuan ?: '-' }}</td>
                             <td>
-                                <select aria-label="Status presensi {{ $user->name }}" class="attendance-status-select" data-user-id="{{ $user->id }}" data-session-id="{{ $session->id }}">
-                                    <option value="hadir" @selected($isPresent)>Hadir</option>
-                                    <option value="tidak" @selected(! $isPresent)>Tidak Hadir</option>
-                                </select>
+                                <div class="presensi-status-dropdown" data-presensi-status-dropdown>
+                                    <select aria-label="Status presensi {{ $user->name }}" class="attendance-status-select" data-user-id="{{ $user->id }}" data-session-id="{{ $session->id }}">
+                                        <option value="hadir" @selected($isPresent)>Hadir</option>
+                                        <option value="tidak" @selected(! $isPresent)>Tidak Hadir</option>
+                                    </select>
+                                    <button type="button" class="presensi-status-dropdown__trigger" data-presensi-status-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Ubah status presensi {{ $user->name }}">
+                                        <span data-presensi-status-label>{{ $isPresent ? 'Hadir' : 'Tidak Hadir' }}</span>
+                                        <svg class="presensi-status-dropdown__chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                    </button>
+                                    <div class="presensi-status-dropdown__menu" data-presensi-status-menu role="listbox" aria-label="Pilihan status presensi" hidden>
+                                        <button type="button" class="presensi-status-dropdown__option" data-presensi-status-option="hadir" role="option" aria-selected="{{ $isPresent ? 'true' : 'false' }}">
+                                            Hadir
+                                            <svg class="presensi-status-dropdown__check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4.5 10 3.5 3.5 7.5-7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        </button>
+                                        <button type="button" class="presensi-status-dropdown__option" data-presensi-status-option="tidak" role="option" aria-selected="{{ ! $isPresent ? 'true' : 'false' }}">
+                                            Tidak Hadir
+                                            <svg class="presensi-status-dropdown__check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4.5 10 3.5 3.5 7.5-7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        </button>
+                                    </div>
+                                </div>
                             </td>
-                            <td data-presensi-scanned-at>{{ $record?->scanned_at?->format('d M Y H:i') ?? '-' }}</td>
-                            <td data-presensi-method>{{ $record?->method ? ucfirst($record->method) : '-' }}</td>
+                            <td>
+                                @php($timeMode = $record?->method === 'admin_manual' ? 'manual' : 'automatic')
+                                <div class="presensi-time-editor" data-presensi-time-editor>
+                                    <span data-presensi-scanned-at>{{ $record?->scanned_at?->format('d M Y H:i') ?? '-' }}</span>
+                                    <select class="presensi-time-mode" data-presensi-time-mode aria-label="Mode waktu presensi {{ $user->name }}">
+                                        <option value="automatic" @selected($timeMode === 'automatic')>Otomatis</option>
+                                        <option value="manual" @selected($timeMode === 'manual')>Input manual</option>
+                                    </select>
+                                    <input class="presensi-manual-time" data-presensi-manual-time type="datetime-local" step="60" value="{{ $record?->scanned_at?->format('Y-m-d\\TH:i') }}" aria-label="Jam presensi manual {{ $user->name }}" @if ($timeMode !== 'manual') hidden @endif>
+                                    <button type="button" class="presensi-save-time" data-presensi-save-time @disabled(! $isPresent)>Simpan jam</button>
+                                </div>
+                            </td>
+                            <td data-presensi-method>{{ match ($record?->method) {
+                                'admin_auto' => 'Admin (Otomatis)',
+                                'admin_manual' => 'Admin (Manual)',
+                                default => $record?->method ? ucfirst($record->method) : '-',
+                            } }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -187,20 +312,119 @@
     if (!document.documentElement.dataset.presensiStatusHandlerBound) {
         document.documentElement.dataset.presensiStatusHandlerBound = 'true';
 
+        const syncPresensiStatusDropdown = (select) => {
+            const dropdown = select.closest('[data-presensi-status-dropdown]');
+            if (!dropdown) return;
+
+            const label = dropdown.querySelector('[data-presensi-status-label]');
+            const trigger = dropdown.querySelector('[data-presensi-status-trigger]');
+            if (label) label.textContent = select.selectedOptions[0]?.textContent.trim() || 'Pilih status';
+            if (trigger) trigger.disabled = select.disabled;
+            if (select.dataset.savedValue === undefined) select.dataset.savedValue = select.value;
+            dropdown.querySelectorAll('[data-presensi-status-option]').forEach((option) => {
+                option.setAttribute('aria-selected', String(option.dataset.presensiStatusOption === select.value));
+            });
+        };
+
+        const syncPresensiTimeEditor = (editor) => {
+            const statusSelect = editor.closest('[data-presensi-user-row]')?.querySelector('select.attendance-status-select');
+            const mode = editor.querySelector('[data-presensi-time-mode]');
+            const timeInput = editor.querySelector('[data-presensi-manual-time]');
+            const saveButton = editor.querySelector('[data-presensi-save-time]');
+            if (timeInput && mode) timeInput.hidden = mode.value !== 'manual';
+            if (saveButton) {
+                saveButton.disabled = !statusSelect || statusSelect.disabled || statusSelect.value !== 'hadir'
+                    || (mode?.value === 'manual' && !timeInput?.value);
+            }
+        };
+
+        document.addEventListener('change', (event) => {
+            if (event.target.matches('[data-presensi-time-mode], [data-presensi-manual-time]')) {
+                const editor = event.target.closest('[data-presensi-time-editor]');
+                if (editor) syncPresensiTimeEditor(editor);
+            }
+        });
+
+        document.addEventListener('click', (event) => {
+            const saveButton = event.target.closest('[data-presensi-save-time]');
+            if (!saveButton || saveButton.disabled) return;
+
+            const row = saveButton.closest('[data-presensi-user-row]');
+            const editor = saveButton.closest('[data-presensi-time-editor]');
+            const statusSelect = row?.querySelector('select.attendance-status-select');
+            const mode = editor?.querySelector('[data-presensi-time-mode]');
+            const timeInput = editor?.querySelector('[data-presensi-manual-time]');
+            if (mode?.value === 'manual' && !timeInput?.value) {
+                window.alert('Isi jam presensi manual terlebih dahulu.');
+                return;
+            }
+            statusSelect?.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+
+        document.addEventListener('click', (event) => {
+            const trigger = event.target.closest('[data-presensi-status-trigger]');
+            const option = event.target.closest('[data-presensi-status-option]');
+
+            if (option) {
+                const dropdown = option.closest('[data-presensi-status-dropdown]');
+                const select = dropdown?.querySelector('select.attendance-status-select');
+                if (!select || select.disabled) return;
+
+                select.value = option.dataset.presensiStatusOption;
+                syncPresensiStatusDropdown(select);
+                const menu = dropdown.querySelector('[data-presensi-status-menu]');
+                const dropdownTrigger = dropdown.querySelector('[data-presensi-status-trigger]');
+                if (menu) menu.hidden = true;
+                if (dropdownTrigger) dropdownTrigger.setAttribute('aria-expanded', 'false');
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                return;
+            }
+
+            document.querySelectorAll('[data-presensi-status-dropdown]').forEach((dropdown) => {
+                const menu = dropdown.querySelector('[data-presensi-status-menu]');
+                const dropdownTrigger = dropdown.querySelector('[data-presensi-status-trigger]');
+                const isOpen = dropdown === trigger?.closest('[data-presensi-status-dropdown]')
+                    && dropdownTrigger?.getAttribute('aria-expanded') !== 'true';
+                if (menu) menu.hidden = !isOpen;
+                if (dropdownTrigger) dropdownTrigger.setAttribute('aria-expanded', String(isOpen));
+            });
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') return;
+            document.querySelectorAll('[data-presensi-status-menu]').forEach((menu) => { menu.hidden = true; });
+            document.querySelectorAll('[data-presensi-status-trigger]').forEach((button) => button.setAttribute('aria-expanded', 'false'));
+        });
+
         document.addEventListener('change', async (event) => {
             const select = event.target.closest('select.attendance-status-select');
             if (!select) return;
+            syncPresensiStatusDropdown(select);
 
             const row = select.closest('[data-presensi-user-row]');
             const previousValue = select.dataset.savedValue ?? (select.value === 'hadir' ? 'tidak' : 'hadir');
+            const timeEditor = row?.querySelector('[data-presensi-time-editor]');
+            const timeMode = timeEditor?.querySelector('[data-presensi-time-mode]')?.value ?? 'automatic';
+            const manualTime = timeEditor?.querySelector('[data-presensi-manual-time]')?.value ?? '';
+            if (select.value === 'hadir' && timeMode === 'manual' && !manualTime) {
+                select.value = previousValue;
+                syncPresensiStatusDropdown(select);
+                if (timeEditor) syncPresensiTimeEditor(timeEditor);
+                window.alert('Isi jam presensi manual terlebih dahulu.');
+                return;
+            }
             const token = document.querySelector('meta[name="csrf-token"]')?.content;
             if (!token) {
                 select.value = previousValue;
+                syncPresensiStatusDropdown(select);
+                if (timeEditor) syncPresensiTimeEditor(timeEditor);
                 window.alert('Token keamanan tidak tersedia. Muat ulang halaman lalu coba lagi.');
                 return;
             }
 
             select.disabled = true;
+            syncPresensiStatusDropdown(select);
+            if (timeEditor) syncPresensiTimeEditor(timeEditor);
 
             try {
                 const response = await fetch('{{ route('admin.presensi.update-status', $session) }}', {
@@ -213,6 +437,8 @@
                     body: new URLSearchParams({
                         user_id: select.dataset.userId,
                         status: select.value,
+                        time_mode: timeMode,
+                        scanned_at: timeMode === 'manual' ? manualTime : '',
                     }),
                 });
                 const payload = await response.json();
@@ -224,12 +450,27 @@
                 select.dataset.savedValue = select.value;
                 row.querySelector('[data-presensi-scanned-at]').textContent = payload.scannedAt || '-';
                 row.querySelector('[data-presensi-method]').textContent = payload.method || '-';
+                if (timeEditor) {
+                    const timeInput = timeEditor.querySelector('[data-presensi-manual-time]');
+                    if (timeInput && payload.scannedAtInput) timeInput.value = payload.scannedAtInput;
+                    syncPresensiTimeEditor(timeEditor);
+                }
             } catch (error) {
                 select.value = previousValue;
+                syncPresensiStatusDropdown(select);
+                if (timeEditor) syncPresensiTimeEditor(timeEditor);
                 window.alert(error instanceof Error ? error.message : 'Status presensi gagal disimpan. Coba lagi.');
             } finally {
                 select.disabled = false;
+                syncPresensiStatusDropdown(select);
+                if (timeEditor) syncPresensiTimeEditor(timeEditor);
             }
+        });
+
+        document.querySelectorAll('select.attendance-status-select').forEach((select) => {
+            syncPresensiStatusDropdown(select);
+            const editor = select.closest('[data-presensi-user-row]')?.querySelector('[data-presensi-time-editor]');
+            if (editor) syncPresensiTimeEditor(editor);
         });
     }
 </script>

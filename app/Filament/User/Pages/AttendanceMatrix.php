@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Models\SiteSetting;
 use App\Services\AttendanceReportService;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -24,6 +25,10 @@ class AttendanceMatrix extends Page
 
     public int $year;
 
+    public string $exportMonth = '';
+
+    public array $activityThresholds = [];
+
     protected function getHeaderActions(): array
     {
         return [
@@ -42,6 +47,7 @@ class AttendanceMatrix extends Page
 
     public function mount(AttendanceReportService $reports): void
     {
+        $this->activityThresholds = SiteSetting::attendanceActivityThresholds();
         $this->availableYears = $reports->availableYears();
         $this->year = $this->availableYears[0] ?? (int) now()->year;
         $this->loadMonths($reports);
@@ -52,6 +58,7 @@ class AttendanceMatrix extends Page
         $this->year = in_array($this->year, $this->availableYears, true)
             ? $this->year
             : ($this->availableYears[0] ?? (int) now()->year);
+        $this->exportMonth = '';
         $this->loadMonths($reports);
     }
 

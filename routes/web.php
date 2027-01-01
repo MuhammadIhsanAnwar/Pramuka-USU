@@ -107,6 +107,10 @@ Route::middleware(['auth', 'role:User'])->group(function (): void {
             ->name('reports.user_attendance_recap.pdf');
         Route::get('/presensi/rekap/excel', [ReportController::class, 'attendanceRecapExcel'])
             ->name('reports.user_attendance_recap.excel');
+        Route::get('/presensi/kegiatan/{source}/{id}/pdf', [ReportController::class, 'attendanceActivityPdf'])
+            ->name('reports.user_attendance_activity.pdf');
+        Route::get('/presensi/kegiatan/{source}/{id}/excel', [ReportController::class, 'attendanceActivityExcel'])
+            ->name('reports.user_attendance_activity.excel');
         Route::get('/presensi/matriks/pdf', [ReportController::class, 'attendanceMatrixPdf'])
             ->name('reports.user_attendance_matrix.pdf');
         Route::get('/presensi/matriks/excel', [ReportController::class, 'attendanceMatrixExcel'])

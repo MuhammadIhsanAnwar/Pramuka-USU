@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\PresensiSessionResource;
 use App\Models\PresensiSession;
 use App\Models\User;
 use App\Services\PresensiSessionQrCodeService;
+use App\Support\UnitMemberOrdering;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Resources\Pages\ViewRecord;
@@ -24,10 +25,6 @@ class ViewPresensiSession extends ViewRecord
         $session = $this->getRecord();
 
         return [
-            Action::make('scanUser')
-                ->label('Scan QR User')
-                ->url(fn (): string => rtrim(config('app.url'), '/').route('admin.presensi.scan-user', $session, false))
-                ->openUrlInNewTab(),
             Action::make('viewQr')
                 ->label('Munculkan QR Presensi')
                 ->modalHeading('QR Presensi')
@@ -52,17 +49,7 @@ class ViewPresensiSession extends ViewRecord
         $users = collect();
 
         if ($session) {
-            $allowedSorts = [
-                'name' => 'name',
-                'jenis_user' => 'jenis_user',
-                'satuan' => 'satuan',
-            ];
-
-            $sort = request()->query('sort', 'name');
-            $direction = request()->query('direction', 'asc') === 'desc' ? 'desc' : 'asc';
-            $sortColumn = $allowedSorts[$sort] ?? 'name';
-
-            $users = User::query()
+            $users = UnitMemberOrdering::apply(User::query()
                 ->where(function ($query) use ($session): void {
                     $query
                         ->where(fn ($targetQuery) => $targetQuery
@@ -72,8 +59,7 @@ class ViewPresensiSession extends ViewRecord
                             ->where('presensi_session_id', $session->id));
                 })
                 ->with(['presensiRecords' => fn ($query) => $query->where('presensi_session_id', $session->id)])
-                ->orderBy($sortColumn, $direction)
-                ->orderBy('name')
+            )
                 ->paginate(50)
                 ->withQueryString();
         }
