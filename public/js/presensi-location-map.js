@@ -68,6 +68,7 @@
 
         const isPicker = root.dataset.mapMode === 'picker';
         const form = root.closest('form') || document;
+        const requiresPhoto = Boolean(form.querySelector('[data-attendance-camera]'));
         const latitudeInput = isPicker
             ? form.querySelector('[data-presensi-location-latitude]')
             : findById(form, root.dataset.latitudeInputId);
@@ -93,8 +94,30 @@
             longitudeInput.value = longitude.toFixed(7);
             if (!isPicker) {
                 form.dataset.gpsReady = 'true';
+                const targetLatitude = parseCoordinate(root.dataset.targetLatitude);
+                const targetLongitude = parseCoordinate(root.dataset.targetLongitude);
+                const radiusMeters = Math.max(0, Number(root.dataset.radiusMeters || 0));
+                const hasTarget = Number.isFinite(targetLatitude) && Number.isFinite(targetLongitude);
+                const distance = hasTarget
+                    ? getDistanceMeters(latitude, longitude, targetLatitude, targetLongitude)
+                    : Number.POSITIVE_INFINITY;
+                const withinRadius = hasTarget && distance <= radiusMeters;
+                form.dataset.withinRadius = String(withinRadius);
+                status.dataset.radiusCheck = withinRadius ? 'inside' : 'outside';
+
+                if (withinRadius) {
+                    status.textContent = `Lokasi dalam radius presensi. Jarak ke kegiatan sekitar ${Math.round(distance)} meter (batas ${radiusMeters} meter).`;
+                } else if (hasTarget) {
+                    status.textContent = `Anda berada di luar radius presensi. Jarak ke kegiatan sekitar ${Math.round(distance)} meter, sedangkan batasnya ${radiusMeters} meter. Presensi tidak dapat dikirim.`;
+                } else {
+                    status.textContent = 'Lokasi kegiatan belum memiliki titik GPS, jadi presensi tidak dapat dikirim.';
+                }
+
                 if (submitButton) {
-                    submitButton.disabled = form.dataset.photoCaptured !== 'true';
+                    submitButton.disabled = !(
+                        (!requiresPhoto || form.dataset.photoCaptured === 'true')
+                        && withinRadius
+                    );
                 }
             }
             latitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -531,6 +554,17 @@
         });
     };
 
+    const getDistanceMeters = (latitude, longitude, targetLatitude, targetLongitude) => {
+        const radians = (degrees) => degrees * Math.PI / 180;
+        const latitudeDelta = radians(targetLatitude - latitude);
+        const longitudeDelta = radians(targetLongitude - longitude);
+        const value = Math.sin(latitudeDelta / 2) ** 2
+            + Math.cos(radians(latitude)) * Math.cos(radians(targetLatitude))
+            * Math.sin(longitudeDelta / 2) ** 2;
+
+        return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+    };
+
     const initializeGpsForm = (form) => {
         if (form.dataset.gpsFormReady) {
             return;
@@ -566,7 +600,8 @@
         const updateSubmitAvailability = () => {
             submitButton.disabled = !(
                 form.dataset.gpsReady === 'true'
-                && form.dataset.photoCaptured === 'true'
+                && form.dataset.withinRadius === 'true'
+                && (!cameraCard || form.dataset.photoCaptured === 'true')
             );
         };
 
@@ -585,10 +620,14 @@
 
                 try {
                     stopCamera();
-                    cameraStream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: { ideal: 'environment' } },
-                        audio: false,
-                    });
+                    try {
+                        cameraStream = await navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: { ideal: 'environment' } },
+                            audio: false,
+                        });
+                    } catch {
+                        cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    }
                     video.srcObject = cameraStream;
                     video.hidden = false;
                     capturedPreview.hidden = true;
@@ -610,6 +649,8 @@
                         ? 'Izin kamera ditolak. Izinkan kamera pada pengaturan browser lalu coba lagi.'
                         : error?.name === 'NotFoundError'
                             ? 'Kamera tidak ditemukan pada perangkat ini.'
+                            : error?.name === 'NotReadableError'
+                                ? 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.'
                             : 'Kamera tidak dapat dibuka. Periksa izin kamera perangkat lalu coba lagi.';
                 }
             });
@@ -693,7 +734,12 @@
                 return;
             }
 
-            if (!capturedPhoto) {
+            if (form.dataset.withinRadius !== 'true') {
+                message.textContent = 'Anda berada di luar radius presensi. Presensi tidak dapat dikirim dari lokasi ini.';
+                return;
+            }
+
+            if (cameraCard && !capturedPhoto) {
                 cameraStatus && (cameraStatus.textContent = 'Foto langsung dari kamera wajib diambil sebelum presensi dikirim.');
                 return;
             }
@@ -708,7 +754,9 @@
 
             try {
                 const formData = new FormData(form);
-                formData.set('photo', capturedPhoto, 'bukti-presensi.jpg');
+                if (capturedPhoto) {
+                    formData.set('photo', capturedPhoto, 'bukti-presensi.jpg');
+                }
                 const response = await fetch(form.dataset.endpoint, {
                     method: 'POST',
                     headers: {

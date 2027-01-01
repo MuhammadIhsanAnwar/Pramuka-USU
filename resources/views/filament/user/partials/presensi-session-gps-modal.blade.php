@@ -34,7 +34,7 @@
         ])
 
         <div class="flex gap-3 mt-4">
-            <button type="button" id="btn-submit-presensi" class="btn btn-secondary" data-presensi-submit disabled>Kirim Presensi</button>
+            <button type="submit" id="btn-submit-presensi" class="btn btn-secondary" data-presensi-submit disabled>Kirim Presensi</button>
         </div>
 
         <p id="presensi-message" class="text-sm mt-3"></p>

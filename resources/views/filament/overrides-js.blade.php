@@ -19,6 +19,7 @@
 
 @once
     @vite('resources/js/background-removal.js')
+    <script src="{{ asset('js/year-dropdown.js') }}?v={{ filemtime(public_path('js/year-dropdown.js')) }}" defer></script>
     <script src="{{ asset('js/navbar-actions.js') }}?v={{ filemtime(public_path('js/navbar-actions.js')) }}" defer></script>
     <script
         src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

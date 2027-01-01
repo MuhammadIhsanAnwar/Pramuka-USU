@@ -17,7 +17,12 @@ class AttendanceController extends Controller
     {
         abort_unless($eventAgenda->qr_token === $token, Response::HTTP_FORBIDDEN);
 
-        if ($request->user()->attendances()->where('event_agenda_id', $eventAgenda->id)->exists()) {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return redirect()->route('login.with_intended', ['intended' => $request->fullUrl()]);
+        }
+
+        if ($user->attendances()->where('event_agenda_id', $eventAgenda->id)->exists()) {
             return redirect()->route('agenda.index')
                 ->with('status', 'Anda sudah melakukan presensi untuk agenda ini.');
         }

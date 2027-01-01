@@ -57,6 +57,7 @@
                                     <th scope="col" rowspan="2" class="attendance-matrix-table__count" title="Absen Eksternal">Ae</th>
                                     <th scope="col" rowspan="2" class="attendance-matrix-table__percentage">Aktif Internal</th>
                                     <th scope="col" rowspan="2" class="attendance-matrix-table__percentage">Aktif Eksternal</th>
+                                    <th scope="col" rowspan="2" class="attendance-matrix-table__status">Keterangan</th>
                                 </tr>
                                 <tr>
                                     @foreach ($month['activities'] as $activity)
@@ -91,10 +92,11 @@
                                         <td class="attendance-matrix-table__count">{{ $member['ae'] }}</td>
                                         <td class="attendance-matrix-table__percentage">{{ $member['internal_percentage'] }}%</td>
                                         <td class="attendance-matrix-table__percentage">{{ $member['external_percentage'] }}%</td>
+                                        <td class="attendance-matrix-table__status">{{ $member['activity_status'] }}</td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ 10 + count($month['activities']) }}" class="px-4 py-6 text-center text-gray-500">
+                                        <td colspan="{{ 11 + count($month['activities']) }}" class="px-4 py-6 text-center text-gray-500">
                                             Belum ada anggota yang memenuhi kriteria kegiatan bulan ini.
                                         </td>
                                     </tr>

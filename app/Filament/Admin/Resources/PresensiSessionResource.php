@@ -74,8 +74,7 @@ class PresensiSessionResource extends Resource
                         ->helperText('Pilih jenis anggota yang dapat melakukan dan dicatat dalam presensi.'),
                     TextInput::make('organizer')
                         ->label('Penyelenggara')
-                        ->maxLength(255)
-                        ->visible(fn (callable $get): bool => $get('event_type') === 'external'),
+                        ->maxLength(255),
                     RichEditor::make('description')
                         ->label('Deskripsi')
                         ->toolbarButtons(['bold', 'italic', 'bulletList', 'orderedList', 'link'])

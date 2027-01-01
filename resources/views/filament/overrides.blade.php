@@ -435,6 +435,12 @@ html.fi .attendance-matrix-table__percentage {
   text-align: center;
   white-space: nowrap;
 }
+html.fi .attendance-matrix-table__status {
+  min-width: 8.5rem;
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 600;
+}
 
 @media (max-width: 700px) {
   html.fi .attendance-activity-detail__overview { grid-template-columns: 1fr; padding: .85rem; }
@@ -1810,6 +1816,16 @@ html.fi .user-attendance-form__message {
   line-height: 1.5;
 }
 
+html.fi .presensi-location-map [role="status"][data-radius-check="outside"] {
+  color: #b42318 !important;
+  font-weight: 700;
+}
+
+html.fi .presensi-location-map [role="status"][data-radius-check="inside"] {
+  color: #147443 !important;
+  font-weight: 650;
+}
+
 html.fi .user-attendance-form__message:empty { display: none; }
 
 html.fi .presensi-location-map .leaflet-control-zoom a {
@@ -1841,4 +1857,66 @@ html.fi .presensi-location-map .leaflet-control-attribution {
   html.fi .user-attendance-camera__preview video,
   html.fi .user-attendance-camera__preview img { min-height: 10rem; max-height: 16rem; }
 }
+
+html.fi .year-dropdown { position: relative; display: inline-block; min-width: 8rem; }
+html.fi .year-dropdown select.year-select-control {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; border: 0 !important; opacity: 0 !important;
+  pointer-events: none !important; clip-path: inset(50%) !important; overflow: hidden !important;
+}
+html.fi .year-dropdown__trigger {
+  display: inline-flex !important; width: 100% !important; min-width: 8rem !important;
+  min-height: 2.75rem !important; align-items: center !important; justify-content: space-between !important;
+  gap: .75rem !important; padding: .65rem .85rem !important; border: 1px solid #dfd2c6 !important;
+  border-radius: .9rem !important; background: #fffdf9 !important; color: #3e271a !important;
+  font: inherit !important; font-size: .95rem !important; font-weight: 600 !important;
+  box-shadow: 0 2px 7px rgb(62 39 26 / 6%) !important; cursor: pointer !important;
+}
+html.fi .year-dropdown__trigger:hover,
+html.fi .year-dropdown__trigger[aria-expanded="true"] { border-color: #b89a82 !important; background: #fff !important; }
+html.fi .year-dropdown__trigger:focus-visible { outline: 0 !important; border-color: #9b7658 !important; box-shadow: 0 0 0 3px rgb(201 162 39 / 20%) !important; }
+html.fi .year-dropdown__trigger svg { width: 1rem; height: 1rem; flex: none; transition: transform 150ms ease; }
+html.fi .year-dropdown__trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+html.fi .year-dropdown__menu {
+  position: absolute; z-index: 1000; inset-inline: 0; top: calc(100% + .4rem);
+  min-width: max(100%, 10rem); max-height: 16rem; overflow-y: auto; padding: .35rem;
+  border: 1px solid #e5d9ce; border-radius: .85rem; background: #fffdf9;
+  box-shadow: 0 14px 32px rgb(42 24 14 / 18%);
+}
+html.fi .year-dropdown__menu[hidden] { display: none !important; }
+html.fi .year-dropdown__option {
+  display: block !important; width: 100% !important; padding: .65rem .8rem !important;
+  border: 0 !important; border-radius: .55rem !important; background: transparent !important;
+  color: #473528 !important; text-align: left !important; font: inherit !important;
+  font-size: .9rem !important; cursor: pointer !important;
+}
+html.fi .year-dropdown__option:hover,
+html.fi .year-dropdown__option:focus-visible,
+html.fi .year-dropdown__option[aria-selected="true"] { outline: 0 !important; background: #f3e9dd !important; color: #3e271a !important; }
+html.fi .year-dropdown__option[aria-selected="true"] { font-weight: 700 !important; }
+
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn,
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn:hover,
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn:focus,
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn:focus-visible {
+  display: inline-flex !important;
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #5f4433 !important;
+}
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn svg {
+  display: block !important;
+  width: 1.4rem !important;
+  height: 1.4rem !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 2 !important;
+}
+html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn:hover svg { color: #2f2118 !important; }
 </style>

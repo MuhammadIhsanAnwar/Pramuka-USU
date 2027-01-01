@@ -7,9 +7,9 @@
 
     .user-dashboard-summary-grid {
         display: grid;
-        grid-template-areas: "profile internal external";
-        grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(220px, 1fr));
-        align-items: start;
+        grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+        grid-template-rows: 1fr;
+        align-items: stretch;
         gap: 1rem;
         width: 100%;
     }
@@ -21,10 +21,13 @@
     }
 
     .user-dashboard-summary-card {
-        grid-area: profile;
-        align-self: start;
+        grid-column: 1;
+        grid-row: 1;
+        display: block !important;
+        align-self: stretch;
         container-type: inline-size;
         width: 100%;
+        height: 100%;
         min-width: 0;
         max-width: none;
         overflow: hidden;
@@ -36,9 +39,10 @@
 
     .attendance-activity-card {
         display: flex;
-        grid-area: internal;
-        align-self: start;
-        height: fit-content;
+        grid-column: 2;
+        grid-row: 1;
+        align-self: stretch;
+        height: 100%;
         min-width: 0;
         flex-direction: column;
         justify-content: flex-start;
@@ -53,7 +57,7 @@
     }
 
     .attendance-activity-card--external {
-        grid-area: external;
+        grid-column: 3;
         border-top-color: #2563eb;
     }
 
@@ -118,21 +122,40 @@
 
     @media (max-width: 960px) {
         .user-dashboard-summary-grid {
-            grid-template-areas:
-                "profile profile"
-                "internal external";
+            grid-template-rows: auto auto;
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
+
+        .user-dashboard-summary-card {
+            grid-column: 1 / -1;
+            grid-row: 1;
+            height: auto;
+        }
+
+        .attendance-activity-card {
+            grid-row: 2;
+            height: 100%;
+        }
+
+        .attendance-activity-card--internal { grid-column: 1; }
+        .attendance-activity-card--external { grid-column: 2; }
     }
 
     @media (max-width: 640px) {
         .user-dashboard-summary-grid {
-            grid-template-areas:
-                "profile"
-                "internal"
-                "external";
+            grid-template-rows: auto auto auto;
             grid-template-columns: minmax(0, 1fr);
         }
+
+        .attendance-activity-card,
+        .attendance-activity-card--internal,
+        .attendance-activity-card--external {
+            grid-column: 1;
+            height: auto;
+        }
+
+        .attendance-activity-card--internal { grid-row: 2; }
+        .attendance-activity-card--external { grid-row: 3; }
     }
 
     .user-dashboard-summary-card * {
@@ -412,11 +435,15 @@
                     loadMemberCardImage(button.dataset.logo),
                 ]);
                 const canvas = document.createElement('canvas');
-                canvas.width = 1600;
-                canvas.height = 1000;
+                canvas.width = 3200;
+                canvas.height = 2000;
                 const context = canvas.getContext('2d');
 
                 if (!context) throw new Error('Browser tidak dapat membuat gambar kartu.');
+
+                context.scale(2, 2);
+                context.imageSmoothingEnabled = true;
+                context.imageSmoothingQuality = 'high';
 
                 context.fillStyle = '#e9e4dc';
                 context.fillRect(0, 0, canvas.width, canvas.height);
@@ -429,8 +456,7 @@
                 context.fillStyle = '#c9a227';
                 context.fillRect(34, 224, 1532, 7);
 
-                drawMemberCardRoundedRect(context, 70, 66, 116, 116, 30, '#ffffff');
-                drawMemberCardContain(context, logo, 82, 78, 92, 92);
+                drawMemberCardContain(context, logo, 68, 54, 132, 150);
 
                 context.fillStyle = '#ffffff';
                 context.font = '700 48px Arial, sans-serif';
@@ -492,11 +518,11 @@
                 context.textAlign = 'right';
                 context.fillStyle = '#173c35';
                 context.font = '700 18px Arial, sans-serif';
-                context.fillText('SALAM PRAMUKA', 1524, 878);
+                context.fillText('SABHA BERSAUDARA', 1524, 878);
                 context.textAlign = 'left';
 
                 const blob = await new Promise((resolve, reject) => {
-                    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .94);
+                    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .98);
                 });
                 const downloadUrl = URL.createObjectURL(blob);
                 const downloadLink = document.createElement('a');

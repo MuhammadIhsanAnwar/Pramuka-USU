@@ -46,6 +46,10 @@ class LoginResponse implements LoginResponseContract
             return redirect()->to($intendedUrl ?? url('/admin'));
         }
 
+        if ($intendedUrl !== null && $this->isPresensiScanUrl($intendedUrl)) {
+            return redirect()->to($intendedUrl);
+        }
+
         if ($user instanceof User && app(HeregistrationService::class)->pendingCampaignFor($user) !== null) {
             return redirect()->to(url('/user/heregistrasi'));
         }
@@ -71,5 +75,12 @@ class LoginResponse implements LoginResponseContract
         return $intendedUrl !== null && IntendedPanelUrl::userCanAccess($user, $intendedUrl)
             ? $intendedUrl
             : null;
+    }
+
+    private function isPresensiScanUrl(string $url): bool
+    {
+        $path = rawurldecode((string) parse_url($url, PHP_URL_PATH));
+
+        return preg_match('#^/presensi/(?:session/[^/]+/[^/]+|[^/]+/[^/]+)$#D', $path) === 1;
     }
 }

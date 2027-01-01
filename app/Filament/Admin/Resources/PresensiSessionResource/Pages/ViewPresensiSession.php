@@ -31,6 +31,7 @@ class ViewPresensiSession extends ViewRecord
             Action::make('viewQr')
                 ->label('Munculkan QR Presensi')
                 ->modalHeading('QR Presensi')
+                ->modalWidth('lg')
                 ->modalContent(function () use ($session) {
                     /** @var PresensiSession $session */
                     $session = $session->fresh();

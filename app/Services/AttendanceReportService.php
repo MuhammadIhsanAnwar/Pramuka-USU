@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
+use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -134,6 +135,7 @@ class AttendanceReportService
         }
 
         $users = $this->usersForActivities($activities);
+        $thresholds = SiteSetting::attendanceActivityThresholds();
         $activitiesByMonth = collect($activities)->groupBy(
             static fn (array $activity): int => $activity['starts_at']->month,
         )->sortKeys();
@@ -221,6 +223,9 @@ class AttendanceReportService
                 $memberRow['external_percentage'] = $memberRow['external_total'] > 0
                     ? (int) round($memberRow['he'] / $memberRow['external_total'] * 100)
                     : 0;
+                $memberRow['activity_status'] = $memberRow['internal_total'] + $memberRow['external_total'] > 0
+                    ? $this->activityLabel(max($memberRow['internal_percentage'], $memberRow['external_percentage']), $thresholds)
+                    : 'Tidak Aktif';
             }
             unset($memberRow);
 
@@ -575,5 +580,25 @@ class AttendanceReportService
     private function activityTypeLabel(string $type): string
     {
         return $type === 'external' ? 'Eksternal' : 'Internal';
+    }
+
+    /**
+     * @param  array{very_active: int, active: int, less_active: int}  $thresholds
+     */
+    private function activityLabel(int $percentage, array $thresholds): string
+    {
+        if ($percentage >= $thresholds['very_active']) {
+            return 'Sangat Aktif';
+        }
+
+        if ($percentage >= $thresholds['active']) {
+            return 'Aktif';
+        }
+
+        if ($percentage >= $thresholds['less_active']) {
+            return 'Kurang Aktif';
+        }
+
+        return 'Tidak Aktif';
     }
 }
