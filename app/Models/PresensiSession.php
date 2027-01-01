@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserKind;
+use App\Support\DashboardAttendanceChartCache;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -103,6 +104,10 @@ class PresensiSession extends Model
             if (! $session->isForceDeleting() && $agenda && ! $agenda->trashed()) {
                 $agenda->delete();
             }
+        });
+
+        static::deleted(function (): void {
+            DashboardAttendanceChartCache::invalidate();
         });
 
         static::creating(function (PresensiSession $session): void {

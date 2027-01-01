@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\MembershipApplication;
 use App\Models\SiteSetting;
+use App\Notifications\MembershipApplicationReceived;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -72,7 +75,7 @@ class MembershipApplicationController extends Controller
             'other_college.required_if' => 'Nama perguruan tinggi wajib diisi untuk mahasiswa dari kampus lain.',
         ]);
 
-        MembershipApplication::query()->create([
+        $application = MembershipApplication::query()->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'birth_place' => $validated['birth_place'],
@@ -84,6 +87,23 @@ class MembershipApplicationController extends Controller
                 : null,
             'status' => MembershipApplication::STATUS_PENDING,
         ]);
+
+        $adminEmail = (string) (SiteSetting::query()
+            ->where('setting_key', 'registration_admin_email')
+            ->value('setting_value.0') ?: config('mail.from.address'));
+
+        if ($adminEmail !== '') {
+            try {
+                Notification::route('mail', $adminEmail)
+                    ->notify(new MembershipApplicationReceived($application));
+            } catch (\Throwable $exception) {
+                Log::error('Failed to send membership application notification to admin.', [
+                    'application_id' => $application->id,
+                    'admin_email' => $adminEmail,
+                    'exception' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return redirect()
             ->route('registration.create')

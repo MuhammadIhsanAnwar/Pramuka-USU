@@ -3,6 +3,7 @@
 namespace App\Filament\User\Widgets;
 
 use App\Models\PresensiRecord;
+use App\Support\DashboardAttendanceChartCache;
 use Carbon\Carbon;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Auth;
@@ -50,7 +51,9 @@ class UserPersonalAttendanceChartWidget extends ChartWidget
         $userId = Auth::id();
         $year = now()->year;
 
-        return Cache::remember("dashboard.user.attendance-chart.{$userId}.{$year}", now()->addMinutes(10), function () use ($userId): array {
+        $cacheKey = "dashboard.user.attendance-chart.{$userId}.{$year}.".DashboardAttendanceChartCache::version();
+
+        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($userId): array {
             $yearStart = now()->startOfYear();
             $yearEnd = $yearStart->copy()->addYear();
             $monthlyCounts = [
@@ -61,7 +64,10 @@ class UserPersonalAttendanceChartWidget extends ChartWidget
 
             $records = PresensiRecord::query()
                 ->join('presensi_sessions', 'presensi_sessions.id', '=', 'presensi_records.presensi_session_id')
+                ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
                 ->where('presensi_records.user_id', $userId)
+                ->whereNull('presensi_sessions.deleted_at')
+                ->whereNull('event_agendas.deleted_at')
                 ->whereIn('presensi_records.status', ['hadir', 'terlambat', 'tidak', 'izin'])
                 ->whereRaw("{$attendanceAt} >= ?", [$yearStart])
                 ->whereRaw("{$attendanceAt} < ?", [$yearEnd])

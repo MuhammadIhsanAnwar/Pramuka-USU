@@ -49,7 +49,9 @@
                 </div>
                 <div>
                     <label for="registration-birth-date" class="text-sm font-semibold text-slate-700">Tanggal lahir <span class="text-red-600">*</span></label>
-                    <input id="registration-birth-date" name="birth_date" type="date" value="{{ old('birth_date') }}" required max="{{ now()->toDateString() }}" class="mt-2 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#5D4037] focus:bg-white focus:ring-2 focus:ring-[#5D4037]/15" />
+                    <div class="registration-date-field mt-2">
+                        <input id="registration-birth-date" name="birth_date" type="date" value="{{ old('birth_date') }}" required max="{{ now()->toDateString() }}" autocomplete="bday" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none transition hover:border-[#cdb9a8] focus:border-[#5D4037] focus:bg-white focus:ring-4 focus:ring-[#5D4037]/10" />
+                    </div>
                     @error('birth_date') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-2">
@@ -133,3 +135,24 @@
     })();
 </script>
 @endsection
+
+@push('styles')
+<style>
+    .registration-date-field input[type="date"] {
+        min-height: 3rem;
+        color-scheme: light;
+        accent-color: #3E271A;
+    }
+    .registration-date-field input[type="date"]::-webkit-calendar-picker-indicator {
+        width: 1.15rem;
+        height: 1.15rem;
+        margin-left: .5rem;
+        cursor: pointer;
+        opacity: .72;
+        filter: sepia(.35) saturate(1.25) hue-rotate(345deg);
+    }
+    .registration-date-field input[type="date"]::-webkit-calendar-picker-indicator:hover {
+        opacity: 1;
+    }
+</style>
+@endpush

@@ -7,6 +7,7 @@ use App\Enums\UserKind;
 use App\Filament\Admin\Resources\UserDataResource\Pages;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
@@ -16,6 +17,8 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Enums\FiltersResetActionPosition;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -259,11 +262,23 @@ class UserDataResource extends Resource
             ->filters([
                 SelectFilter::make('jenis_user')
                     ->label('Jenis Pengguna')
+                    ->placeholder('Semua jenis pengguna')
+                    ->native(false)
                     ->options([
                         UserKind::PesertaDidik->value => 'Peserta Didik',
                         UserKind::Pembina->value => 'Pembina',
                     ]),
             ])
+            ->filtersLayout(FiltersLayout::Dropdown)
+            ->filtersFormColumns(1)
+            ->filtersFormWidth('md')
+            ->filtersResetActionPosition(FiltersResetActionPosition::Footer)
+            ->filtersTriggerAction(fn (Action $action): Action => $action
+                ->button()
+                ->label('Filter')
+                ->icon('heroicon-o-funnel')
+                ->color('gray')
+                ->outlined())
             ->actions([
                 EditAction::make()
                     ->url(fn (User $record): string => UserResource::getUrl('edit', ['record' => $record]))

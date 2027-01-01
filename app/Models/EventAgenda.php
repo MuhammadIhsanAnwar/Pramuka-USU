@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DashboardAttendanceChartCache;
 use Carbon\Carbon;
 use Cviebrock\EloquentSluggable\Sluggable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -111,6 +112,10 @@ class EventAgenda extends Model
             if (! $agenda->isForceDeleting()) {
                 $agenda->presensiSessions()->update(['deleted_at' => now()]);
             }
+        });
+
+        static::deleted(function (): void {
+            DashboardAttendanceChartCache::invalidate();
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Widgets;
 
 use App\Models\PresensiRecord;
+use App\Support\DashboardAttendanceChartCache;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Cache;
 
@@ -42,7 +43,10 @@ class AttendanceChartWidget extends ChartWidget
 
     protected function getData(): array
     {
-        return Cache::remember('dashboard.admin.attendance-chart.'.now()->year, now()->addMinutes(10), function (): array {
+        $year = now()->year;
+        $cacheKey = "dashboard.admin.attendance-chart.{$year}.".DashboardAttendanceChartCache::version();
+
+        return Cache::remember($cacheKey, now()->addMinutes(10), function (): array {
             $labels = [];
             $columns = [];
             $bindings = [];
@@ -66,6 +70,8 @@ class AttendanceChartWidget extends ChartWidget
             $totals = PresensiRecord::query()
                 ->join('presensi_sessions', 'presensi_sessions.id', '=', 'presensi_records.presensi_session_id')
                 ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
+                ->whereNull('presensi_sessions.deleted_at')
+                ->whereNull('event_agendas.deleted_at')
                 ->whereIn('presensi_records.status', ['hadir', 'terlambat', 'tidak', 'izin'])
                 ->selectRaw(implode(', ', $columns), $bindings)
                 ->first();

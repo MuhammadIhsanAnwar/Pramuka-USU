@@ -9,6 +9,7 @@ use App\Models\EventAgenda;
 use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\User;
+use App\Support\DashboardAttendanceChartCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
@@ -32,7 +33,7 @@ class UserPersonalAttendanceChartTest extends TestCase
         $this->createAttendance($otherUser, '2027-01-12', 'hadir', 'Kehadiran Anggota Lain');
         $this->createAttendance($user, '2026-12-31', 'hadir', 'Kehadiran Tahun Lalu');
         $this->actingAs($user);
-        Cache::forget('dashboard.user.attendance-chart.'.$user->id.'.2027');
+        Cache::forget('dashboard.user.attendance-chart.'.$user->id.'.2027.'.DashboardAttendanceChartCache::version());
 
         $widget = Livewire::test(UserPersonalAttendanceChartWidget::class);
         $getData = new ReflectionMethod(UserPersonalAttendanceChartWidget::class, 'getData');
@@ -55,13 +56,35 @@ class UserPersonalAttendanceChartTest extends TestCase
 
         $this->createAttendance($pembina, '2027-01-10', 'hadir', 'Presensi Pembina');
         $this->createAttendance($student, '2027-01-11', 'hadir', 'Presensi Peserta Didik');
-        Cache::forget('dashboard.admin.attendance-chart.2027');
+        Cache::forget('dashboard.admin.attendance-chart.2027.'.DashboardAttendanceChartCache::version());
 
         $getData = new ReflectionMethod(AttendanceChartWidget::class, 'getData');
         $chartData = $getData->invoke(new AttendanceChartWidget);
 
         $this->assertSame('Internal Hadir', $chartData['datasets'][0]['label']);
         $this->assertSame(2, $chartData['datasets'][0]['data'][0]);
+    }
+
+    public function test_deleted_presensi_is_removed_from_admin_and_personal_charts_immediately(): void
+    {
+        $this->travelTo(now()->setDate(2027, 1, 1)->startOfDay());
+
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $this->createAttendance($user, '2027-01-10', 'hadir', 'Presensi Dihapus');
+
+        $personalGetData = new ReflectionMethod(UserPersonalAttendanceChartWidget::class, 'getData');
+        $personalWidget = Livewire::test(UserPersonalAttendanceChartWidget::class);
+        $adminGetData = new ReflectionMethod(AttendanceChartWidget::class, 'getData');
+        $adminWidget = new AttendanceChartWidget;
+
+        $this->assertSame(1, $personalGetData->invoke($personalWidget->instance())['datasets'][0]['data'][0]);
+        $this->assertSame(1, $adminGetData->invoke($adminWidget)['datasets'][0]['data'][0]);
+
+        PresensiSession::query()->firstOrFail()->delete();
+
+        $this->assertSame(0, $personalGetData->invoke($personalWidget->instance())['datasets'][0]['data'][0]);
+        $this->assertSame(0, $adminGetData->invoke($adminWidget)['datasets'][0]['data'][0]);
     }
 
     private function createAttendance(User $user, string $date, string $status, string $name): void

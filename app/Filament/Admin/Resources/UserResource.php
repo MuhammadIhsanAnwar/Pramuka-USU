@@ -19,6 +19,8 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Enums\FiltersResetActionPosition;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -142,17 +144,31 @@ class UserResource extends Resource
             ->filters([
                 SelectFilter::make('jenis_user')
                     ->label('Jenis Pengguna')
+                    ->placeholder('Semua jenis pengguna')
+                    ->native(false)
                     ->options([
                         UserKind::PesertaDidik->value => 'Peserta Didik',
                         UserKind::Pembina->value => 'Pembina',
                     ]),
                 SelectFilter::make('is_active')
                     ->label('Status Akun')
+                    ->placeholder('Semua status akun')
+                    ->native(false)
                     ->options([
                         '1' => 'Aktif',
                         '0' => 'Nonaktif',
                     ]),
             ])
+            ->filtersLayout(FiltersLayout::Dropdown)
+            ->filtersFormColumns(1)
+            ->filtersFormWidth('md')
+            ->filtersResetActionPosition(FiltersResetActionPosition::Footer)
+            ->filtersTriggerAction(fn (TableAction $action): TableAction => $action
+                ->button()
+                ->label('Filter')
+                ->icon('heroicon-o-funnel')
+                ->color('gray')
+                ->outlined())
             ->actions([
                 TableAction::make('generateQr')
                     ->label('Generate QR')

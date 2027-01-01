@@ -8,11 +8,13 @@ use App\Models\SiteSetting;
 use App\Services\MembershipApplicationService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -83,12 +85,25 @@ class MembershipApplicationResource extends Resource
                 TextColumn::make('rejection_reason')->label('Alasan Ditolak')->limit(45)->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('status')->label('Status')->options([
-                    MembershipApplication::STATUS_PENDING => 'Menunggu',
-                    MembershipApplication::STATUS_APPROVED => 'Disetujui',
-                    MembershipApplication::STATUS_REJECTED => 'Ditolak',
-                ]),
+                SelectFilter::make('status')
+                    ->label('Status pendaftaran')
+                    ->placeholder('Semua status')
+                    ->native(false)
+                    ->options([
+                        MembershipApplication::STATUS_PENDING => 'Menunggu ditinjau',
+                        MembershipApplication::STATUS_APPROVED => 'Disetujui',
+                        MembershipApplication::STATUS_REJECTED => 'Ditolak',
+                    ]),
             ])
+            ->filtersLayout(FiltersLayout::Dropdown)
+            ->filtersFormColumns(1)
+            ->filtersFormWidth('sm')
+            ->filtersTriggerAction(fn (Action $action): Action => $action
+                ->button()
+                ->label('Filter')
+                ->icon('heroicon-o-funnel')
+                ->color('gray')
+                ->outlined())
             ->headerActions([
                 Action::make('registrationSettings')
                     ->label('Kontak & Pesan Pendaftaran')
@@ -184,6 +199,12 @@ class MembershipApplicationResource extends Resource
                     ->modalContent(fn (MembershipApplication $record) => view('filament.admin.membership-application-details', ['application' => $record]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup'),
+                DeleteAction::make()
+                    ->label('Hapus')
+                    ->modalHeading('Hapus pendaftaran')
+                    ->modalDescription('Data pendaftaran ini akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.')
+                    ->modalSubmitActionLabel('Ya, hapus pendaftaran')
+                    ->successNotificationTitle('Pendaftaran berhasil dihapus.'),
             ]);
     }
 

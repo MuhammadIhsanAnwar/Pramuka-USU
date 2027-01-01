@@ -40,6 +40,13 @@ class AdminPanelProvider extends PanelProvider
             ->topbar(true)
             ->globalSearch(false)
             ->darkMode(false)
+            ->navigationGroups([
+                'Manajemen Anggota',
+                'Manajemen Kegiatan',
+                'Manajemen Konten',
+                'Surat',
+                'Pengaturan',
+            ])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,
