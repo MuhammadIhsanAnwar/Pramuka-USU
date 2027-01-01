@@ -1,7 +1,14 @@
 <style>
+    html.fi .fi-wi-widget:has(> .user-dashboard-summary-card) {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
     .user-dashboard-summary-card {
         container-type: inline-size;
         width: 100%;
+        min-width: 100%;
         max-width: none;
         overflow: hidden;
         border-radius: 28px;
@@ -282,7 +289,7 @@
                 drawMemberCardCover(context, photo, 77.5, 350, 315, 420);
                 context.restore();
 
-                drawMemberCardRoundedRect(context, 450, 205, 700, 710, 26, '#fffdf9');
+                drawMemberCardRoundedRect(context, 450, 340, 700, 440, 26, '#fffdf9');
                 const memberFields = [
                     ['NTA', button.dataset.nta],
                     ['NAMA', button.dataset.name],
@@ -290,24 +297,24 @@
                     ['SATUAN', button.dataset.satuan],
                     ['JABATAN', button.dataset.jabatan],
                 ];
-                const fieldTops = [245, 365, 485, 605, 765];
+                const fieldTops = [375, 450, 525, 600, 675];
 
                 memberFields.forEach(([label, value], index) => {
                     const top = fieldTops[index];
                     context.fillStyle = '#9b7658';
                     context.font = '700 20px Arial, sans-serif';
                     context.fillText(label, 490, top);
-                    drawMemberCardWrappedText(context, value || '-', 490, top + 48, 620, 38, 2, 34);
+                    drawMemberCardWrappedText(context, value || '-', 490, top + 38, 620, 32, 1, 28);
 
                     if (index < memberFields.length - 1) {
-                        const separatorY = index === 3 ? 745 : top + 88;
+                        const separatorY = top + 60;
                         context.fillStyle = '#eadfd1';
                         context.fillRect(490, separatorY, 620, 2);
                     }
                 });
 
-                drawMemberCardRoundedRect(context, 1210, 285, 310, 310, 24, '#ffffff');
-                context.drawImage(qr, 1230, 305, 270, 270);
+                drawMemberCardRoundedRect(context, 1245, 440, 240, 240, 22, '#ffffff');
+                context.drawImage(qr, 1265, 460, 200, 200);
 
                 const blob = await new Promise((resolve, reject) => {
                     canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .94);

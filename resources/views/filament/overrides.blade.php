@@ -555,6 +555,23 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions {
   margin-inline-end: 0.5rem !important;
 }
 
+/* Remove the brown close-button circle from confirmation and action modals. */
+html.fi .fi-modal-close-btn,
+html.fi .fi-modal-close-btn:hover,
+html.fi .fi-modal-close-btn:focus {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #75665c !important;
+}
+
+html.fi .fi-modal-close-btn:hover,
+html.fi .fi-modal-close-btn:focus-visible {
+  background: #f5ede8 !important;
+  color: #3e271a !important;
+}
+
 html.fi .fi-dropdown-panel {
   min-width: 14rem !important;
   width: auto !important;

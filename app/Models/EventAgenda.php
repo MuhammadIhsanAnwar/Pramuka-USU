@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property string $name
@@ -22,6 +23,7 @@ class EventAgenda extends Model
     use HasFactory;
     use HasUuids;
     use Sluggable;
+    use SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -101,6 +103,15 @@ class EventAgenda extends Model
                 ? asset('images/agenda-placeholder.jpg')
                 : asset('storage/'.$attributes['poster_path']),
         );
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (EventAgenda $agenda): void {
+            if (! $agenda->isForceDeleting()) {
+                $agenda->presensiSessions()->update(['deleted_at' => now()]);
+            }
+        });
     }
 
     public function sluggable(): array

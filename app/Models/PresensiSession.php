@@ -51,7 +51,7 @@ class PresensiSession extends Model
 
     public function agenda(): BelongsTo
     {
-        return $this->belongsTo(EventAgenda::class, 'event_agenda_id');
+        return $this->belongsTo(EventAgenda::class, 'event_agenda_id')->withTrashed();
     }
 
     public function creator(): BelongsTo
@@ -97,6 +97,14 @@ class PresensiSession extends Model
 
     protected static function booted(): void
     {
+        static::deleting(function (PresensiSession $session): void {
+            $agenda = $session->agenda;
+
+            if (! $session->isForceDeleting() && $agenda && ! $agenda->trashed()) {
+                $agenda->delete();
+            }
+        });
+
         static::creating(function (PresensiSession $session): void {
             if (blank($session->qr_token)) {
                 $session->qr_token = (string) Str::uuid();
