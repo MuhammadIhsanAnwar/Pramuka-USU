@@ -953,16 +953,16 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions {
   opacity: 1 !important;
 }
 
-html.fi .fi-topbar > .filament-panel-topbar-end {
+html.fi .fi-topbar-end .filament-panel-topbar-end {
   display: inline-flex !important;
   flex: 0 0 auto !important;
   align-items: center !important;
-  gap: 0.35rem !important;
+  gap: 0.15rem !important;
   min-width: 0 !important;
-  margin-inline-start: 0.5rem !important;
+  margin-inline-start: 0 !important;
 }
 
-html.fi .fi-topbar > .filament-panel-topbar-end .filament-panel-topbar-actions {
+html.fi .fi-topbar-end .filament-panel-topbar-end .filament-panel-topbar-actions {
   display: inline-flex !important;
   flex: 0 0 auto !important;
   align-items: center !important;
@@ -982,14 +982,43 @@ html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle]
   visibility: visible !important;
 }
 
-/* Keep archive upload names editable while hiding internal storage paths. */
-html.fi .archive-file-names .fi-fo-key-value-table thead th:first-child,
-html.fi .archive-file-names .fi-fo-key-value-table tbody td:first-child {
-  display: none !important;
+/* Keep archive file names editable inline in each FilePond preview card. */
+html.fi .archive-file-names {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
-html.fi .archive-file-names .fi-fo-key-value-table tbody td:nth-child(2) {
-  width: 100% !important;
+html.fi [data-archive-file-upload] .filepond--file-info-main {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+}
+
+html.fi [data-archive-file-upload] .archive-file-name-input {
+  display: block !important;
+  width: min(100%, 20rem) !important;
+  min-width: 0 !important;
+  padding: 0.2rem 0.4rem !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  border-radius: 0.375rem !important;
+  background: rgba(0, 0, 0, 0.35) !important;
+  color: #fff !important;
+  font: inherit !important;
+  line-height: 1.25 !important;
+  pointer-events: auto !important;
+}
+
+html.fi [data-archive-file-upload] .archive-file-name-input:focus {
+  border-color: #e8d7ad !important;
+  outline: 2px solid rgba(232, 215, 173, 0.45) !important;
+  outline-offset: 1px !important;
 }
 
 /* Remove the brown close-button circle from confirmation and action modals. */
