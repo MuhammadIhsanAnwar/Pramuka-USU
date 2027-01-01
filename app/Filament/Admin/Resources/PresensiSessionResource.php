@@ -13,6 +13,7 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
@@ -57,6 +58,18 @@ class PresensiSessionResource extends Resource
                         ->options(['internal' => 'Internal', 'external' => 'Eksternal'])
                         ->default('internal')
                         ->required(),
+                    ToggleButtons::make('target_type')
+                        ->label('Sasaran Kegiatan')
+                        ->options([
+                            'peserta_didik' => 'Peserta Didik',
+                            'pembina' => 'Pembina',
+                            'all' => 'Keduanya',
+                        ])
+                        ->default('all')
+                        ->inline()
+                        ->required()
+                        ->rules(['in:peserta_didik,pembina,all'])
+                        ->helperText('Pilih jenis anggota yang dapat melakukan dan dicatat dalam presensi.'),
                     TextInput::make('organizer')
                         ->label('Penyelenggara')
                         ->maxLength(255)
@@ -133,6 +146,13 @@ class PresensiSessionResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('Nama Presensi')->searchable()->sortable(),
                 TextColumn::make('agenda.name')->label('Agenda')->searchable()->sortable(),
+                TextColumn::make('target_type')
+                    ->label('Sasaran')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'pembina' => 'Pembina',
+                        'peserta_didik' => 'Peserta Didik',
+                        default => 'Keduanya',
+                    }),
                 TextColumn::make('starts_at')->label('Mulai')->dateTime('d F Y H:i')->sortable(),
                 TextColumn::make('ends_at')->label('Batas')->dateTime('d F Y H:i')->sortable(),
                 BadgeColumn::make('status')

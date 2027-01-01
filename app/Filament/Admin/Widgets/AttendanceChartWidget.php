@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class AttendanceChartWidget extends ChartWidget
 {
-    protected ?string $heading = 'Grafik Kehadiran';
+    protected ?string $heading = 'Grafik Kehadiran Seluruh Pengguna';
 
     protected function getType(): string
     {

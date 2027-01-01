@@ -195,8 +195,6 @@
             Unduh Kartu JPG
         </button>
     </div>
-    <p class="sr-only" data-member-card-download-status role="status" aria-live="polite"></p>
-
     <div class="user-dashboard-summary-layout">
         <section class="user-dashboard-summary-identity">
             <div class="user-dashboard-summary-avatar">
@@ -249,8 +247,6 @@
             const button = event.target.closest('[data-download-member-card]');
             if (!button) return;
 
-            const card = button.closest('.user-dashboard-summary-card');
-            const status = card?.querySelector('[data-member-card-download-status]');
             const originalLabel = button.textContent.trim();
             button.disabled = true;
             button.textContent = 'Menyiapkan kartu…';
@@ -279,11 +275,11 @@
                 context.font = '500 25px Arial, sans-serif';
                 context.fillText('PRAMUKA UNIVERSITAS SUMATERA UTARA', 72, 119);
 
-                drawMemberCardRoundedRect(context, 70, 205, 330, 710, 28, '#ffffff');
+                drawMemberCardRoundedRect(context, 70, 340, 330, 440, 28, '#ffffff');
                 context.save();
-                drawMemberCardRoundedPath(context, 78, 213, 314, 694, 22);
+                drawMemberCardRoundedPath(context, 77.5, 350, 315, 420, 22);
                 context.clip();
-                drawMemberCardCover(context, photo, 78, 213, 314, 694);
+                drawMemberCardCover(context, photo, 77.5, 350, 315, 420);
                 context.restore();
 
                 drawMemberCardRoundedRect(context, 450, 205, 700, 710, 26, '#fffdf9');
@@ -312,11 +308,6 @@
 
                 drawMemberCardRoundedRect(context, 1210, 285, 310, 310, 24, '#ffffff');
                 context.drawImage(qr, 1230, 305, 270, 270);
-                context.fillStyle = '#3e271a';
-                context.font = '700 20px Arial, sans-serif';
-                context.textAlign = 'center';
-                context.fillText('PINDAI UNTUK MEMBUKA PROFIL', 1365, 640);
-                context.textAlign = 'left';
 
                 const blob = await new Promise((resolve, reject) => {
                     canvas.toBlob((result) => result ? resolve(result) : reject(new Error('JPG kartu gagal dibuat.')), 'image/jpeg', .94);
@@ -334,15 +325,53 @@
                 downloadLink.remove();
                 window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 
-                if (status) status.textContent = 'Kartu Anggota Pramuka USU berhasil diunduh.';
+                showMemberCardToast('Kartu Anggota Pramuka USU berhasil diunduh.');
             } catch (error) {
                 console.error('Member card download failed:', error);
-                if (status) status.textContent = error instanceof Error ? error.message : 'Kartu gagal diunduh. Coba lagi.';
+                showMemberCardToast(error instanceof Error ? error.message : 'Kartu gagal diunduh. Coba lagi.', true);
             } finally {
                 button.disabled = false;
                 button.textContent = originalLabel;
             }
         });
+    }
+
+    function showMemberCardToast(message, isError = false) {
+        let toast = document.querySelector('[data-member-card-download-toast]');
+
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.dataset.memberCardDownloadToast = '';
+            toast.setAttribute('role', isError ? 'alert' : 'status');
+            toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+            toast.style.cssText = 'position:fixed;top:5.5rem;right:1.25rem;z-index:10000;display:flex;align-items:center;gap:.75rem;width:min(24rem,calc(100vw - 2rem));padding:1rem 1.125rem;border:1px solid #e8dfd8;border-left:4px solid #3e271a;border-radius:1rem;background:#fff;color:#33251e;box-shadow:0 16px 42px rgba(39,26,19,.2);font:600 .9rem/1.5 Inter,ui-sans-serif,system-ui,sans-serif;opacity:0;transform:translateY(-.5rem);transition:opacity .18s ease,transform .18s ease;';
+            document.body.append(toast);
+        }
+
+        toast.setAttribute('role', isError ? 'alert' : 'status');
+        toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+        toast.style.borderLeftColor = isError ? '#b91c1c' : '#3e271a';
+        toast.replaceChildren();
+
+        const icon = document.createElement('span');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = isError ? '!' : '✓';
+        icon.style.cssText = `display:grid;flex:0 0 1.75rem;width:1.75rem;height:1.75rem;place-items:center;border-radius:50%;background:${isError ? '#fef2f2' : '#f5ede8'};color:${isError ? '#b91c1c' : '#3e271a'};font-size:1rem;font-weight:800;`;
+
+        const text = document.createElement('span');
+        text.textContent = message;
+        toast.append(icon, text);
+        requestAnimationFrame(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateY(0)';
+        });
+
+        window.clearTimeout(window.memberCardToastTimeout);
+        window.memberCardToastTimeout = window.setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-.5rem)';
+            window.setTimeout(() => toast.remove(), 200);
+        }, 4000);
     }
 
     function loadMemberCardImage(source) {

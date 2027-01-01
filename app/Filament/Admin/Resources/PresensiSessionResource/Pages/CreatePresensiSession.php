@@ -63,6 +63,7 @@ class CreatePresensiSession extends CreateRecord
                 'Batas presensi: '.$session->ends_at?->format('d/m/Y H:i'),
             ],
             route('filament.user.pages.presensi'),
+            $session->target_type,
         );
     }
 }

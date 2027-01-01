@@ -17,7 +17,14 @@ class PresensiController extends Controller
     {
         abort_unless($presensiSession->qr_token === $token, Response::HTTP_FORBIDDEN);
 
-        if ($request->user()->presensiRecords()->where('presensi_session_id', $presensiSession->id)->exists()) {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return redirect()->route('login.with_intended', ['intended' => $request->fullUrl()]);
+        }
+
+        abort_unless($presensiSession->targets($user), Response::HTTP_FORBIDDEN);
+
+        if ($user->presensiRecords()->where('presensi_session_id', $presensiSession->id)->exists()) {
             return redirect()->route('agenda.index')
                 ->with('status', 'Anda sudah melakukan presensi untuk sesi ini.');
         }
@@ -43,6 +50,8 @@ class PresensiController extends Controller
     public function submit(Request $request, PresensiSession $presensiSession, string $token, PresensiService $presensiService): RedirectResponse
     {
         abort_unless($presensiSession->qr_token === $token, Response::HTTP_FORBIDDEN);
+        $user = $request->user();
+        abort_unless($user instanceof User && $presensiSession->targets($user), Response::HTTP_FORBIDDEN);
 
         $validated = $request->validate([
             'photo' => ['required', 'image', 'max:5120'],
@@ -63,7 +72,7 @@ class PresensiController extends Controller
         }
 
         $record = $presensiService->createPresensiRecord(
-            $request->user(),
+            $user,
             $presensiSession,
             $request->file('photo'),
             $latitude,
@@ -89,6 +98,7 @@ class PresensiController extends Controller
         ]);
 
         $user = User::findOrFail($validated['user_id']);
+        abort_unless($presensiSession->targets($user), Response::HTTP_FORBIDDEN);
 
         $record = PresensiRecord::query()
             ->where('user_id', $user->id)
@@ -176,6 +186,12 @@ class PresensiController extends Controller
         }
 
         $user = $request->user();
+        if (! $user instanceof User || ! $presensiSession->targets($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kegiatan ini tidak menargetkan jenis akun Anda.',
+            ], Response::HTTP_FORBIDDEN);
+        }
 
         $status = 'hadir';
         if (isset($presensiSession->starts_at) && now()->greaterThan($presensiSession->starts_at->addMinutes(15))) {

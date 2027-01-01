@@ -67,6 +67,7 @@ class UserDashboardSummaryWidgetTest extends TestCase
             ->assertSee('Nomor Tanda Anggota')
             ->assertSee('wire:name="App\\Filament\\Admin\\Widgets\\WebsiteVisitChartWidget"', false)
             ->assertSee('wire:name="App\\Filament\\Admin\\Widgets\\AttendanceChartWidget"', false)
+            ->assertSee('wire:name="App\\Filament\\User\\Widgets\\UserPersonalAttendanceChartWidget"', false)
             ->assertSee('wire:name="App\\Filament\\Admin\\Widgets\\NewsMonthlyChartWidget"', false)
             ->assertSee('--cols-default: repeat(1, minmax(0, 1fr));', false)
             ->assertSee('--col-span-lg: 1 / -1;', false)

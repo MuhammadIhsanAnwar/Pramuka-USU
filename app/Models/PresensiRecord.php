@@ -34,7 +34,7 @@ class PresensiRecord extends Model
 
     public function session(): BelongsTo
     {
-        return $this->belongsTo(PresensiSession::class, 'presensi_session_id');
+        return $this->belongsTo(PresensiSession::class, 'presensi_session_id')->withTrashed();
     }
 
     public function user(): BelongsTo

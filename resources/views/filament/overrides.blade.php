@@ -547,6 +547,14 @@ html.fi .fi-topbar .fi-user-menu-trigger {
   padding: 0.25rem 0.75rem;
 }
 
+html.fi .fi-topbar-end .filament-panel-topbar-actions {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 0.25rem !important;
+  margin-inline-end: 0.5rem !important;
+}
+
 html.fi .fi-dropdown-panel {
   min-width: 14rem !important;
   width: auto !important;
@@ -689,6 +697,36 @@ html.fi .fi-sidebar .fi-sidebar-item-btn .fi-sidebar-item-icon svg rect,
 html.fi .fi-sidebar .fi-sidebar-item-btn .fi-icon svg path,
 html.fi .fi-sidebar .fi-sidebar-item-btn .fi-icon svg circle,
 html.fi .fi-sidebar .fi-sidebar-item-btn .fi-icon svg rect {
+  fill: #3E271A !important;
+  stroke: #3E271A !important;
+}
+
+/* Filament renders the icon as the SVG root and marks active links with fi-active. */
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon svg,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon svg,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-sidebar-item-icon,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-icon,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-sidebar-item-icon svg,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-icon svg {
+  color: #3E271A !important;
+  fill: #3E271A !important;
+  stroke: #3E271A !important;
+}
+
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon path,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon circle,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon rect,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon path,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon circle,
+html.fi .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon rect,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-sidebar-item-icon path,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-sidebar-item-icon circle,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-sidebar-item-icon rect,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-icon path,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-icon circle,
+html.fi .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn .fi-icon rect {
   fill: #3E271A !important;
   stroke: #3E271A !important;
 }

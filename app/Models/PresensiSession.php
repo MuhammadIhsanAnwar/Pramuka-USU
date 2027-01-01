@@ -2,28 +2,32 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Casts\Attribute;
+use App\Enums\UserKind;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property string|null $name
  * @property string|null $location
- * @property \Illuminate\Support\Carbon|null $starts_at
- * @property \Illuminate\Support\Carbon|null $ends_at
+ * @property Carbon|null $starts_at
+ * @property Carbon|null $ends_at
  */
 class PresensiSession extends Model
 {
     use HasFactory;
     use HasUuids;
+    use SoftDeletes;
 
     protected $fillable = [
         'event_agenda_id',
         'name',
+        'target_type',
         'description',
         'location',
         'latitude',
@@ -58,6 +62,32 @@ class PresensiSession extends Model
     public function records(): HasMany
     {
         return $this->hasMany(PresensiRecord::class, 'presensi_session_id');
+    }
+
+    /** @return array<int, string> */
+    public function targetUserKinds(): array
+    {
+        return match ($this->target_type) {
+            UserKind::Pembina->value => [UserKind::Pembina->value],
+            UserKind::PesertaDidik->value => [UserKind::PesertaDidik->value],
+            default => [UserKind::PesertaDidik->value, UserKind::Pembina->value],
+        };
+    }
+
+    public function targets(User $user): bool
+    {
+        $userKind = $user->jenis_user?->value;
+
+        return is_string($userKind) && in_array($userKind, $this->targetUserKinds(), true);
+    }
+
+    public function targetTypeLabel(): string
+    {
+        return match ($this->target_type) {
+            UserKind::Pembina->value => 'Pembina',
+            UserKind::PesertaDidik->value => 'Peserta Didik',
+            default => 'Peserta Didik dan Pembina',
+        };
     }
 
     public function isActive(): bool

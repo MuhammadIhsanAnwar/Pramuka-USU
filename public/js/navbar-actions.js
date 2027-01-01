@@ -179,8 +179,16 @@
                     credentials: 'same-origin',
                     signal: activeRequest.signal,
                 });
-                if (!response.ok) throw new Error('Search request failed.');
+                if (!response.ok) {
+                    const message = response.status === 401 || response.status === 403
+                        ? 'Akses pencarian ditolak. Muat ulang panel dan masuk kembali.'
+                        : response.status === 429
+                            ? 'Terlalu banyak pencarian. Tunggu sebentar lalu coba kembali.'
+                            : `Pencarian gagal (HTTP ${response.status}). Coba lagi.`;
+                    throw new Error(message);
+                }
                 const payload = await response.json();
+                if (!Array.isArray(payload.results)) throw new Error('Format hasil pencarian tidak valid.');
                 payload.results.forEach((result) => {
                     const target = new URL(result.url, window.location.origin);
                     if (target.origin !== window.location.origin) return;
@@ -202,7 +210,7 @@
                 });
                 status.textContent = payload.total ? `${payload.total} hasil paling relevan` : 'Belum ada hasil yang cocok.';
             } catch (error) {
-                if (error.name !== 'AbortError') status.textContent = 'Pencarian belum dapat diproses. Silakan coba lagi.';
+                if (error.name !== 'AbortError') status.textContent = error.message || 'Pencarian belum dapat diproses. Silakan coba lagi.';
             }
         };
 

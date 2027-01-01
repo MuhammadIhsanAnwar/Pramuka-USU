@@ -52,13 +52,25 @@ class EmailNotificationService
     /**
      * @param  array<int, string>  $details
      */
-    public function notifyMembers(string $contentType, string $contentName, array $details = [], ?string $url = null): void
-    {
+    public function notifyMembers(
+        string $contentType,
+        string $contentName,
+        array $details = [],
+        ?string $url = null,
+        ?string $audience = null,
+    ): void {
         $this->semanticSearchService->invalidate();
+
+        $targetKinds = match ($audience) {
+            'pembina' => [UserKind::Pembina->value],
+            'peserta_didik' => [UserKind::PesertaDidik->value],
+            null, 'all' => [UserKind::PesertaDidik->value, UserKind::Pembina->value],
+            default => throw new InvalidArgumentException("Unknown notification audience [{$audience}]."),
+        };
 
         User::query()
             ->active()
-            ->whereIn('jenis_user', [UserKind::PesertaDidik->value, UserKind::Pembina->value])
+            ->whereIn('jenis_user', $targetKinds)
             ->whereDoesntHave('roles', fn (Builder $query): Builder => $query->where('name', RoleName::Admin->value))
             ->chunkById(100, function ($recipients) use ($contentType, $contentName, $details, $url): void {
                 Notification::send(

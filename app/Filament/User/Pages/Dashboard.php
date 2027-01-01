@@ -6,6 +6,7 @@ use App\Filament\Admin\Widgets\AttendanceChartWidget;
 use App\Filament\Admin\Widgets\NewsMonthlyChartWidget;
 use App\Filament\Admin\Widgets\WebsiteVisitChartWidget;
 use App\Filament\User\Widgets\UserDashboardSummaryWidget;
+use App\Filament\User\Widgets\UserPersonalAttendanceChartWidget;
 use App\Filament\User\Widgets\UserStatsOverviewWidget;
 use Filament\Pages\Dashboard as BaseDashboard;
 
@@ -19,6 +20,7 @@ class Dashboard extends BaseDashboard
             UserDashboardSummaryWidget::class,
             UserStatsOverviewWidget::class,
             WebsiteVisitChartWidget::class,
+            UserPersonalAttendanceChartWidget::class,
             AttendanceChartWidget::class,
             NewsMonthlyChartWidget::class,
         ];
