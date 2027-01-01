@@ -32,21 +32,6 @@ html.fi, html.fi body, html.fi .fi-body {
 }
 /* Force livewire progress bar color */
 html.fi .livewire-progress { background-color: #3E271A !important; }
-html.fi .fi-topbar {
-  position: relative;
-}
-html.fi .filament-panel-topbar-actions {
-  position: absolute;
-  z-index: 40;
-  top: 50%;
-  right: 4rem;
-  transform: translateY(-50%);
-}
-@media (max-width: 640px) {
-  html.fi .filament-panel-topbar-actions {
-    right: 3.5rem;
-  }
-}
 html.fi .fi-ta-header-cell-sort-btn,
 html.fi .fi-ta-header-cell-sort-btn:hover,
 html.fi .fi-ta-header-cell-sort-btn:focus,
@@ -67,6 +52,118 @@ html.fi th.fi-ta-header-cell button .fi-icon,
 html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
   color: #000000 !important;
   fill: #000000 !important;
+}
+</style>
+<style>
+/* Shared calendar styling for date and date-time fields in every panel. */
+html.fi .flatpickr-calendar {
+  width: 304px !important;
+  padding: 12px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(62, 39, 26, .12) !important;
+  border-radius: 18px !important;
+  background: #fffdf9 !important;
+  box-shadow: 0 18px 46px rgba(45, 29, 20, .18) !important;
+  font-family: inherit !important;
+}
+html.fi .flatpickr-calendar::before,
+html.fi .flatpickr-calendar::after {
+  display: none !important;
+}
+html.fi .flatpickr-calendar .flatpickr-months {
+  align-items: center !important;
+  margin-bottom: 8px !important;
+}
+html.fi .flatpickr-calendar .flatpickr-months .flatpickr-month {
+  height: 42px !important;
+  color: #3e271a !important;
+  fill: #3e271a !important;
+}
+html.fi .flatpickr-calendar .flatpickr-current-month {
+  padding-top: 8px !important;
+  color: #3e271a !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+html.fi .flatpickr-calendar .flatpickr-current-month .flatpickr-monthDropdown-months,
+html.fi .flatpickr-calendar .flatpickr-current-month input.cur-year {
+  color: #3e271a !important;
+  font-weight: 700 !important;
+}
+html.fi .flatpickr-calendar .flatpickr-current-month .flatpickr-monthDropdown-months {
+  border-radius: 7px !important;
+  background: transparent !important;
+}
+html.fi .flatpickr-calendar .flatpickr-prev-month,
+html.fi .flatpickr-calendar .flatpickr-next-month {
+  top: 17px !important;
+  display: grid !important;
+  width: 30px !important;
+  height: 30px !important;
+  place-items: center !important;
+  border-radius: 9px !important;
+  color: #3e271a !important;
+  fill: #3e271a !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html.fi .flatpickr-calendar .flatpickr-prev-month:hover,
+html.fi .flatpickr-calendar .flatpickr-next-month:hover {
+  background: #f3e9df !important;
+}
+html.fi .flatpickr-calendar .flatpickr-weekdays {
+  height: 34px !important;
+  border-bottom: 1px solid rgba(62, 39, 26, .08) !important;
+}
+html.fi .flatpickr-calendar span.flatpickr-weekday {
+  color: #88776c !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+}
+html.fi .flatpickr-calendar .flatpickr-day {
+  max-width: 36px !important;
+  height: 36px !important;
+  margin: 2px !important;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  color: #3e271a !important;
+  font-size: 13px !important;
+  line-height: 34px !important;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html.fi .flatpickr-calendar .flatpickr-day:hover,
+html.fi .flatpickr-calendar .flatpickr-day:focus {
+  border-color: transparent !important;
+  background: #f3e9df !important;
+  color: #3e271a !important;
+}
+html.fi .flatpickr-calendar .flatpickr-day.today {
+  border-color: rgba(62, 39, 26, .45) !important;
+  background: #fffaf4 !important;
+  font-weight: 700 !important;
+}
+html.fi .flatpickr-calendar .flatpickr-day.selected,
+html.fi .flatpickr-calendar .flatpickr-day.startRange,
+html.fi .flatpickr-calendar .flatpickr-day.endRange,
+html.fi .flatpickr-calendar .flatpickr-day.selected:hover {
+  border-color: #3e271a !important;
+  background: #3e271a !important;
+  color: #fff !important;
+  box-shadow: 0 4px 10px rgba(62, 39, 26, .2) !important;
+}
+html.fi .flatpickr-calendar .flatpickr-day.prevMonthDay,
+html.fi .flatpickr-calendar .flatpickr-day.nextMonthDay {
+  color: #b5a69b !important;
+}
+html.fi .flatpickr-calendar .flatpickr-day.disabled,
+html.fi .flatpickr-calendar .flatpickr-day.disabled:hover {
+  color: #c9c0ba !important;
+  background: transparent !important;
+}
+@media (max-width: 360px) {
+  html.fi .flatpickr-calendar {
+    width: min(304px, calc(100vw - 24px)) !important;
+  }
 }
 </style>
 
@@ -674,7 +771,6 @@ html.fi .fi-page-content .btn:hover {
   border-color: #2b1b10 !important;
 }
 html.fi .fi-page-content .fi-input-wrp-actions .fi-icon-btn {
-  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   width: 2rem !important;

@@ -1,14 +1,14 @@
-const MODEL_ID = 'onnx-community/modnet-webnn';
+const MODEL_ID = 'onnx-community/BiRefNet_512x512-ONNX';
 
 let removerPromise;
 const processingInputs = new WeakSet();
 
 function getStatusElement(input) {
-    const field = input.closest('.fi-fo-field-wrp') ?? input.parentElement;
+    const field = input.closest('.fi-fo-field-wrp');
 
     if (!field) return null;
 
-    let status = field.querySelector('[data-background-removal-status]');
+    let status = field.parentElement?.querySelector('[data-background-removal-status]');
 
     if (!status) {
         status = document.createElement('p');
@@ -16,7 +16,7 @@ function getStatusElement(input) {
         status.className = 'mt-2 text-sm text-gray-600 dark:text-gray-300';
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
-        field.append(status);
+        field.insertAdjacentElement('afterend', status);
     }
 
     return status;
@@ -36,13 +36,20 @@ function setStatus(input, message, isError = false) {
 async function getRemover(onProgress) {
     if (!removerPromise) {
         removerPromise = import('@huggingface/transformers')
-            .then(({ pipeline, env }) => {
+            .then(async ({ AutoModel, AutoProcessor, env }) => {
                 env.allowLocalModels = false;
 
-                return pipeline('background-removal', MODEL_ID, {
-                    dtype: 'fp32',
-                    progress_callback: onProgress,
-                });
+                const [model, processor] = await Promise.all([
+                    AutoModel.from_pretrained(MODEL_ID, {
+                        dtype: 'fp32',
+                        progress_callback: onProgress,
+                    }),
+                    AutoProcessor.from_pretrained(MODEL_ID, {
+                        progress_callback: onProgress,
+                    }),
+                ]);
+
+                return { model, processor };
             })
             .catch((error) => {
                 removerPromise = undefined;
@@ -54,7 +61,7 @@ async function getRemover(onProgress) {
 }
 
 async function removeBackground(file, input) {
-    const remover = await getRemover((progress) => {
+    const { model, processor } = await getRemover((progress) => {
         if (progress?.status === 'progress' && Number.isFinite(progress.progress)) {
             setStatus(input, `Menyiapkan model penghapus latar: ${Math.round(progress.progress)}%`);
         } else if (progress?.status === 'done') {
@@ -65,13 +72,19 @@ async function removeBackground(file, input) {
     const imageUrl = URL.createObjectURL(file);
 
     try {
-        const result = await remover([imageUrl]);
-        const image = result[0];
+        const { RawImage } = await import('@huggingface/transformers');
+        const image = await RawImage.fromURL(imageUrl);
+        const { pixel_values } = await processor(image);
+        const { output_image } = await model({ input_image: pixel_values });
 
-        if (!image) {
-            throw new Error('Model tidak menghasilkan gambar.');
+        if (!output_image?.[0]) {
+            throw new Error('Model tidak menghasilkan mask latar.');
         }
 
+        const mask = await RawImage.fromTensor(
+            output_image[0].sigmoid().mul(255).to('uint8'),
+        ).resize(image.width, image.height);
+        image.putAlpha(mask);
         const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
         const output = scale < 1
             ? await image.resize(Math.round(image.width * scale), Math.round(image.height * scale))

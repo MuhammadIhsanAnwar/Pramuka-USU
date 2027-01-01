@@ -38,7 +38,7 @@ class LoginResponse implements LoginResponseContract
         }
 
         if ($user instanceof User && $user->hasRole(RoleName::Admin->value)) {
-            return redirect()->intended(url('/admin'));
+            return redirect()->to(url('/admin'));
         }
 
         if ($user instanceof User && app(HeregistrationService::class)->pendingCampaignFor($user) !== null) {
@@ -46,9 +46,9 @@ class LoginResponse implements LoginResponseContract
         }
 
         if ($user instanceof User && $user->needsProfileCompletion()) {
-            return redirect()->intended(url('/user'));
+            return redirect()->to(url('/user'));
         }
 
-        return redirect()->intended(url('/user'));
+        return redirect()->to(url('/user'));
     }
 }
