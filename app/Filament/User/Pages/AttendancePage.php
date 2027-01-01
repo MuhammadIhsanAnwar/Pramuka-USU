@@ -120,7 +120,7 @@ class AttendancePage extends Page implements HasTable
             ViewAction::make('lakukan_presensi')
                 ->label('Lakukan Presensi')
                 ->modalHeading('Lakukan Presensi')
-                ->modalWidth('md')
+                ->modalWidth('4xl')
                 ->disabled(fn (EventAgenda $record): bool => $record->attendances->isNotEmpty()
                     || ($record->ends_at !== null && now()->greaterThan($record->ends_at)))
                 ->modalContent(fn (EventAgenda $record) => view('filament.user.partials.presensi-gps-modal', ['eventAgenda' => $record])),

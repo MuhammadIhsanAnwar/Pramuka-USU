@@ -12,19 +12,19 @@
     data-target-longitude="{{ $targetLongitude ?? '' }}"
     data-radius-meters="{{ $radiusMeters ?? 0 }}"
 >
-    <div class="h-72 w-full rounded-2xl border border-slate-300" data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap lokasi presensi"></div>
+    <div class="h-72 w-full rounded-2xl border border-slate-300" data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap lokasi presensi" style="height:min(55vh, 20rem);min-height:16rem;width:100%;"></div>
     <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="Keterangan penanda peta">
         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-emerald-600"></span>Lokasi presensi</span>
         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow"></span>Lokasi GPS Anda</span>
         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border border-blue-400 bg-blue-100"></span>Perkiraan akurasi GPS</span>
     </div>
-    <div class="mt-3 flex flex-wrap items-center gap-3">
+    <div class="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <button
             type="button"
             id="{{ $buttonId }}"
-            class="inline-flex items-center justify-center rounded-2xl bg-slate-800 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-slate-700"
+            class="inline-flex shrink-0 items-center justify-center rounded-2xl bg-slate-800 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
         >Ambil GPS Perangkat</button>
-        <p id="{{ $statusId }}" class="text-sm text-slate-600" role="status" aria-live="polite">
+        <p id="{{ $statusId }}" class="min-w-0 flex-1 text-sm leading-6 text-slate-600" role="status" aria-live="polite">
             Tekan tombol untuk meminta izin lokasi dan mengambil GPS dengan akurasi tinggi.
         </p>
     </div>

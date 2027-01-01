@@ -88,9 +88,11 @@ class MembershipApplicationController extends Controller
             'status' => MembershipApplication::STATUS_PENDING,
         ]);
 
-        $adminEmail = (string) (SiteSetting::query()
+        $adminEmailSetting = SiteSetting::query()
             ->where('setting_key', 'registration_admin_email')
-            ->value('setting_value.0') ?: config('mail.from.address'));
+            ->first();
+        $adminEmail = (string) (data_get($adminEmailSetting?->setting_value, '0')
+            ?: config('mail.from.address'));
 
         if ($adminEmail !== '') {
             try {

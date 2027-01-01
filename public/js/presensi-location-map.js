@@ -54,11 +54,6 @@
             return;
         }
 
-        if (!window.L) {
-            status.textContent = 'Peta tidak dapat dimuat. Muat ulang halaman; koordinat tetap dapat diatur.';
-            return;
-        }
-
         const isPicker = root.dataset.mapMode === 'picker';
         const form = root.closest('form') || document;
         const latitudeInput = isPicker
@@ -80,6 +75,55 @@
         }
 
         root.dataset.mapReady = 'true';
+
+        const updateCoordinates = (latitude, longitude) => {
+            latitudeInput.value = latitude.toFixed(7);
+            longitudeInput.value = longitude.toFixed(7);
+            latitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            latitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
+            longitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            longitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+
+        if (!window.L) {
+            status.textContent = 'Peta tidak dapat dimuat. GPS tetap dapat digunakan untuk mengisi koordinat.';
+            locateButton?.addEventListener('click', () => {
+                if (!navigator.geolocation) {
+                    status.textContent = 'Browser ini tidak mendukung GPS. Aktifkan layanan lokasi perangkat.';
+                    return;
+                }
+
+                locateButton.disabled = true;
+                locateButton.textContent = 'Mencari GPS...';
+                status.textContent = 'Meminta izin lokasi. Pastikan layanan lokasi perangkat aktif.';
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        updateCoordinates(position.coords.latitude, position.coords.longitude);
+                        if (submitButton) {
+                            submitButton.disabled = false;
+                        }
+
+                        locateButton.disabled = false;
+                        locateButton.textContent = 'Ambil GPS Perangkat';
+                        status.textContent = `GPS berhasil diambil dengan perkiraan akurasi ±${Math.round(position.coords.accuracy)} meter.`;
+                    },
+                    (error) => {
+                        const messages = {
+                            1: 'Izin lokasi ditolak. Izinkan akses lokasi di pengaturan browser.',
+                            2: 'Lokasi tidak tersedia. Pastikan GPS atau layanan lokasi perangkat aktif.',
+                            3: 'Pencarian GPS melewati batas waktu. Coba lagi di area dengan sinyal lebih baik.',
+                        };
+
+                        locateButton.disabled = false;
+                        locateButton.textContent = 'Ambil GPS Perangkat';
+                        status.textContent = messages[error.code] || 'GPS gagal dibaca.';
+                    },
+                    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+                );
+            });
+
+            return;
+        }
 
         const targetLatitude = isPicker
             ? parseCoordinate(latitudeInput.value)
@@ -129,15 +173,6 @@
 
         root.setPickerSelectionMode = setPickerSelectionMode;
         root.presensiLeafletMap = map;
-
-        const updateCoordinates = (latitude, longitude) => {
-            latitudeInput.value = latitude.toFixed(7);
-            longitudeInput.value = longitude.toFixed(7);
-            latitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
-            latitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
-            longitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
-            longitudeInput.dispatchEvent(new Event('change', { bubbles: true }));
-        };
 
         const updateRadius = () => {
             if (!isPicker || !targetMarker) {
@@ -530,10 +565,6 @@
     };
 
     const initialize = () => {
-        if (!document.querySelector(widgetSelector)) {
-            return;
-        }
-
         initializeWithin(document.documentElement);
         new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {

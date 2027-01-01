@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Notification;
 
 class AdminContentCreated extends Notification
@@ -15,13 +16,40 @@ class AdminContentCreated extends Notification
         private readonly string $contentName,
         private readonly array $details = [],
         private readonly ?string $url = null,
+        private readonly bool $sendMail = true,
     ) {}
+
+    public function contentType(): string
+    {
+        return $this->contentType;
+    }
+
+    public function contentName(): string
+    {
+        return $this->contentName;
+    }
+
+    /** @return array<int, string> */
+    public function details(): array
+    {
+        return $this->details;
+    }
+
+    public function url(): ?string
+    {
+        return $this->url;
+    }
 
     public function via(object $notifiable): array
     {
-        return filled($notifiable->email ?? null)
+        if ($notifiable instanceof AnonymousNotifiable) {
+            return ['mail'];
+        }
+
+        return $this->sendMail && filled($notifiable->email ?? null)
             ? ['database', 'mail']
             : ['database'];
+
     }
 
     /**

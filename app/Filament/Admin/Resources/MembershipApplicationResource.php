@@ -196,6 +196,7 @@ class MembershipApplicationResource extends Resource
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
                     ->modalHeading('Detail Pendaftaran')
+                    ->modalWidth('2xl')
                     ->modalContent(fn (MembershipApplication $record) => view('filament.admin.membership-application-details', ['application' => $record]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup'),

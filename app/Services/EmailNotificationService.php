@@ -45,7 +45,8 @@ class EmailNotificationService
         };
 
         if ($recipients->isNotEmpty()) {
-            Notification::send($recipients, $notification);
+            Notification::send($recipients, $this->withoutEmail($notification));
+            $this->sendGroupedEmail($recipients->pluck('email')->all(), $notification);
         }
     }
 
@@ -68,15 +69,43 @@ class EmailNotificationService
             default => throw new InvalidArgumentException("Unknown notification audience [{$audience}]."),
         };
 
-        User::query()
+        $recipients = User::query()
             ->active()
             ->whereIn('jenis_user', $targetKinds)
-            ->whereDoesntHave('roles', fn (Builder $query): Builder => $query->where('name', RoleName::Admin->value))
-            ->chunkById(100, function ($recipients) use ($contentType, $contentName, $details, $url): void {
-                Notification::send(
-                    $recipients,
-                    new AdminContentCreated($contentType, $contentName, $details, $url),
-                );
-            });
+            ->whereDoesntHave('roles', fn (Builder $query): Builder => $query->where('name', RoleName::Admin->value));
+
+        $notification = new AdminContentCreated($contentType, $contentName, $details, $url);
+        (clone $recipients)->chunkById(100, function ($batch) use ($notification): void {
+            Notification::send($batch, $this->withoutEmail($notification));
+        });
+
+        $emails = (clone $recipients)
+            ->whereNotNull('email')
+            ->where('email', '!=', '')
+            ->pluck('email')
+            ->all();
+
+        $this->sendGroupedEmail($emails, $notification);
+    }
+
+    private function withoutEmail(AdminContentCreated $notification): AdminContentCreated
+    {
+        return new AdminContentCreated(
+            $notification->contentType(),
+            $notification->contentName(),
+            $notification->details(),
+            $notification->url(),
+            false,
+        );
+    }
+
+    /** @param array<int, string|null> $emails */
+    private function sendGroupedEmail(array $emails, AdminContentCreated $notification): void
+    {
+        $emails = array_values(array_unique(array_filter($emails, fn (?string $email): bool => filled($email))));
+
+        if ($emails !== []) {
+            Notification::route('mail', $emails)->notify($notification);
+        }
     }
 }

@@ -70,6 +70,24 @@ class PresensiSessionLocationTest extends TestCase
             ->assertJsonPath('success', false);
     }
 
+    public function test_user_attendance_modal_renders_a_visible_map_and_clear_location_fields(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $html = view('filament.user.partials.presensi-gps-modal', [
+            'eventAgenda' => new EventAgenda([
+                'name' => 'Latihan Rutin',
+                'latitude' => 3.5617,
+                'longitude' => 98.6561,
+                'radius' => 500,
+            ]),
+        ])->render();
+
+        $this->assertStringContainsString('data-presensi-map-canvas', $html);
+        $this->assertStringContainsString('min-height:16rem;', $html);
+        $this->assertStringContainsString('placeholder="Belum diambil"', $html);
+    }
+
     public function test_session_attendance_photos_use_a_folder_named_after_the_session(): void
     {
         Storage::fake('public_storage');
