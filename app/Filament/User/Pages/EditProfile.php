@@ -13,6 +13,9 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Forms\Components\TextInput\Actions\HidePasswordAction;
+use Filament\Forms\Components\TextInput\Actions\ShowPasswordAction;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -28,6 +31,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class EditProfile extends BaseEditProfile
 {
@@ -39,6 +43,44 @@ class EditProfile extends BaseEditProfile
 
     /** @var array<string, array<int, array{id: string, village: string, district: string, city: string, province: string}>> */
     public array $postalCodeResults = [];
+
+    protected function getPasswordFormComponent(): Component
+    {
+        return $this->stylePasswordRevealActions(parent::getPasswordFormComponent());
+    }
+
+    protected function getPasswordConfirmationFormComponent(): Component
+    {
+        return $this->stylePasswordRevealActions(parent::getPasswordConfirmationFormComponent());
+    }
+
+    protected function getCurrentPasswordFormComponent(): Component
+    {
+        return $this->stylePasswordRevealActions(parent::getCurrentPasswordFormComponent());
+    }
+
+    private function stylePasswordRevealActions(Component $component): Component
+    {
+        if (! $component instanceof TextInput) {
+            return $component;
+        }
+
+        $attributes = [
+            'class' => 'rounded-full text-white shadow-sm',
+            'style' => 'display:inline-flex;width:2rem;height:2rem;align-items:center;justify-content:center;padding:0;border-radius:9999px;background-color:#3E271A;color:#fff;',
+        ];
+
+        return $component
+            ->revealable()
+            ->suffixActions([
+                ShowPasswordAction::make()
+                    ->color('primary')
+                    ->extraAttributes($attributes, merge: true),
+                HidePasswordAction::make()
+                    ->color('primary')
+                    ->extraAttributes($attributes, merge: true),
+            ]);
+    }
 
     private const TITLE_CASE_PROFILE_FIELDS = [
         'name',
@@ -338,9 +380,9 @@ class EditProfile extends BaseEditProfile
                                     TextInput::make('data.mother_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->tel()->maxLength(30),
                                 ]),
                                 Section::make('Wali')->schema([
-                                    TextInput::make('data.guardian_name')->label('Nama')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->maxLength(255),
-                                    TextInput::make('data.guardian_status')->label('Status')->placeholder('Contoh: Kakek/Nenek')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->maxLength(255),
-                                    TextInput::make('data.guardian_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'orang-tua')->tel()->maxLength(30),
+                                    TextInput::make('data.guardian_name')->label('Nama')->helperText('Opsional')->maxLength(255),
+                                    TextInput::make('data.guardian_status')->label('Status')->placeholder('Contoh: Kakek/Nenek')->helperText('Opsional')->maxLength(255),
+                                    TextInput::make('data.guardian_phone')->label('Nomor Telepon')->placeholder('Contoh: 081234567890')->helperText('Opsional')->tel()->maxLength(30),
                                 ]),
                             ]),
                         'data-pramuka' => Tab::make('Data Pramuka')
@@ -367,15 +409,67 @@ class EditProfile extends BaseEditProfile
                                     Select::make('data.tingkatan')->label('Tingkatan')->options(['KPD' => 'KPD', 'KPL' => 'KPL', 'KMD' => 'KMD', 'KML' => 'KML', 'Calon Pandega' => 'Calon Pandega', 'Pandega' => 'Pandega', 'Calon Penegak' => 'Calon Penegak', 'Penegak Bantara' => 'Penegak Bantara', 'Penegak Laksana' => 'Penegak Laksana'])->required(fn (): bool => $this->activeProfileTab === 'data-pramuka'),
                                     FileUpload::make('data.kta_path')
                                         ->label('KTA Pramuka')
-                                        ->helperText('Unggah gambar atau PDF KTA, maksimal 5 MB.')
-                                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+                                        ->helperText('Unggah gambar KTA, maksimal 5 MB. File disimpan otomatis ke folder KTA sesuai nama akun Anda.')
+                                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                                         ->maxSize(5120)
                                         ->markAsRequired(fn (): bool => $this->activeProfileTab === 'data-pramuka')
                                         ->disk('public_storage')
                                         ->directory('kta')
                                         ->visibility('public')
+                                        ->live()
                                         ->openable()
-                                        ->downloadable(),
+                                        ->downloadable()
+                                        ->getUploadedFileNameForStorageUsing(static function (FileUpload $component, TemporaryUploadedFile $file): string {
+                                            $user = Auth::user();
+                                            $name = $user instanceof User ? $user->name : ($component->getRecord()?->name ?? 'user');
+                                            $userId = $user instanceof User ? $user->getKey() : 'user';
+                                            $extension = match (strtolower((string) $file->getMimeType())) {
+                                                'image/jpeg' => 'jpg',
+                                                'image/png' => 'png',
+                                                'image/webp' => 'webp',
+                                                default => 'jpg',
+                                            };
+
+                                            return (Str::slug((string) $name) ?: 'user').'-'.$userId.'.'.$extension;
+                                        })
+                                        ->afterStateUpdated(function (FileUpload $component, mixed $state): void {
+                                            $pendingFiles = array_filter(
+                                                \Illuminate\Support\Arr::wrap($state),
+                                                static fn (mixed $file): bool => $file instanceof TemporaryUploadedFile,
+                                            );
+
+                                            if ($pendingFiles !== []) {
+                                                $component->saveUploadedFiles();
+
+                                                return;
+                                            }
+
+                                            $paths = array_values(array_filter(
+                                                \Illuminate\Support\Arr::wrap($component->getRawState()),
+                                                static fn (mixed $path): bool => is_string($path) && filled($path),
+                                            ));
+                                            $path = end($paths);
+                                            $user = Auth::user();
+
+                                            if (! is_string($path) || ! ($user instanceof User) || $user->kta_path === $path) {
+                                                return;
+                                            }
+
+                                            $oldPath = $user->kta_path;
+                                            $user->forceFill(['kta_path' => $path])->save();
+
+                                            if (filled($oldPath)) {
+                                                $stillUsed = User::query()
+                                                    ->where(fn ($query) => $query
+                                                        ->where('kta_path', $oldPath)
+                                                        ->orWhere('avatar_path', $oldPath))
+                                                    ->exists();
+
+                                                if (! $stillUsed) {
+                                                    Storage::disk('public_storage')->delete($oldPath);
+                                                }
+                                            }
+                                        }),
                                 ]),
                             ]),
                         'data-pekerjaan' => Tab::make('Data Pekerjaan')
@@ -671,6 +765,8 @@ class EditProfile extends BaseEditProfile
             return;
         }
 
+        $sectionData = $v->validated();
+
         $sectionData = $this->capitalizeAllCapsProfileText($sectionData);
         $fileCleanupFailed = false;
 
@@ -812,6 +908,7 @@ class EditProfile extends BaseEditProfile
     {
         return Repeater::make($statePath)
             ->label('Pendidikan '.$level)
+            ->visible(fn (Get $get): bool => $get('data.education_status') === 'Mahasiswa')
             ->schema([
                 TextInput::make('nim')
                     ->label('NIM')
@@ -838,10 +935,10 @@ class EditProfile extends BaseEditProfile
             ->defaultItems(0)
             ->required(fn (Get $get): bool => $this->activeProfileTab === 'riwayat-pendidikan'
                 && $statePath === 'data.education_sarjana'
-                && \in_array($get('data.education_status'), ['Mahasiswa', 'Alumni'], true))
+                && $get('data.education_status') === 'Mahasiswa')
             ->minItems(fn (Get $get): ?int => $this->activeProfileTab === 'riwayat-pendidikan'
                 && $statePath === 'data.education_sarjana'
-                && \in_array($get('data.education_status'), ['Mahasiswa', 'Alumni'], true)
+                && $get('data.education_status') === 'Mahasiswa'
                     ? 1
                     : null)
             ->addActionLabel('Tambah Riwayat '.$level)
@@ -947,9 +1044,13 @@ class EditProfile extends BaseEditProfile
                 $eduStatus = data_get($allData, 'education_status');
 
                 foreach ($educationFields as $field) {
-                    $rules[$field] = ['nullable', 'array'];
+                    $rules[$field] = ['exclude_unless:education_status,Mahasiswa', 'nullable', 'array'];
 
-                    if ($field === 'education_sarjana' && \in_array($eduStatus, ['Mahasiswa', 'Alumni'], true)) {
+                    if ($eduStatus !== 'Mahasiswa') {
+                        continue;
+                    }
+
+                    if ($field === 'education_sarjana') {
                         $rules[$field] = ['required', 'array', 'min:1'];
                     }
 
@@ -972,9 +1073,9 @@ class EditProfile extends BaseEditProfile
                     'mother_name' => ['required', 'string', 'max:255'],
                     'mother_status' => ['required', 'string'],
                     'mother_phone' => ['required', 'string', 'max:30'],
-                    'guardian_name' => ['required', 'string', 'max:255'],
-                    'guardian_status' => ['required', 'string'],
-                    'guardian_phone' => ['required', 'string', 'max:30'],
+                    'guardian_name' => ['nullable', 'string', 'max:255'],
+                    'guardian_status' => ['nullable', 'string', 'max:255'],
+                    'guardian_phone' => ['nullable', 'string', 'max:30'],
                 ];
                 break;
 

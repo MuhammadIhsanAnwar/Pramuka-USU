@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Filament\User\Pages\EditProfile;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -179,6 +182,28 @@ class ProfileWorkAndEducationTest extends TestCase
         ]);
     }
 
+    public function test_kta_image_upload_is_saved_to_public_storage_with_the_users_name(): void
+    {
+        Storage::fake('public_storage');
+
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'data-pramuka')
+            ->fillForm([
+                'data' => [
+                    'kta_path' => UploadedFile::fake()->image('kta.jpg'),
+                ],
+            ], 'form');
+
+        $path = 'kta/'.Str::slug($user->name).'-'.$user->getKey().'.jpg';
+
+        $this->assertSame($path, $user->fresh()->kta_path);
+        Storage::disk('public_storage')->assertExists($path);
+    }
+
     public function test_user_can_select_lpk_as_their_unit(): void
     {
         $user = User::factory()->create(['is_active' => true]);
@@ -302,7 +327,7 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->assertDatabaseCount('user_educations', 0);
     }
 
-    public function test_alumni_can_save_only_sarjana_or_diploma_history(): void
+    public function test_alumni_cannot_add_education_history(): void
     {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole('User');
@@ -327,12 +352,7 @@ class ProfileWorkAndEducationTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('Alumni', $user->fresh()->education_status);
-        $this->assertDatabaseHas('user_educations', [
-            'user_id' => $user->getKey(),
-            'education_level' => 'Sarjana',
-            'nim' => '123456789',
-        ]);
-        $this->assertSame(1, $user->educations()->count());
+        $this->assertSame(0, $user->educations()->count());
     }
 
     public function test_profile_tabs_show_work_and_education_fields(): void
@@ -350,6 +370,9 @@ class ProfileWorkAndEducationTest extends TestCase
         $this->assertLessThan($workDataTabPosition, $scoutDataTabPosition);
 
         Livewire::test(EditProfile::class)
+            ->fillForm([
+                'data' => ['education_status' => 'Mahasiswa'],
+            ], 'form')
             ->set('activeProfileTab', 'data-pekerjaan')
             ->assertSee('Pekerjaan')
             ->assertSee('Instansi Tempat Bekerja')
@@ -367,6 +390,23 @@ class ProfileWorkAndEducationTest extends TestCase
             ->assertDontSee('Jenjang Pendidikan');
     }
 
+    public function test_non_student_does_not_see_education_history_repeaters(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('User');
+        $this->actingAs($user);
+
+        Livewire::test(EditProfile::class)
+            ->set('activeProfileTab', 'riwayat-pendidikan')
+            ->fillForm([
+                'data' => ['education_status' => 'Bukan Mahasiswa'],
+            ], 'form')
+            ->assertDontSee('Tambah Riwayat Sarjana/ Diploma')
+            ->assertDontSee('Tambah Riwayat Magister')
+            ->assertDontSee('Tambah Riwayat Doktor')
+            ->assertDontSee('Tambah Riwayat Profesi');
+    }
+
     public function test_education_history_repeater_displays_move_and_remove_actions(): void
     {
         $user = User::factory()->create(['is_active' => true]);
@@ -376,6 +416,7 @@ class ProfileWorkAndEducationTest extends TestCase
         $profileHtml = Livewire::test(EditProfile::class)
             ->fillForm([
                 'data' => [
+                    'education_status' => 'Mahasiswa',
                     'education_sarjana' => [
                         [
                             'nim' => '251402044',

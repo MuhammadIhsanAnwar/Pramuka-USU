@@ -15,22 +15,26 @@
     };
 
     const initializeMap = (root) => {
-        const disclosure = root.closest('details[data-presensi-map-disclosure]');
+        const dialog = root.closest('dialog[data-presensi-map-dialog]');
+        const selectButton = document.getElementById(root.dataset.selectButtonId);
 
-        if (disclosure && !disclosure.dataset.presensiMapToggleReady) {
-            disclosure.dataset.presensiMapToggleReady = 'true';
-            disclosure.addEventListener('toggle', () => {
-                if (disclosure.open) {
+        if (dialog && !dialog.open) {
+            if (selectButton && !selectButton.dataset.mapDialogReady) {
+                selectButton.dataset.mapDialogReady = 'true';
+                selectButton.addEventListener('click', () => {
+                    dialog.showModal();
                     initializeMap(root);
                     root.setPickerSelectionMode?.(true, 'Klik titik yang akan menjadi lokasi presensi.');
-                    window.requestAnimationFrame(() => root.presensiLeafletMap?.invalidateSize());
-                } else {
-                    root.setPickerSelectionMode?.(false, 'Pemilihan titik dibatalkan.');
-                }
-            });
-        }
+                    window.requestAnimationFrame(() => root.presensiLeafletMap?.invalidateSize(true));
+                });
 
-        if (disclosure && !disclosure.open) {
+                dialog.querySelector('[data-presensi-map-close]')?.addEventListener('click', () => dialog.close());
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === dialog) dialog.close();
+                });
+                dialog.addEventListener('close', () => root.setPickerSelectionMode?.(false, 'Pemilihan titik ditutup.'));
+            }
+
             return;
         }
 
@@ -42,8 +46,6 @@
         const canvas = root.querySelector('[data-presensi-map-canvas]');
         const status = document.getElementById(root.dataset.statusId);
         const locateButton = document.getElementById(root.dataset.locateButtonId);
-        const selectButton = document.getElementById(root.dataset.selectButtonId);
-
         if (!canvas || !status) {
             return;
         }

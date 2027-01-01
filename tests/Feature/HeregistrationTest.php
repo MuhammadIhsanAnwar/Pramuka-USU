@@ -320,9 +320,6 @@ class HeregistrationTest extends TestCase
                     'mother_name' => 'Nama Ibu',
                     'mother_status' => 'Hidup',
                     'mother_phone' => '082222222222',
-                    'guardian_name' => 'Nama Wali',
-                    'guardian_status' => 'Kakek',
-                    'guardian_phone' => '083333333333',
                     'satuan' => 'Racana Soetan Koemala Pontas',
                     'jabatan' => 'Anggota',
                     'nta' => '08-137-001',
@@ -362,6 +359,26 @@ class HeregistrationTest extends TestCase
             'guardian_type' => 'father',
             'name' => 'Nama Ayah',
         ]);
+        $this->assertDatabaseMissing('user_guardians', [
+            'user_id' => $student->getKey(),
+            'guardian_type' => 'guardian',
+        ]);
+    }
+
+    public function test_failed_heregistration_submission_shows_the_validation_cause(): void
+    {
+        $student = User::factory()->create([
+            'jenis_user' => UserKind::PesertaDidik->value,
+            'is_active' => true,
+        ]);
+        $student->assignRole('User');
+        $campaign = $this->createCampaign();
+        $campaign->targetUsers()->attach($student->getKey());
+        $this->actingAs($student);
+
+        Livewire::test(HeregistrationPage::class)
+            ->call('submitHeregistration')
+            ->assertNotified('Heregistrasi belum bisa dikirim');
     }
 
     private function createCampaign(

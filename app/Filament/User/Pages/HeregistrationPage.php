@@ -12,6 +12,8 @@ use Filament\Panel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class HeregistrationPage extends EditProfile
 {
@@ -68,9 +70,21 @@ class HeregistrationPage extends EditProfile
             abort(403);
         }
 
-        $service = app(HeregistrationService::class);
-        $service->deactivateOverdueUsers();
-        $user->refresh();
+        try {
+            $service = app(HeregistrationService::class);
+            $service->deactivateOverdueUsers();
+            $user->refresh();
+        } catch (Throwable $exception) {
+            report($exception);
+            Notification::make()
+                ->title('Status Heregistrasi gagal diperiksa')
+                ->body('Data belum dikirim karena pemeriksaan periode gagal. Coba lagi, dan hubungi admin jika masih terjadi.')
+                ->danger()
+                ->persistent()
+                ->send();
+
+            return;
+        }
 
         if (! $user->is_active) {
             Auth::logout();
@@ -79,7 +93,19 @@ class HeregistrationPage extends EditProfile
             return;
         }
 
-        $campaign = $service->pendingCampaignFor($user);
+        try {
+            $campaign = $service->pendingCampaignFor($user);
+        } catch (Throwable $exception) {
+            report($exception);
+            Notification::make()
+                ->title('Periode Heregistrasi gagal diperiksa')
+                ->body('Data belum dikirim karena jadwal Heregistrasi gagal dimuat. Coba lagi, dan hubungi admin jika masih terjadi.')
+                ->danger()
+                ->persistent()
+                ->send();
+
+            return;
+        }
 
         if ($campaign === null || $campaign->getKey() !== $this->campaignId) {
             Notification::make()
@@ -92,12 +118,33 @@ class HeregistrationPage extends EditProfile
             return;
         }
 
-        $state = $this->form->getState();
+        try {
+            $state = $this->form->getState();
+        } catch (ValidationException $exception) {
+            $this->notifyHeregistrationValidationErrors($exception->errors());
+
+            return;
+        } catch (Throwable $exception) {
+            report($exception);
+            Notification::make()
+                ->title('Form Heregistrasi gagal diproses')
+                ->body('Data belum dikirim. Muat ulang halaman dan coba lagi.')
+                ->danger()
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
         $data = data_get($state, 'data.data');
         $data = \is_array($data) ? $data : data_get($state, 'data', []);
+        $data = \is_array($data) ? $data : [];
         $data['avatar_path'] = data_get($state, 'data.avatar_path')
             ?? data_get($state, 'avatar_path')
             ?? $user->getAttribute('avatar_path');
+        $data['kta_path'] = data_get($state, 'data.kta_path')
+            ?? data_get($state, 'kta_path')
+            ?? $user->getAttribute('kta_path');
 
         if (! empty($data['same_as_domisili'])) {
             foreach (['country', 'province', 'city', 'district', 'village', 'rt', 'rw', 'postal_code', 'street'] as $field) {
@@ -119,7 +166,15 @@ class HeregistrationPage extends EditProfile
                 : ['required', 'string', 'max:255'];
         }
 
-        $validated = Validator::make($data, $rules)->validate();
+        $validator = Validator::make($data, $rules);
+
+        if ($validator->fails()) {
+            $this->notifyHeregistrationValidationErrors($validator->errors()->toArray());
+
+            return;
+        }
+
+        $validated = $validator->validated();
         unset($validated['same_as_domisili']);
 
         $userFields = [
@@ -158,18 +213,30 @@ class HeregistrationPage extends EditProfile
             'guardian_name', 'guardian_status', 'guardian_phone',
         ];
 
-        DB::transaction(function () use ($user, $campaign, $validated, $userFields, $addressFields, $guardianFields): void {
-            $user->fill(array_intersect_key($validated, array_flip($userFields)))->save();
-            $this->saveEducationHistories($user, $validated);
-            $this->saveAddresses($user, array_intersect_key($validated, array_flip($addressFields)));
-            $this->saveGuardians($user, array_intersect_key($validated, array_flip($guardianFields)));
+        try {
+            DB::transaction(function () use ($user, $campaign, $validated, $userFields, $addressFields, $guardianFields): void {
+                $user->fill(array_intersect_key($validated, array_flip($userFields)))->save();
+                $this->saveEducationHistories($user, $validated);
+                $this->saveAddresses($user, array_intersect_key($validated, array_flip($addressFields)));
+                $this->saveGuardians($user, array_intersect_key($validated, array_flip($guardianFields)));
 
-            HeregistrationSubmission::query()->create([
-                'campaign_id' => $campaign->getKey(),
-                'user_id' => $user->getKey(),
-                'submitted_at' => now(),
-            ]);
-        });
+                HeregistrationSubmission::query()->create([
+                    'campaign_id' => $campaign->getKey(),
+                    'user_id' => $user->getKey(),
+                    'submitted_at' => now(),
+                ]);
+            });
+        } catch (Throwable $exception) {
+            report($exception);
+            Notification::make()
+                ->title('Heregistrasi gagal disimpan')
+                ->body('Penyimpanan data ke database gagal. Data belum terkirim; coba lagi, dan hubungi admin jika masih terjadi.')
+                ->danger()
+                ->persistent()
+                ->send();
+
+            return;
+        }
 
         Notification::make()
             ->title('Heregistrasi berhasil dikirim.')
@@ -177,5 +244,41 @@ class HeregistrationPage extends EditProfile
             ->send();
 
         $this->redirect(url('/user'), navigate: true);
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $errors
+     */
+    private function notifyHeregistrationValidationErrors(array $errors): void
+    {
+        $field = strtolower((string) array_key_first($errors));
+        $this->activeProfileTab = match (true) {
+            str_contains($field, 'education_') => 'riwayat-pendidikan',
+            str_contains($field, 'father_'),
+            str_contains($field, 'mother_'),
+            str_contains($field, 'guardian_') => 'orang-tua',
+            str_contains($field, 'domisili_'),
+            str_contains($field, 'asal_') => 'alamat',
+            str_contains($field, 'job'),
+            str_contains($field, 'workplace') => 'data-pekerjaan',
+            str_contains($field, 'satuan'),
+            str_contains($field, 'jabatan'),
+            str_contains($field, 'nta'),
+            str_contains($field, 'tahun_masuk'),
+            str_contains($field, 'omantaru'),
+            str_contains($field, 'golongan'),
+            str_contains($field, 'tingkatan'),
+            str_contains($field, 'kta_path') => 'data-pramuka',
+            default => 'biodata',
+        };
+
+        $message = collect($errors)->flatten()->first() ?? 'Periksa kembali data yang wajib diisi.';
+
+        Notification::make()
+            ->title('Heregistrasi belum bisa dikirim')
+            ->body($message)
+            ->danger()
+            ->persistent()
+            ->send();
     }
 }
