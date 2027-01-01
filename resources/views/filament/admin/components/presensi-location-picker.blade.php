@@ -3,9 +3,9 @@
         Pilih pada Peta
     </button>
 
-    <dialog class="w-[min(56rem,calc(100vw-2rem))] max-w-none rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-slate-950/60" data-presensi-map-dialog aria-label="Pilih lokasi presensi pada peta">
-        <div class="p-4 sm:p-6">
-            <div class="mb-4 flex items-center justify-between gap-4">
+    <dialog data-presensi-map-dialog aria-label="Pilih lokasi presensi pada peta" style="position:fixed; inset:50% auto auto 50%; transform:translate(-50%, -50%); width:min(900px, calc(100vw - 32px)); max-width:900px; max-height:calc(100vh - 32px); margin:0; padding:0; border:0; border-radius:16px; box-shadow:0 24px 70px rgba(0,0,0,.3); overflow:auto; background:#fff;">
+        <div style="padding:20px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px;">
                 <h2 class="text-lg font-semibold text-slate-900">Tentukan Titik Presensi</h2>
                 <button type="button" data-presensi-map-close class="rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200" aria-label="Tutup peta">Tutup</button>
             </div>
@@ -17,8 +17,8 @@
                 data-locate-button-id="presensi-admin-use-gps"
                 data-status-id="presensi-admin-location-status"
             >
-                <div class="h-72 rounded-xl border border-slate-300" data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap untuk lokasi presensi"></div>
-                <div class="mt-3 flex flex-wrap items-center gap-3">
+                <div data-presensi-map-canvas role="application" aria-label="Peta OpenStreetMap untuk lokasi presensi" style="width:100%; height:min(60vh, 520px); min-height:320px; border:1px solid #cbd5e1; border-radius:12px; background:#e5e7eb;"></div>
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:12px;">
                     <button id="presensi-admin-use-gps" type="button" class="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                         Gunakan GPS Perangkat
                     </button>
