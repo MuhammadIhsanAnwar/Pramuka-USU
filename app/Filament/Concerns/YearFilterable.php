@@ -21,8 +21,8 @@ trait YearFilterable
     protected static function getYearRange(): array
     {
         $currentYear = now()->year;
-        $minimumYear = min(2026, $currentYear);
-        $maximumYear = max(2026, $currentYear);
+        $minimumYear = 2027;
+        $maximumYear = max($minimumYear, $currentYear);
 
         return range($minimumYear, $maximumYear);
     }
@@ -40,7 +40,7 @@ trait YearFilterable
         return 'all';
     }
 
-    protected function getEffectiveYear(): int|null
+    protected function getEffectiveYear(): ?int
     {
         $selectedYear = $this->getSelectedYear();
 
@@ -73,7 +73,7 @@ trait YearFilterable
         ];
     }
 
-    protected function getYearFilterHeader(): View | Htmlable | null
+    protected function getYearFilterHeader(): View|Htmlable|null
     {
         return view('filament.components.year-filter-buttons', $this->getPageYearFilterData());
     }

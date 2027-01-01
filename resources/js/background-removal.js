@@ -30,6 +30,7 @@ function setStatus(input, message, isError = false) {
     status.textContent = message;
     status.classList.toggle('text-danger-600', isError);
     status.classList.toggle('text-gray-600', !isError);
+    status.style.setProperty('color', isError ? '#b91c1c' : '#475569', 'important');
 }
 
 async function getRemover(onProgress) {
@@ -92,6 +93,81 @@ async function removeBackground(file, input) {
     }
 }
 
+async function cropToPortrait(file) {
+    const bitmap = await createImageBitmap(file);
+    const targetRatio = 3 / 4;
+    const sourceRatio = bitmap.width / bitmap.height;
+    let sourceWidth = bitmap.width;
+    let sourceHeight = bitmap.height;
+    let sourceX = 0;
+    let sourceY = 0;
+
+    if (sourceRatio > targetRatio) {
+        sourceWidth = bitmap.height * targetRatio;
+        sourceX = (bitmap.width - sourceWidth) / 2;
+    } else {
+        sourceHeight = bitmap.width / targetRatio;
+        sourceY = (bitmap.height - sourceHeight) / 2;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 900;
+    canvas.height = 1200;
+    const context = canvas.getContext('2d');
+
+    if (!context) {
+        bitmap.close();
+        throw new Error('Browser tidak mendukung pemotongan foto.');
+    }
+
+    context.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((result) => {
+            if (result) resolve(result);
+            else reject(new Error('Foto hasil crop tidak dapat dibuat.'));
+        }, 'image/png');
+    });
+
+    const filename = file.name.replace(/\.[^.]+$/, '') || 'foto-profil';
+
+    return new File([blob], `${filename}.png`, {
+        type: 'image/png',
+        lastModified: Date.now(),
+    });
+}
+
+async function processProfilePhoto(file, input) {
+    let processedFile = file;
+    let backgroundRemoved = false;
+
+    try {
+        processedFile = await removeBackground(file, input);
+        backgroundRemoved = true;
+    } catch (error) {
+        console.error('Background removal failed:', error);
+    }
+
+    try {
+        const croppedFile = await cropToPortrait(processedFile);
+        setStatus(
+            input,
+            backgroundRemoved
+                ? 'Latar foto dihapus dan foto otomatis dipotong ke rasio 3:4.'
+                : 'Foto otomatis dipotong ke rasio 3:4. Latar asli dipertahankan karena penghapusan latar gagal.',
+            !backgroundRemoved,
+        );
+
+        return { file: croppedFile, backgroundRemoved, cropped: true };
+    } catch (error) {
+        console.error('Photo crop failed:', error);
+        setStatus(input, 'Foto tidak dapat dipotong otomatis. Foto asli tetap dipilih.', true);
+
+        return { file: processedFile, backgroundRemoved, cropped: false };
+    }
+}
+
 function dispatchUploadChange(input) {
     const event = new Event('change', { bubbles: true });
     event.backgroundRemovalProcessed = true;
@@ -104,7 +180,7 @@ document.addEventListener('change', async (event) => {
     if (
         !(input instanceof HTMLInputElement)
         || input.type !== 'file'
-        || !input.matches('[data-background-removal]')
+        || (!input.matches('[data-background-removal]') && !input.closest('[data-background-removal-field]'))
         || event.backgroundRemovalProcessed
         || processingInputs.has(input)
         || !input.files?.length
@@ -113,7 +189,7 @@ document.addEventListener('change', async (event) => {
     }
 
     const files = Array.from(input.files);
-    const eligibleFiles = files.filter((file) => ['image/jpeg', 'image/png'].includes(file.type));
+    const eligibleFiles = files.filter((file) => file.type.startsWith('image/'));
 
     if (eligibleFiles.length === 0) return;
 
@@ -125,16 +201,28 @@ document.addEventListener('change', async (event) => {
 
     try {
         const processed = await Promise.all(files.map((file) => (
-            ['image/jpeg', 'image/png'].includes(file.type) ? removeBackground(file, input) : file
+            file.type.startsWith('image/')
+                ? processProfilePhoto(file, input)
+                : Promise.resolve({ file, backgroundRemoved: false, cropped: false })
         )));
         const transfer = new DataTransfer();
 
-        processed.forEach((file) => transfer.items.add(file));
+        processed.forEach(({ file }) => transfer.items.add(file));
         input.files = transfer.files;
-        setStatus(input, 'Latar berhasil dihapus. Mengunggah foto transparan…');
+        const allBackgroundsRemoved = processed.every(({ backgroundRemoved }) => backgroundRemoved);
+        const allPhotosCropped = processed.every(({ cropped }) => cropped);
+        setStatus(
+            input,
+            !allPhotosCropped
+                ? 'Crop otomatis 3:4 gagal. Periksa foto dan coba unggah ulang.'
+                : allBackgroundsRemoved
+                    ? 'Latar berhasil dihapus. Foto siap diunggah dengan rasio 3:4.'
+                    : 'Foto siap diunggah dengan rasio 3:4. Latar asli dipertahankan jika proses penghapus latar gagal.',
+            !allPhotosCropped || !allBackgroundsRemoved,
+        );
     } catch (error) {
         console.error('Background removal failed:', error);
-        setStatus(input, 'Penghapusan latar gagal. Foto asli tetap diunggah; coba lagi dengan foto JPG atau PNG.', true);
+        setStatus(input, 'Foto asli tetap dipilih. Coba unggah ulang untuk menghapus latar dan crop 3:4.', true);
     } finally {
         processingInputs.delete(input);
         dispatchUploadChange(input);

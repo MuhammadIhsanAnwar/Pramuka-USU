@@ -242,6 +242,23 @@ class OutgoingLetterTest extends TestCase
             ->assertCanNotSeeTableRecords([$letter2026]);
     }
 
+    public function test_year_filter_starts_at_2027_and_adds_each_new_year_automatically(): void
+    {
+        $this->travelTo(now()->setDate(2027, 1, 1)->startOfDay());
+
+        Livewire::test(ListOutgoingLetters::class)
+            ->assertSee('value="2027"', false)
+            ->assertDontSee('value="2026"', false)
+            ->assertDontSee('value="2028"', false);
+
+        $this->travelTo(now()->setDate(2028, 1, 1)->startOfDay());
+
+        Livewire::test(ListOutgoingLetters::class)
+            ->assertSee('value="2027"', false)
+            ->assertSee('value="2028"', false)
+            ->assertDontSee('value="2026"', false);
+    }
+
     public function test_authenticated_public_navigation_does_not_show_letter_links(): void
     {
         $this->get(route('home'))

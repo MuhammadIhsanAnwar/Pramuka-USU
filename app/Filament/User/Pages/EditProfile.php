@@ -168,11 +168,14 @@ class EditProfile extends BaseEditProfile
                                                     ->markAsRequired(fn (): bool => $this->activeProfileTab === 'biodata')
                                                     ->helperText('Unggah pas foto ukuran 3x4 dengan latar putih, mengenakan seragam Pramuka lengkap tanpa tutup kepala. Maksimal ukuran file 5MB.')
                                                     ->image()
+                                                    ->extraAttributes(['data-background-removal-field' => 'true'])
                                                     ->extraInputAttributes(['data-background-removal' => 'true'])
                                                     ->directory('foto_profil')
                                                     ->disk('public_storage')
                                                     ->visibility('public')
                                                     ->maxSize(5120)
+                                                    ->openable()
+                                                    ->downloadable()
                                                     ->imageCropAspectRatio('3:4')
                                                     ->getUploadedFileNameForStorageUsing(static function (FileUpload $component, $file): string {
                                                         $name = $component->getRecord()?->name ?? 'user';

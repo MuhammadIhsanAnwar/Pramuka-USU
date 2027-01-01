@@ -2,6 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admin\Widgets\AttendanceChartWidget;
+use App\Filament\Admin\Widgets\NewsMonthlyChartWidget;
+use App\Filament\Admin\Widgets\WebsiteVisitChartWidget;
 use App\Filament\User\Pages\EditProfile;
 use App\Filament\User\Pages\HeregistrationPage;
 use App\Http\Middleware\RedirectFilamentToLogin;
@@ -68,6 +71,11 @@ class UserPanelProvider extends PanelProvider
                 HeregistrationPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/User/Widgets'), for: 'App\\Filament\\User\\Widgets')
+            ->widgets([
+                WebsiteVisitChartWidget::class,
+                AttendanceChartWidget::class,
+                NewsMonthlyChartWidget::class,
+            ])
             ->authMiddleware([RedirectFilamentToLogin::class], isPersistent: true);
     }
 }

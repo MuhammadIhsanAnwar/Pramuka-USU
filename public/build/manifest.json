@@ -41,7 +41,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-a-Bda4lk.css",
+    "file": "assets/app-CVgZjdWs.css",
     "name": "app",
     "names": [
       "app.css"
@@ -65,7 +65,7 @@
     "isEntry": true
   },
   "resources/js/background-removal.js": {
-    "file": "assets/background-removal-Cz6TGRjL.js",
+    "file": "assets/background-removal-Df4_EzMv.js",
     "name": "background-removal",
     "src": "resources/js/background-removal.js",
     "isEntry": true,

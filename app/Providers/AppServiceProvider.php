@@ -18,6 +18,7 @@ use App\Observers\GalleryObserver;
 use App\Observers\NewsPostObserver;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponseContract;
 use Filament\Forms\Components\Select;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
@@ -64,6 +65,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Select::configureUsing(fn (Select $select) => $select->native(false));
+        SelectFilter::configureUsing(fn (SelectFilter $filter) => $filter->native(false));
 
         Event::listen(Login::class, static function (Login $event): void {
             if ($event->user instanceof User) {

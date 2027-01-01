@@ -57,8 +57,8 @@ class UsersPage extends Page implements HasTable
 
                     return 'data:image/svg+xml;base64,'.base64_encode($svg);
                 })
-                ->height(120)
-                ->width(120)
+                ->height(80)
+                ->width(80)
                 ->extraImgAttributes(['style' => 'object-fit: contain']),
             ImageColumn::make('avatar_url')
                 ->label('Foto Profil')
