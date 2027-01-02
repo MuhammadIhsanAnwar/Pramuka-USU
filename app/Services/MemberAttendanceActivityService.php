@@ -35,7 +35,10 @@ class MemberAttendanceActivityService
                     $join->on('presensi_records.presensi_session_id', '=', 'presensi_sessions.id')
                         ->where('presensi_records.user_id', '=', $user->getKey())
                         ->whereNull('presensi_records.deleted_at')
-                        ->where('presensi_records.status', 'hadir');
+                        // Records created before the status normalization may
+                        // still be stored as "terlambat". They are attendance,
+                        // so they must contribute to the member's percentage.
+                        ->whereIn('presensi_records.status', ['hadir', 'terlambat']);
                 })
                 ->whereNull('presensi_sessions.deleted_at')
                 ->whereNull('event_agendas.deleted_at')

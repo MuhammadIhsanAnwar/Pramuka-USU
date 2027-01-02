@@ -85,15 +85,27 @@ class PresensiSessionResource extends Resource
                         ->nullable(),
                     DateTimePicker::make('agenda_starts_at')
                         ->label('Waktu Mulai Agenda')
+                        ->timezone('Asia/Jakarta')
+                        ->seconds(false)
+                        ->displayFormat('d M Y H:i')
                         ->required(),
                     DateTimePicker::make('agenda_ends_at')
                         ->label('Waktu Selesai Agenda')
+                        ->timezone('Asia/Jakarta')
+                        ->seconds(false)
+                        ->displayFormat('d M Y H:i')
                         ->nullable(),
                     DateTimePicker::make('starts_at')
                         ->label('Waktu Mulai Presensi')
+                        ->timezone('Asia/Jakarta')
+                        ->seconds(false)
+                        ->displayFormat('d M Y H:i')
                         ->required(),
                     DateTimePicker::make('ends_at')
                         ->label('Waktu Selesai Presensi')
+                        ->timezone('Asia/Jakarta')
+                        ->seconds(false)
+                        ->displayFormat('d M Y H:i')
                         ->required(),
                     Select::make('status')
                         ->label('Status')

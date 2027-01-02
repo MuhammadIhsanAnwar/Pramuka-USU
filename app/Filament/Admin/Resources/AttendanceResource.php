@@ -59,10 +59,16 @@ class AttendanceResource extends Resource
                     ->preload(),
                 DateTimePicker::make('starts_at')
                     ->label('Mulai Presensi')
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i')
                     ->required()
                     ->default(now()),
                 DateTimePicker::make('ends_at')
                     ->label('Batas Presensi')
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i')
                     ->required()
                     ->default(fn () => now()->addHour()),
                 TextInput::make('latitude')

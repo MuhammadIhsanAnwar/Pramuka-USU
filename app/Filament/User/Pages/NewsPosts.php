@@ -78,7 +78,9 @@ class NewsPosts extends Page
                     ->helperText('Unggah hingga 4 foto tambahan. Maksimal 5 foto termasuk foto sampul.'),
                 DateTimePicker::make('published_at')
                     ->label('Tanggal Terbit')
-                    ->timezone('Asia/Jakarta'),
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i'),
                 Select::make('status')
                     ->label('Status')
                     ->options([

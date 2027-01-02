@@ -86,7 +86,7 @@ class PresensiController extends Controller
         if ($validated['status'] === 'hadir' && $timeMode === 'manual' && blank($validated['scanned_at'] ?? null)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Isi jam presensi manual terlebih dahulu.',
+                'message' => 'Isi tanggal dan jam presensi manual terlebih dahulu.',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

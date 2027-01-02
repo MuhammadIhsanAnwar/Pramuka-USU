@@ -60,9 +60,15 @@ class HeregistrationCampaignResource extends Resource
                     ->columnSpanFull(),
                 DateTimePicker::make('opens_at')
                     ->label('Mulai Heregistrasi')
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i')
                     ->required(),
                 DateTimePicker::make('deadline_at')
                     ->label('Batas Akhir')
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i')
                     ->required()
                     ->rules(['after:opens_at']),
                 ToggleButtons::make('target_type')

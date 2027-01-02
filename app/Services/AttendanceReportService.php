@@ -354,6 +354,7 @@ class AttendanceReportService
             ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external'])
             ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) >= ?', [$start])
             ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) < ?', [$end])
+            ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) <= ?', [now()])
             ->orderByRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at)')
             ->get();
 
@@ -376,6 +377,7 @@ class AttendanceReportService
             ->whereIn(DB::raw('LOWER(type)'), ['internal', 'external'])
             ->where('starts_at', '>=', $start)
             ->where('starts_at', '<', $end)
+            ->where('starts_at', '<=', now())
             ->whereNotExists(function ($query): void {
                 $query->selectRaw('1')
                     ->from('presensi_sessions')

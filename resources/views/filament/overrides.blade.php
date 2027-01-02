@@ -735,6 +735,28 @@ html.fi .flatpickr-calendar .flatpickr-day.disabled:hover {
   color: #c9c0ba !important;
   background: transparent !important;
 }
+html.fi .flatpickr-calendar .flatpickr-time {
+  height: 44px !important;
+  max-height: 44px !important;
+  color: #3e271a !important;
+  line-height: 44px !important;
+}
+html.fi .flatpickr-calendar .flatpickr-time .numInputWrapper {
+  height: 34px !important;
+  min-width: 2.4rem !important;
+}
+html.fi .flatpickr-calendar .flatpickr-time input,
+html.fi .flatpickr-calendar .flatpickr-time input.flatpickr-hour,
+html.fi .flatpickr-calendar .flatpickr-time input.flatpickr-minute,
+html.fi .flatpickr-calendar .flatpickr-time input.flatpickr-second {
+  height: 34px !important;
+  color: #3e271a !important;
+  -webkit-text-fill-color: #3e271a !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 @media (max-width: 360px) {
   html.fi .flatpickr-calendar {
     width: min(304px, calc(100vw - 24px)) !important;

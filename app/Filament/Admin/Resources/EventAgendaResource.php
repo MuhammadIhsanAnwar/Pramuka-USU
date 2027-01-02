@@ -77,9 +77,15 @@ class EventAgendaResource extends Resource
                     ->default('draft'),
                 DateTimePicker::make('starts_at')
                     ->label('Mulai')
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i')
                     ->required(),
                 DateTimePicker::make('ends_at')
-                    ->label('Selesai'),
+                    ->label('Selesai')
+                    ->timezone('Asia/Jakarta')
+                    ->seconds(false)
+                    ->displayFormat('d M Y H:i'),
             ]);
     }
 

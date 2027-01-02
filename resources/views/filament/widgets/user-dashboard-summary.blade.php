@@ -1,8 +1,10 @@
 <style>
+    html.fi .fi-wi:has(.user-dashboard-summary-card),
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) {
         display: block !important;
         grid-column: 1 / -1 !important;
         width: 100% !important;
+        max-width: none !important;
         min-width: 0 !important;
     }
 
@@ -11,12 +13,12 @@
         width: 100% !important;
         max-width: none !important;
         box-sizing: border-box !important;
-        grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(220px, 1fr)) !important;
+        grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) !important;
     }
 
     .user-dashboard-summary-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
         grid-template-rows: 1fr;
         align-items: stretch;
         gap: 1rem;
@@ -238,14 +240,14 @@
         line-height: 1.25;
         font-weight: 800;
         color: #0f172a;
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-email {
         margin: 0.25rem 0 0;
         font-size: 0.75rem;
         color: #64748b;
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .user-dashboard-summary-card .user-dashboard-summary-qr {
