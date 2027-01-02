@@ -6,7 +6,6 @@ use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class PresensiService
@@ -94,9 +93,9 @@ class PresensiService
     {
         $sessionName = Str::slug($session->name ?: $session->agenda?->name ?: 'presensi') ?: 'presensi';
         $userName = Str::slug($user->name ?? $user->id);
-        $filename = sprintf('%s.%s', $userName, $photo->extension());
+        $filename = sprintf('%s.jpg', $userName);
         $folder = sprintf('bukti_presensi/%s', $sessionName);
 
-        return Storage::disk('public_storage')->putFileAs($folder, $photo, $filename);
+        return app(AttendancePhotoCompressor::class)->compressAndStore($photo, $folder, $filename);
     }
 }

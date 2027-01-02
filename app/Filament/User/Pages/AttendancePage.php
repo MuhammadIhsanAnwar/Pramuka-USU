@@ -167,6 +167,7 @@ class AttendancePage extends Page implements HasTable
                 ->label('Lakukan Presensi')
                 ->modalHeading('Lakukan Presensi')
                 ->modalWidth('4xl')
+                ->modalCancelAction(false)
                 ->extraModalWindowAttributes(['class' => 'user-attendance-modal'])
                 ->disabled(fn (EventAgenda $record): bool => $record->attendances->isNotEmpty()
                     || ($record->ends_at !== null && now()->greaterThan($record->ends_at)))

@@ -12,42 +12,55 @@
                     $defaultTypes = ['internal', 'eksternal'];
                     $types = array_values(array_unique(array_merge($defaultTypes, $availableTypes ?? [])));
                     $sel = strtolower((string) ($selectedType ?? ''));
+                    $selectedTypeLabel = 'Semua jenis';
+                    foreach ($types as $type) {
+                        if (strtolower(trim((string) $type)) === $sel) {
+                            $selectedTypeLabel = $sel === 'internal'
+                                ? 'Internal'
+                                : ($sel === 'eksternal' ? 'Eksternal' : Str::title(str_replace(['_', '-'], ' ', $type)));
+                            break;
+                        }
+                    }
+                    $selectedYearLabel = filled($selectedYear) ? (string) $selectedYear : 'Semua tahun';
                 @endphp
 
-                <label class="agenda-filter-field" for="jenis">
+                <div class="agenda-filter-field">
                     <span>Jenis kegiatan</span>
-                    <span class="agenda-filter-select-wrap">
-                        <select name="jenis" id="jenis" onchange="this.form.submit()" class="agenda-filter-select" aria-label="Pilih jenis kegiatan">
-                            <option value="">Semua jenis</option>
+                    <details class="agenda-filter-dropdown">
+                        <summary class="agenda-filter-trigger">
+                            <span>{{ $selectedTypeLabel }}</span>
+                            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+                        </summary>
+                        <nav class="agenda-filter-menu" aria-label="Jenis kegiatan">
+                            <a class="agenda-filter-option {{ $sel === '' ? 'is-selected' : '' }}" @if ($sel === '') aria-current="page" @endif href="{{ route('agenda.index', ['tahun' => filled($selectedYear) ? $selectedYear : null]) }}">Semua jenis</a>
                             @foreach ($types as $type)
-                                @php $t = strtolower(trim((string) $type)); @endphp
-                                <option value="{{ $t }}" @selected($t === $sel)>
-                                    @if ($t === 'eksternal')
-                                        Eksternal
-                                    @elseif ($t === 'internal')
-                                        Internal
-                                    @else
-                                        {{ Str::title(str_replace(['_', '-'], ' ', $type)) }}
-                                    @endif
-                                </option>
+                                @php
+                                    $typeValue = strtolower(trim((string) $type));
+                                    $typeLabel = $typeValue === 'internal'
+                                        ? 'Internal'
+                                        : ($typeValue === 'eksternal' ? 'Eksternal' : Str::title(str_replace(['_', '-'], ' ', $type)));
+                                @endphp
+                                <a class="agenda-filter-option {{ $sel === $typeValue ? 'is-selected' : '' }}" @if ($sel === $typeValue) aria-current="page" @endif href="{{ route('agenda.index', ['jenis' => $typeValue, 'tahun' => filled($selectedYear) ? $selectedYear : null]) }}">{{ $typeLabel }}</a>
                             @endforeach
-                        </select>
-                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
-                    </span>
-                </label>
+                        </nav>
+                    </details>
+                </div>
 
-                <label class="agenda-filter-field" for="tahun">
+                <div class="agenda-filter-field">
                     <span>Tahun</span>
-                    <span class="agenda-filter-select-wrap">
-                        <select name="tahun" id="tahun" onchange="this.form.submit()" class="agenda-filter-select" aria-label="Pilih tahun">
-                            <option value="">Semua tahun</option>
+                    <details class="agenda-filter-dropdown">
+                        <summary class="agenda-filter-trigger">
+                            <span>{{ $selectedYearLabel }}</span>
+                            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+                        </summary>
+                        <nav class="agenda-filter-menu" aria-label="Tahun">
+                            <a class="agenda-filter-option {{ filled($selectedYear) ? '' : 'is-selected' }}" @if (! filled($selectedYear)) aria-current="page" @endif href="{{ route('agenda.index', ['jenis' => filled($selectedType) ? $selectedType : null]) }}">Semua tahun</a>
                             @foreach ($availableYears as $year)
-                                <option value="{{ $year }}" @selected((string) $year === (string) $selectedYear)>{{ $year }}</option>
+                                <a class="agenda-filter-option {{ (string) $year === (string) $selectedYear ? 'is-selected' : '' }}" @if ((string) $year === (string) $selectedYear) aria-current="page" @endif href="{{ route('agenda.index', ['jenis' => filled($selectedType) ? $selectedType : null, 'tahun' => $year]) }}">{{ $year }}</a>
                             @endforeach
-                        </select>
-                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
-                    </span>
-                </label>
+                        </nav>
+                    </details>
+                </div>
             </form>
         </div>
 

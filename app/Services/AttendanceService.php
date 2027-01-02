@@ -93,6 +93,10 @@ class AttendanceService
     {
         $folderName = Str::slug($eventAgenda->name) ?: 'presensi';
 
-        return $photo->storePublicly("bukti_presensi/{$folderName}", 'public_storage');
+        return app(AttendancePhotoCompressor::class)->compressAndStore(
+            $photo,
+            "bukti_presensi/{$folderName}",
+            Str::uuid().'.jpg',
+        );
     }
 }

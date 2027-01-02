@@ -78,6 +78,7 @@
     align-items: end;
     gap: .75rem;
     padding: .75rem;
+    overflow: visible;
     border: 1px solid rgb(223 210 198 / 80%);
     border-radius: 1.1rem;
     background: rgb(255 255 255 / 82%);
@@ -94,17 +95,19 @@
     letter-spacing: .045em;
 }
 
-.agenda-filter-select-wrap {
+.agenda-filter-dropdown {
     position: relative;
     display: block;
 }
 
-.agenda-filter-select {
-    display: block;
+.agenda-filter-trigger {
+    display: flex;
     width: 100%;
     min-height: 2.75rem;
-    appearance: none;
-    padding: .65rem 2.6rem .65rem .9rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem;
+    padding: .65rem .9rem;
     border: 1px solid #dfd2c6;
     border-radius: .8rem;
     background: #fffdf9;
@@ -113,37 +116,81 @@
     font-weight: 650;
     box-shadow: 0 2px 5px rgb(62 39 26 / 5%);
     cursor: pointer;
+    list-style: none;
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
-.agenda-filter-select:hover {
+.agenda-filter-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.agenda-filter-trigger:hover,
+.agenda-filter-dropdown[open] .agenda-filter-trigger {
     border-color: #b89a82;
     background-color: #fff;
 }
 
-.agenda-filter-select:focus-visible {
+.agenda-filter-trigger:focus-visible {
     border-color: #9b7658;
     outline: 0;
     box-shadow: 0 0 0 3px rgb(201 162 39 / 20%);
 }
 
-.agenda-filter-select-wrap > svg {
-    position: absolute;
-    top: 50%;
-    right: .8rem;
+.agenda-filter-trigger > svg {
+    flex: 0 0 auto;
     width: 1rem;
     height: 1rem;
-    transform: translateY(-50%);
-    pointer-events: none;
     stroke: #5d4037;
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+    transition: transform 150ms ease;
 }
 
-.agenda-filter-select option {
+.agenda-filter-dropdown[open] .agenda-filter-trigger > svg {
+    transform: rotate(180deg);
+}
+
+.agenda-filter-menu {
+    position: absolute;
+    z-index: 50;
+    top: calc(100% + .4rem);
+    left: 0;
+    display: grid;
+    width: max(100%, 11rem);
+    max-height: 16rem;
+    gap: .15rem;
+    padding: .4rem;
+    overflow-y: auto;
+    border: 1px solid #e7d9ca;
+    border-radius: .85rem;
     background: #fffdf9;
+    box-shadow: 0 14px 32px rgb(62 39 26 / 16%);
+}
+
+.agenda-filter-option {
+    display: flex;
+    min-height: 2.5rem;
+    align-items: center;
+    padding: .55rem .7rem;
+    border-radius: .55rem;
+    color: #544236;
+    font-size: .9rem;
+    font-weight: 550;
+    text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agenda-filter-option:hover,
+.agenda-filter-option:focus-visible {
+    outline: 0;
+    background: #f5eee4;
     color: #3e271a;
+}
+
+.agenda-filter-option.is-selected {
+    background: #3e271a;
+    color: #fff;
 }
 
 @media (max-width: 639px) {

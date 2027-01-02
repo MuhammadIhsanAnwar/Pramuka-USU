@@ -579,6 +579,20 @@
         }
     };
 
+    const getAttendanceCameraStream = async (facingMode) => {
+        try {
+            return await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { exact: facingMode } },
+                audio: false,
+            });
+        } catch {
+            return navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: facingMode } },
+                audio: false,
+            });
+        }
+    };
+
     const updateAttendanceSubmitButton = (form) => {
         const submitButton = form.querySelector('[data-presensi-submit]');
         const requiresPhoto = Boolean(form.querySelector('[data-attendance-camera]'));
@@ -593,7 +607,7 @@
 
     const handleAttendanceCameraClick = async (event) => {
         const target = event.target instanceof Element
-            ? event.target.closest('[data-camera-start], [data-camera-capture], [data-camera-retake]')
+            ? event.target.closest('[data-camera-start], [data-camera-capture], [data-camera-switch], [data-camera-retake]')
             : null;
         if (!target) return;
 
@@ -605,6 +619,7 @@
         const cameraStatus = cameraCard?.querySelector('[data-camera-status]');
         const startButton = cameraCard?.querySelector('[data-camera-start]');
         const captureButton = cameraCard?.querySelector('[data-camera-capture]');
+        const switchButton = cameraCard?.querySelector('[data-camera-switch]');
         const retakeButton = cameraCard?.querySelector('[data-camera-retake]');
         if (!cameraCard || !form || !video || !capturedPreview || !placeholder || !cameraStatus || !startButton || !captureButton || !retakeButton) return;
 
@@ -623,17 +638,11 @@
 
             try {
                 stopAttendanceCamera(form, video);
-                let stream;
-                try {
-                    stream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: { ideal: 'environment' } },
-                        audio: false,
-                    });
-                } catch {
-                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                }
+                const stream = await getAttendanceCameraStream('environment').catch(() =>
+                    navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
 
                 form.__attendanceCameraStream = stream;
+                form.dataset.cameraFacingMode = 'environment';
                 video.srcObject = stream;
                 video.hidden = false;
                 capturedPreview.hidden = true;
@@ -641,6 +650,11 @@
                 captureButton.hidden = false;
                 captureButton.disabled = true;
                 retakeButton.hidden = true;
+                if (switchButton) {
+                    switchButton.hidden = false;
+                    switchButton.disabled = false;
+                    switchButton.textContent = 'Ganti ke kamera depan';
+                }
                 startButton.hidden = true;
                 await video.play();
                 captureButton.disabled = false;
@@ -650,6 +664,7 @@
                 startButton.disabled = false;
                 startButton.hidden = false;
                 captureButton.hidden = true;
+                if (switchButton) switchButton.hidden = true;
                 placeholder.hidden = false;
                 cameraStatus.textContent = error?.name === 'NotAllowedError'
                     ? 'Izin kamera belum diberikan. Izinkan akses kamera di browser lalu tekan Buka Kamera lagi.'
@@ -663,13 +678,65 @@
             return;
         }
 
+        if (target.matches('[data-camera-switch]')) {
+            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !switchButton) {
+                cameraStatus.textContent = 'Perangkat ini tidak mendukung pergantian kamera.';
+                return;
+            }
+
+            const previousFacingMode = form.dataset.cameraFacingMode === 'user' ? 'user' : 'environment';
+            const nextFacingMode = previousFacingMode === 'environment' ? 'user' : 'environment';
+            switchButton.disabled = true;
+            captureButton.disabled = true;
+            cameraStatus.textContent = nextFacingMode === 'user'
+                ? 'Beralih ke kamera depan...'
+                : 'Beralih ke kamera belakang...';
+
+            try {
+                stopAttendanceCamera(form, video);
+                const stream = await getAttendanceCameraStream(nextFacingMode);
+                form.__attendanceCameraStream = stream;
+                form.dataset.cameraFacingMode = nextFacingMode;
+                video.srcObject = stream;
+                await video.play();
+                switchButton.textContent = nextFacingMode === 'user'
+                    ? 'Ganti ke kamera belakang'
+                    : 'Ganti ke kamera depan';
+                cameraStatus.textContent = nextFacingMode === 'user'
+                    ? 'Kamera depan aktif.'
+                    : 'Kamera belakang aktif.';
+            } catch {
+                try {
+                    const stream = await getAttendanceCameraStream(previousFacingMode);
+                    form.__attendanceCameraStream = stream;
+                    video.srcObject = stream;
+                    await video.play();
+                } catch {
+                    video.hidden = true;
+                    placeholder.hidden = false;
+                    cameraStatus.textContent = 'Kamera gagal dibuka kembali. Tekan Buka Kamera untuk mencoba lagi.';
+                    startButton.hidden = false;
+                    startButton.disabled = false;
+                    switchButton.hidden = true;
+                    return;
+                }
+
+                cameraStatus.textContent = 'Kamera pilihan tidak tersedia. Kamera sebelumnya tetap aktif.';
+            } finally {
+                switchButton.disabled = false;
+                captureButton.disabled = false;
+            }
+
+            return;
+        }
+
         if (target.matches('[data-camera-capture]')) {
             if (!video.videoWidth || !video.videoHeight) {
                 cameraStatus.textContent = 'Kamera belum siap. Tunggu sebentar lalu coba lagi.';
                 return;
             }
 
-            const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+            const scale = Math.min(1, 1440 / Math.max(video.videoWidth, video.videoHeight));
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(video.videoWidth * scale);
             canvas.height = Math.round(video.videoHeight * scale);
@@ -709,9 +776,10 @@
                 placeholder.hidden = true;
                 captureButton.hidden = true;
                 startButton.hidden = true;
+                if (switchButton) switchButton.hidden = true;
                 retakeButton.hidden = false;
                 cameraStatus.textContent = 'Foto bukti siap. Periksa hasilnya sebelum mengirim presensi.';
-            }, 'image/jpeg', 0.88);
+            }, 'image/jpeg', 0.76);
 
             return;
         }
@@ -730,6 +798,7 @@
         capturedPreview.removeAttribute('src');
         placeholder.hidden = false;
         retakeButton.hidden = true;
+        if (switchButton) switchButton.hidden = true;
         startButton.hidden = false;
         startButton.disabled = false;
         captureButton.hidden = false;
@@ -831,7 +900,7 @@
                     return;
                 }
 
-                const maxDimension = 1600;
+                const maxDimension = 1440;
                 const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.round(video.videoWidth * scale);
@@ -863,7 +932,7 @@
                     startCameraButton.hidden = true;
                     retakeButton.hidden = false;
                     cameraStatus.textContent = 'Foto bukti siap. Periksa hasilnya sebelum mengirim presensi.';
-                }, 'image/jpeg', 0.88);
+                }, 'image/jpeg', 0.76);
             });
 
             retakeButton.addEventListener('click', () => {

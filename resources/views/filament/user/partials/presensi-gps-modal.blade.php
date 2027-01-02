@@ -20,14 +20,14 @@
         <div class="user-attendance-camera" data-attendance-camera>
             <div class="user-attendance-camera__heading">
                 <div>
-                    <h3>Foto bukti presensi <span>*</span></h3>
+                    <h3>Foto bukti hadir kegiatan <span>*</span></h3>
                     <p>Ambil foto langsung menggunakan kamera perangkat.</p>
                 </div>
                 <span class="user-attendance-camera__badge">Wajib</span>
             </div>
             <div class="user-attendance-camera__preview">
                 <video data-camera-preview autoplay muted playsinline aria-label="Pratinjau kamera presensi" hidden></video>
-                <img data-camera-captured alt="Foto bukti presensi yang diambil" hidden>
+                <img data-camera-captured alt="Foto bukti hadir kegiatan yang diambil" hidden>
                 <div data-camera-placeholder>
                     <span aria-hidden="true">◎</span>
                     <p>Kamera belum dibuka</p>
@@ -36,6 +36,7 @@
             <div class="user-attendance-camera__actions">
                 <button type="button" data-camera-start>Buka Kamera</button>
                 <button type="button" data-camera-capture disabled>Ambil Foto</button>
+                <button type="button" data-camera-switch hidden>Ganti ke kamera depan</button>
                 <button type="button" data-camera-retake hidden>Foto Ulang</button>
             </div>
             <p class="user-attendance-camera__status" data-camera-status role="status" aria-live="polite">Izinkan akses kamera untuk mengambil bukti presensi.</p>
