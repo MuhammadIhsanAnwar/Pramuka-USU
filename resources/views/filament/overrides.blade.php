@@ -2430,15 +2430,43 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
 @media (max-width: 480px) {
   html.fi .fi-topbar {
     box-sizing: border-box !important;
+    height: auto !important;
     width: 100% !important;
     max-width: 100vw !important;
+    min-height: 3.5rem !important;
+    flex-wrap: wrap !important;
+    align-content: center !important;
     gap: .2rem !important;
+    row-gap: .15rem !important;
     padding-inline: .35rem !important;
+    padding-block: .2rem !important;
+  }
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"] {
+    order: 0 !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 8.25rem !important;
+    margin-inline-end: auto !important;
+  }
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"] img {
+    display: block !important;
+    max-width: 100% !important;
+    height: 1.5rem !important;
+  }
+  html.fi .fi-topbar-open-sidebar-btn,
+  html.fi .fi-topbar-close-sidebar-btn {
+    order: -1 !important;
+    flex: 0 0 2rem !important;
+    width: 2rem !important;
+    margin: 0 .35rem 0 0 !important;
   }
   html.fi .fi-topbar-end {
-    flex: 1 1 auto !important;
+    box-sizing: border-box !important;
+    order: 1 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
     min-width: 0 !important;
-    max-width: calc(100vw - 2.5rem) !important;
     justify-content: flex-end !important;
     gap: .1rem !important;
   }
@@ -2492,6 +2520,16 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
     min-width: min(14rem, calc(100vw - 1rem)) !important;
     max-width: calc(100vw - 1rem) !important;
   }
+  html.fi .fi-dropdown-panel .fi-dropdown-header,
+  html.fi .fi-dropdown-panel .fi-dropdown-header > div,
+  html.fi .fi-dropdown-panel .fi-dropdown-header p {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
   html.fi .fi-main,
   html.fi .fi-main-ctn,
   html.fi .fi-page,
@@ -2499,6 +2537,55 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
     box-sizing: border-box !important;
     min-width: 0 !important;
     max-width: 100% !important;
+  }
+}
+
+@media (max-width: 360px) {
+  html.fi .fi-topbar {
+    height: auto !important;
+    min-height: 3.5rem !important;
+    flex-wrap: wrap !important;
+    align-content: center !important;
+    row-gap: .15rem !important;
+    padding-block: .2rem !important;
+  }
+  html.fi .fi-topbar-start {
+    flex: 0 0 auto !important;
+    min-width: 2.25rem !important;
+  }
+  html.fi .fi-topbar-end {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    margin-inline-start: 0 !important;
+  }
+  html.fi .fi-topbar-end .filament-panel-topbar-actions > button,
+  html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle],
+  html.fi .fi-topbar-end .panel-search-trigger {
+    width: 1.35rem !important;
+    height: 1.35rem !important;
+    flex-basis: 1.35rem !important;
+    min-width: 1.35rem !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger {
+    max-width: 6rem !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger-name {
+    max-width: 3.25rem !important;
+  }
+  html.fi .siprausu-realtime-clock {
+    max-width: 4.5rem !important;
+    min-height: 2.8rem !important;
+  }
+  html.fi .siprausu-realtime-clock__date {
+    max-width: 3.7rem !important;
+    white-space: normal !important;
+    line-height: 1.05 !important;
+  }
+  html.fi .siprausu-realtime-clock__time {
+    font-size: .65rem !important;
   }
 }
 </style>

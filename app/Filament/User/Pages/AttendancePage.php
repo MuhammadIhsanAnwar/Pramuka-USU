@@ -169,8 +169,15 @@ class AttendancePage extends Page implements HasTable
                 ->modalWidth('4xl')
                 ->modalCancelAction(false)
                 ->extraModalWindowAttributes(['class' => 'user-attendance-modal'])
-                ->disabled(fn (EventAgenda $record): bool => $record->attendances->isNotEmpty()
-                    || ($record->ends_at !== null && now()->greaterThan($record->ends_at)))
+                ->disabled(function (EventAgenda $record): bool {
+                    $session = $record->presensiSessions->first();
+                    $startsAt = $session?->starts_at ?? $record->starts_at;
+                    $endsAt = $session?->ends_at ?? $record->ends_at;
+
+                    return $record->attendances->isNotEmpty()
+                        || ($startsAt !== null && now()->lt($startsAt))
+                        || ($endsAt !== null && now()->greaterThanOrEqualTo($endsAt));
+                })
                 ->modalContent(fn (EventAgenda $record) => view('filament.user.partials.presensi-gps-modal', ['eventAgenda' => $record])),
         ];
     }
