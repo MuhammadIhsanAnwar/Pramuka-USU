@@ -631,12 +631,9 @@ class AttendanceReportService
             return [];
         }
 
-        $through = collect($activities)
-            ->max(static fn (array $activity) => $activity['starts_at']);
-
         return UserActivityStatusHistory::query()
             ->whereIn('user_id', $users->modelKeys())
-            ->where('effective_at', '<=', $through)
+            ->where('effective_at', '<=', now())
             ->orderBy('effective_at')
             ->get()
             ->groupBy(static fn (UserActivityStatusHistory $history): string => (string) $history->user_id)
@@ -707,7 +704,13 @@ class AttendanceReportService
         $isPresent = $record !== null && in_array($record['status'], self::PRESENT_STATUSES, true);
 
         if ($status['membership_stage'] === 'candidate') {
-            return $isPresent ? true : null;
+            if ($isPresent) {
+                return true;
+            }
+
+            return $this->currentMembershipStage($user, $statusHistory) === 'candidate'
+                ? false
+                : null;
         }
 
         if ($record !== null) {
@@ -717,6 +720,19 @@ class AttendanceReportService
         return $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value)
             ? null
             : false;
+    }
+
+    /**
+     * @param  array<string, Collection<int, UserActivityStatusHistory>>  $statusHistory
+     */
+    private function currentMembershipStage(User $user, array $statusHistory): string
+    {
+        $history = $statusHistory[(string) $user->getKey()] ?? collect();
+        $latest = $history->last();
+
+        return $latest instanceof UserActivityStatusHistory
+            ? $latest->membership_stage
+            : ($user->isCalonAnggota() ? 'candidate' : 'member');
     }
 
     /**
