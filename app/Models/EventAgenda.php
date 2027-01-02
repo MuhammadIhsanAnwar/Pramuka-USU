@@ -126,6 +126,7 @@ class EventAgenda extends Model
             if ($agenda->isForceDeleting()) {
                 $agenda->attendances()->delete();
             } else {
+                $agenda->forceFill(['status' => 'draft'])->saveQuietly();
                 $agenda->attendances()->whereNull('deleted_at')->update(['deleted_at' => now()]);
             }
         });

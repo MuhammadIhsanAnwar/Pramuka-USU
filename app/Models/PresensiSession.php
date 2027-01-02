@@ -103,11 +103,13 @@ class PresensiSession extends Model
                 $session->records()->withTrashed()->forceDelete();
             } else {
                 $session->records()->delete();
+                $session->forceFill(['status' => 'draft'])->saveQuietly();
             }
 
             $agenda = $session->agenda;
 
             if (! $session->isForceDeleting() && $agenda && ! $agenda->trashed()) {
+                $agenda->forceFill(['status' => 'draft'])->saveQuietly();
                 $agenda->delete();
             }
         });

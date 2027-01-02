@@ -3060,20 +3060,31 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
 
 @media (max-width: 480px) {
   html.fi .fi-topbar-end .siprausu-realtime-clock {
-    overflow: hidden !important;
+    flex-basis: 4.8rem !important;
+    width: 4.8rem !important;
+    max-width: 4.8rem !important;
+    overflow: visible !important;
   }
 
   html.fi .fi-topbar-end .siprausu-realtime-clock__content {
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
   html.fi .fi-topbar-end .siprausu-realtime-clock__time {
     display: block !important;
-    max-width: 100% !important;
-    overflow: hidden !important;
+    max-width: none !important;
+    overflow: visible !important;
     white-space: nowrap !important;
-    font-size: .58rem !important;
-    letter-spacing: 0 !important;
+    font-size: .54rem !important;
+    letter-spacing: -.015em !important;
+  }
+}
+
+@media (max-width: 360px) {
+  html.fi .fi-topbar-end .siprausu-realtime-clock {
+    flex-basis: 4.6rem !important;
+    width: 4.6rem !important;
+    max-width: 4.6rem !important;
   }
 }
 </style>
