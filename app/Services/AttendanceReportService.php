@@ -516,10 +516,7 @@ class AttendanceReportService
             }
 
             $userId = (string) $record->user_id;
-            $status = (string) $record->status;
-            if ($status === 'terlambat') {
-                $status = 'hadir';
-            }
+            $status = $this->normalizeAttendanceStatus((string) $record->status);
 
             $existing = $mapped[$userId] ?? null;
             if ($existing !== null) {
@@ -690,6 +687,13 @@ class AttendanceReportService
      */
     private function attendanceMarkForActivity(User $user, array $activity, ?array $record, array $statusHistory): ?bool
     {
+        // A saved presence record is the source of truth for attendance. It must
+        // remain counted even if a later profile/status change or a target rule
+        // would otherwise hide the member from the historical denominator.
+        if ($record !== null && in_array($this->normalizeAttendanceStatus($record['status']), self::PRESENT_STATUSES, true)) {
+            return true;
+        }
+
         $status = $this->membershipStatusAt($user, $activity['starts_at'], $statusHistory);
 
         if ($status === null || ! $status['is_active']) {
@@ -704,25 +708,26 @@ class AttendanceReportService
             }
         }
 
-        $isPresent = $record !== null && in_array($record['status'], self::PRESENT_STATUSES, true);
-
         if ($status['membership_stage'] === 'candidate') {
-            if ($isPresent) {
-                return true;
-            }
-
             return $this->currentMembershipStage($user, $statusHistory) === 'candidate'
                 ? false
                 : null;
         }
 
         if ($record !== null) {
-            return $isPresent;
+            return false;
         }
 
         return $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value)
             ? null
             : false;
+    }
+
+    private function normalizeAttendanceStatus(string $status): string
+    {
+        $status = mb_strtolower(trim($status));
+
+        return $status === 'terlambat' ? 'hadir' : $status;
     }
 
     /**
