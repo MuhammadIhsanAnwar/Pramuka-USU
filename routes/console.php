@@ -15,3 +15,7 @@ Schedule::command('heregistration:deactivate-overdue')
 Schedule::command('forms:deactivate-expired')
     ->everyMinute()
     ->withoutOverlapping();
+
+Schedule::command('attendance:mark-expired-absences')
+    ->everyMinute()
+    ->withoutOverlapping();

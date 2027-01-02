@@ -114,7 +114,7 @@ class AttendanceReportService
                 'id' => $activity['id'],
                 'name' => $activity['name'],
                 'type_label' => $this->activityTypeLabel($activity['type']),
-                'date' => $activity['starts_at']->format('d/m/Y H:i'),
+                'date' => $activity['starts_at']->format('d/m/Y'),
                 'sort_timestamp' => $activity['starts_at']->getTimestamp(),
                 'present_count' => $presentCount,
                 'absent_count' => $eligibleCount - $presentCount,
@@ -700,14 +700,6 @@ class AttendanceReportService
             return null;
         }
 
-        if (is_array($activity['target_user_kinds'])) {
-            $userKind = $user->jenis_user?->value;
-
-            if (! is_string($userKind) || ! in_array($userKind, $activity['target_user_kinds'], true)) {
-                return null;
-            }
-        }
-
         if ($status['membership_stage'] === 'candidate') {
             return $this->currentMembershipStage($user, $statusHistory) === 'candidate'
                 ? false
@@ -716,6 +708,14 @@ class AttendanceReportService
 
         if ($record !== null) {
             return false;
+        }
+
+        if (is_array($activity['target_user_kinds'])) {
+            $userKind = $user->jenis_user?->value;
+
+            if (! is_string($userKind) || ! in_array($userKind, $activity['target_user_kinds'], true)) {
+                return null;
+            }
         }
 
         return $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value)
