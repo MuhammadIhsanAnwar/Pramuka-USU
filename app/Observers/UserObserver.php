@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\User;
 use App\Models\UserActivityStatusHistory;
+use Illuminate\Support\Facades\Schema;
 
 class UserObserver
 {
@@ -23,6 +24,10 @@ class UserObserver
 
     private function recordStatus(User $user, \Illuminate\Support\Carbon $effectiveAt): void
     {
+        if (! Schema::hasTable('user_activity_status_histories')) {
+            return;
+        }
+
         UserActivityStatusHistory::query()->create([
             'user_id' => $user->getKey(),
             'membership_stage' => $user->isCalonAnggota() ? 'candidate' : 'member',

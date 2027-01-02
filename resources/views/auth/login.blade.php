@@ -59,11 +59,7 @@
                     @enderror
                 </div>
 
-                <div class="flex items-center justify-between text-sm text-slate-600">
-                    <label class="inline-flex items-center gap-2">
-                        <input type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 text-[#5D4037] focus:ring-[#5D4037]" />
-                        Remember me
-                    </label>
+                <div class="flex items-center justify-end text-sm text-slate-600">
                     @if (Route::has('password.request'))
                         <a href="{{ route('password.request') }}" class="font-semibold text-[#5D4037] hover:text-[#452a13]">Lupa password?</a>
                     @endif

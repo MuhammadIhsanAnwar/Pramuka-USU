@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 
 class AttendanceReportService
@@ -574,13 +575,15 @@ class AttendanceReportService
 
         $through = collect($activities)
             ->max(static fn (array $activity) => $activity['starts_at']);
-        $historyUserIds = UserActivityStatusHistory::query()
-            ->where('effective_at', '<=', $through)
-            ->whereHas('user', fn (Builder $query) => $query
-                ->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', RoleName::Admin->value)))
-            ->distinct()
-            ->pluck('user_id')
-            ->all();
+        $historyUserIds = Schema::hasTable('user_activity_status_histories')
+            ? UserActivityStatusHistory::query()
+                ->where('effective_at', '<=', $through)
+                ->whereHas('user', fn (Builder $query) => $query
+                    ->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', RoleName::Admin->value)))
+                ->distinct()
+                ->pluck('user_id')
+                ->all()
+            : [];
 
         $users = UnitMemberOrdering::apply(User::withTrashed()
             ->with('roles')
@@ -627,12 +630,12 @@ class AttendanceReportService
      */
     private function statusHistoryForUsers(Collection $users, array $activities): array
     {
-        if ($users->isEmpty() || $activities === []) {
+        if ($users->isEmpty() || $activities === [] || ! Schema::hasTable('user_activity_status_histories')) {
             return [];
         }
 
         return UserActivityStatusHistory::query()
-            ->whereIn('user_id', $users->modelKeys())
+            ->whereIn('user_id', $users->map(static fn (User $user): int => (int) $user->getKey())->all())
             ->where('effective_at', '<=', now())
             ->orderBy('effective_at')
             ->get()
