@@ -90,6 +90,7 @@ class GalleryResource extends Resource
             ->columns([
                 ImageColumn::make('image_path')
                     ->label('Foto')
+                    ->extraImgAttributes(['loading' => 'lazy', 'decoding' => 'async'])
                     ->disk(static fn (Gallery $record): string => filled($record->image_path) && Storage::disk('public_storage')->exists($record->image_path)
                         ? 'public_storage'
                         : 'public')
@@ -103,7 +104,7 @@ class GalleryResource extends Resource
                     ->badge()
                     ->searchable(),
                 TextColumn::make('uploader.name')
-                    ->label('Upload Oleh'),
+                    ->label('Diunggah Oleh'),
                 TextColumn::make('created_at')
                     ->dateTime('d F Y H:i:s')
                     ->sortable(),

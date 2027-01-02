@@ -114,7 +114,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.public', static function ($view): void {
             $settings = Cache::remember('public.layout.settings', now()->addMinutes(10), static function (): array {
                 return SiteSetting::query()
-                    ->whereIn('setting_key', ['contact_email', 'footer_social_links'])
+                    ->whereIn('setting_key', ['contact_email', 'footer_social_links', 'archive_page_enabled'])
                     ->get(['setting_key', 'setting_value'])
                     ->mapWithKeys(fn (SiteSetting $setting): array => [$setting->setting_key => $setting->value])
                     ->all();
@@ -123,10 +123,16 @@ class AppServiceProvider extends ServiceProvider
             $footerEmail = $settings['contact_email'] ?? null;
             $footerEmail = is_array($footerEmail) ? ($footerEmail[0] ?? null) : $footerEmail;
             $footerSocialLinks = $settings['footer_social_links'] ?? [];
+            $archivePageEnabled = $settings['archive_page_enabled'] ?? true;
+
+            if (is_array($archivePageEnabled)) {
+                $archivePageEnabled = $archivePageEnabled[0] ?? true;
+            }
 
             $view->with([
                 'footerEmail' => $footerEmail ?? 'pramuka@usu.ac.id',
                 'footerSocialLinks' => $footerSocialLinks,
+                'archivePageEnabled' => filter_var($archivePageEnabled, FILTER_VALIDATE_BOOLEAN),
             ]);
         });
 

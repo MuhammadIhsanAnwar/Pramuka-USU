@@ -5,16 +5,21 @@ namespace App\Services;
 use App\Enums\UserKind;
 use App\Models\ArchiveFolder;
 use App\Models\ArchiveLink;
+use App\Models\Attendance;
 use App\Models\EventAgenda;
 use App\Models\Gallery;
 use App\Models\GalleryFolder;
 use App\Models\GoogleForm;
 use App\Models\HeregistrationCampaign;
+use App\Models\HeregistrationSubmission;
 use App\Models\HistoryPage;
 use App\Models\IncomingLetter;
 use App\Models\MabigusMember;
+use App\Models\MembershipApplication;
+use App\Models\NewsCategory;
 use App\Models\NewsPost;
 use App\Models\OutgoingLetter;
+use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\SiteSetting;
 use App\Models\User;
@@ -34,13 +39,13 @@ class SemanticSearchService
 
     private const USER_CONTENT_GRAPH_PREFIX = 'urn:pramuka:user-content:';
 
-    private const DOCUMENT_CACHE_KEY = 'semantic-search.documents.v3';
+    private const DOCUMENT_CACHE_KEY = 'semantic-search.documents.v4';
 
-    private const GRAPH_HASH_CACHE_KEY = 'semantic-search.graph-hash.v3';
+    private const GRAPH_HASH_CACHE_KEY = 'semantic-search.graph-hash.v4';
 
-    private const CACHE_VERSION_KEY = 'semantic-search.cache-version.v3';
+    private const CACHE_VERSION_KEY = 'semantic-search.cache-version.v4';
 
-    private const SEARCH_LIMIT = 24;
+    private const SEARCH_LIMIT = 50;
 
     private const SPARQL_RESULT_LIMIT = 2000;
 
@@ -88,7 +93,7 @@ class SemanticSearchService
         $normalizedQuery = Str::lower(preg_replace('/\s+/u', ' ', $query) ?? $query);
         $version = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
         $userKey = $scope === 'user' ? (string) $user?->getKey() : '';
-        $resultCacheKey = 'semantic-search.results.v3.'.hash('sha256', $version.'|'.$scope.'|'.$userKey.'|'.$normalizedQuery);
+        $resultCacheKey = 'semantic-search.results.v4.'.hash('sha256', $version.'|'.$scope.'|'.$userKey.'|'.$normalizedQuery);
 
         return Cache::remember($resultCacheKey, now()->addMinute(), function () use ($query, $queryTerms, $scope, $user): array {
             $documents = $this->documentsForScope($scope, $user);
@@ -139,7 +144,7 @@ class SemanticSearchService
     {
         $version = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
         $userKey = $scope === 'user' ? (string) $user?->getKey() : '';
-        $cacheKey = 'semantic-search.scoped-documents.v3.'.hash('sha256', $version.'|'.$scope.'|'.$userKey);
+        $cacheKey = 'semantic-search.scoped-documents.v4.'.hash('sha256', $version.'|'.$scope.'|'.$userKey);
 
         return Cache::remember($cacheKey, now()->addMinute(), function () use ($scope, $user): array {
             return match ($scope) {
@@ -160,6 +165,69 @@ class SemanticSearchService
         }
 
         $documents = [];
+        $documents[] = $this->makeDocument(
+            'user-page:dashboard:'.$user->getKey(),
+            'https://schema.org/WebPage',
+            'Dasbor Pengguna',
+            'Dasbor Pengguna',
+            url('/user'),
+            ['ringkasan profil', 'kartu anggota', 'kehadiran pribadi', 'grafik kunjungan website', 'dashboard'],
+        );
+        $documents[] = $this->makeDocument(
+            'user-page:profile:'.$user->getKey(),
+            'https://schema.org/Person',
+            'Profil Saya',
+            $user->name,
+            url('/user/profile'),
+            [$user->email, $user->jenis_user?->value, $user->nim, $user->kampus, $user->fakultas, $user->program_studi, $user->satuan, $user->jabatan, $user->nta, $user->golongan, $user->tingkatan, $user->tahun_masuk_pramuka_usu],
+        );
+
+        foreach ([
+            ['rekap-presensi', 'Rekapitulasi Presensi', '/user/attendance-matrix', 'rekap kehadiran, presensi bulanan, persentase keaktifan'],
+            ['rekap-kegiatan', 'Rekapitulasi Kegiatan', '/user/attendance-recap', 'ringkasan kegiatan, detail kegiatan, jumlah hadir dan tidak hadir'],
+            ['presensi', 'Presensi', '/user/presensi', 'kirim presensi, jadwal presensi, lokasi kegiatan'],
+            ['berita', 'Berita', '/user/berita', 'berita, artikel, konten berita'],
+            ['kirim-berita', 'Kirim Berita', '/user/kirim-berita', 'berita, kirim berita, artikel'],
+            ['berita-terkirim', 'Berita Terkirim', '/user/berita-terkirim', 'berita terkirim, status publikasi, artikel saya'],
+            ['pengguna', 'Pengguna', '/user/pengguna', 'daftar anggota, pembina, peserta didik'],
+            ['surat-masuk', 'Surat Masuk', '/user/surat-masuk', 'surat masuk, pengirim, nomor surat'],
+            ['surat-keluar', 'Surat Keluar', '/user/surat-keluar', 'surat keluar, nomor surat'],
+            ['heregistrasi', 'Heregistrasi', '/user/heregistrasi', 'heregistrasi anggota, pembaruan data'],
+        ] as [$id, $title, $path, $keywords]) {
+            $documents[] = $this->makeDocument(
+                'user-page:'.$id.':'.$user->getKey(),
+                'https://schema.org/WebPage',
+                'Kegiatan',
+                $title,
+                url($path),
+                [$keywords],
+            );
+        }
+
+        foreach (NewsPost::query()->with('category:id,name')->whereIn('status', ['published', 'publish'])
+            ->get(['id', 'news_category_id', 'title', 'excerpt', 'content', 'published_at']) as $post) {
+            $documents[] = $this->makeDocument(
+                'user-published-news:'.$post->getKey(),
+                'https://schema.org/NewsArticle',
+                'Berita',
+                $post->title,
+                url('/user/berita'),
+                [$post->category?->name, $post->published_at?->translatedFormat('d F Y'), $post->excerpt, $post->content],
+            );
+        }
+
+        foreach (User::query()->active()->where('id', '!=', $user->getKey())
+            ->get(['id', 'name', 'jenis_user', 'nim', 'kampus', 'fakultas', 'program_studi', 'satuan', 'jabatan', 'nta', 'golongan', 'tingkatan']) as $member) {
+            $documents[] = $this->makeDocument(
+                'user-member:'.$member->getKey(),
+                'https://schema.org/Person',
+                'Pengguna',
+                $member->name,
+                url('/user/pengguna'),
+                [$member->jenis_user?->value, $member->nim, $member->kampus, $member->fakultas, $member->program_studi, $member->satuan, $member->jabatan, $member->nta, $member->golongan, $member->tingkatan],
+            );
+        }
+
         $newsPosts = NewsPost::query()
             ->where('author_id', $user->getKey())
             ->with('category:id,name')
@@ -247,6 +315,49 @@ class SemanticSearchService
                 $letter->letter_type === 'surat_keputusan' ? ($letter->about ?? $letter->number) : ($letter->subject ?? $letter->number),
                 route('filament.user.pages.surat-keluar'),
                 [$letter->number, $letter->classification, $letter->attachment, $letter->destination, $letter->notes, $letter->issued_at?->translatedFormat('d F Y')],
+            );
+        }
+
+        $presensiRecords = PresensiRecord::query()
+            ->with('session.agenda:id,name')
+            ->where('user_id', $user->getKey())
+            ->orderByDesc('scanned_at')
+            ->get(['id', 'presensi_session_id', 'user_id', 'scanned_at', 'status', 'method']);
+        foreach ($presensiRecords as $record) {
+            $session = $record->session;
+            $documents[] = $this->makeDocument(
+                'user-presensi-record:'.$record->getKey(),
+                'https://schema.org/EventAttendanceModeEnumeration',
+                'Riwayat Presensi',
+                $session?->name ?? $session?->agenda?->name ?? 'Presensi kegiatan',
+                url('/user/attendance-matrix'),
+                [$record->status, $record->method, $record->scanned_at?->translatedFormat('d F Y H:i:s'), $session?->location, $session?->agenda?->name, $session?->targetTypeLabel()],
+            );
+        }
+
+        foreach (Attendance::query()->with('agenda:id,name,location')->where('user_id', $user->getKey())
+            ->orderByDesc('scanned_at')->get(['id', 'event_agenda_id', 'user_id', 'scanned_at', 'status', 'method']) as $record) {
+            $documents[] = $this->makeDocument(
+                'user-attendance-record:'.$record->getKey(),
+                'https://schema.org/EventAttendanceModeEnumeration',
+                'Riwayat Presensi',
+                $record->agenda?->name ?? 'Presensi kegiatan',
+                url('/user/attendance-matrix'),
+                [$record->status, $record->method, $record->scanned_at?->translatedFormat('d F Y H:i:s'), $record->agenda?->location],
+            );
+        }
+
+        foreach (HeregistrationSubmission::query()
+            ->with('campaign:id,name,target_type')
+            ->where('user_id', $user->getKey())
+            ->get(['id', 'campaign_id', 'user_id', 'submitted_at']) as $submission) {
+            $documents[] = $this->makeDocument(
+                'user-heregistration-submission:'.$submission->getKey(),
+                'https://schema.org/Action',
+                'Heregistrasi',
+                $submission->campaign?->name ?? 'Pengajuan heregistrasi',
+                url('/user/heregistrasi'),
+                [$submission->campaign?->targetTypeLabel(), $submission->submitted_at?->translatedFormat('d F Y H:i'), 'pengajuan terkirim'],
             );
         }
 
@@ -366,6 +477,152 @@ class SemanticSearchService
                 $letter->letter_type === 'surat_keputusan' ? ($letter->about ?? $letter->number) : ($letter->subject ?? $letter->number),
                 route('filament.admin.resources.outgoing-letters.index'),
                 [$letter->number, $letter->classification, $letter->attachment, $letter->destination, $letter->notes, $letter->issued_at?->translatedFormat('d F Y')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (User::query()->withTrashed()->with('roles:id,name')->get(['id', 'name', 'email', 'jenis_user', 'nim', 'kampus', 'fakultas', 'program_studi', 'satuan', 'jabatan', 'nta', 'golongan', 'tingkatan', 'tahun_masuk_pramuka_usu', 'is_active']) as $member) {
+            $document = $this->makeDocument(
+                'admin-user:'.$member->getKey(),
+                'https://schema.org/Person',
+                'Data Pengguna',
+                $member->name,
+                route('filament.admin.resources.user-data.index'),
+                [$member->email, $member->roles->pluck('name')->all(), $member->jenis_user?->value, $member->nim, $member->kampus, $member->fakultas, $member->program_studi, $member->satuan, $member->jabatan, $member->nta, $member->golongan, $member->tingkatan, $member->tahun_masuk_pramuka_usu, $member->is_active ? 'aktif' : 'nonaktif'],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (MembershipApplication::query()->get(['id', 'name', 'email', 'phone', 'applicant_type', 'other_college', 'status', 'birth_place', 'birth_date']) as $application) {
+            $document = $this->makeDocument(
+                'admin-membership-application:'.$application->getKey(),
+                'https://schema.org/ApplyAction',
+                'Pendaftaran',
+                $application->name,
+                route('filament.admin.resources.membership-applications.index'),
+                [$application->email, $application->phone, $application->applicantTypeLabel(), $application->other_college, $application->status, $application->birth_place, $application->birth_date?->translatedFormat('d F Y')],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (MabigusMember::query()->get(['id', 'name', 'jabatan', 'nta']) as $member) {
+            $document = $this->makeDocument(
+                'admin-mabigus:'.$member->getKey(),
+                'https://schema.org/Person',
+                'Anggota Mabigus dan LPK',
+                $member->name,
+                route('filament.admin.resources.mabigus-members.index'),
+                [$member->jabatan, $member->nta],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (NewsCategory::query()->get(['id', 'name', 'description', 'is_active']) as $category) {
+            $document = $this->makeDocument(
+                'admin-news-category:'.$category->getKey(),
+                'https://schema.org/Thing',
+                'Kategori Berita',
+                $category->name,
+                route('filament.admin.resources.news-categories.index'),
+                [$category->description, $category->is_active ? 'aktif' : 'nonaktif'],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (HistoryPage::query()->get(['id', 'title', 'lead', 'content', 'is_active']) as $page) {
+            $document = $this->makeDocument(
+                'admin-history-page:'.$page->getKey(),
+                'https://schema.org/WebPage',
+                'Sejarah',
+                $page->title,
+                route('filament.admin.resources.history-pages.index'),
+                [$page->lead, $page->content, $page->is_active ? 'aktif' : 'nonaktif'],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (Gallery::query()->with('folder:id,name')->get(['id', 'gallery_folder_id', 'title', 'album', 'description']) as $image) {
+            $document = $this->makeDocument(
+                'admin-gallery-image:'.$image->getKey(),
+                'https://schema.org/Photograph',
+                'Foto Galeri',
+                $image->title,
+                route('filament.admin.resources.gallery-folders.index'),
+                [$image->album, $image->description, $image->folder?->name],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (ArchiveFolder::query()->with('links:id,archive_folder_id,title,description')->get(['id', 'name', 'description', 'files', 'file_names']) as $folder) {
+            $document = $this->makeDocument(
+                'admin-archive-folder:'.$folder->getKey(),
+                'https://schema.org/Collection',
+                'Arsip',
+                $folder->name,
+                route('filament.admin.resources.archive-folders.index'),
+                [$folder->description, $folder->file_names, $folder->files, $folder->links->pluck('title')->all(), $folder->links->pluck('description')->all()],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (PresensiRecord::query()->with(['user:id,name,nta,satuan,jabatan', 'session:id,event_agenda_id,name,location', 'session.agenda:id,name'])
+            ->orderByDesc('scanned_at')->get(['id', 'presensi_session_id', 'user_id', 'scanned_at', 'status', 'method']) as $record) {
+            $document = $this->makeDocument(
+                'admin-presensi-record:'.$record->getKey(),
+                'https://schema.org/EventAttendanceModeEnumeration',
+                'Rekapitulasi Presensi',
+                $record->session?->name ?? $record->session?->agenda?->name ?? 'Presensi kegiatan',
+                route('filament.admin.resources.presensi-sessions.index'),
+                [$record->user?->name, $record->user?->nta, $record->user?->satuan, $record->user?->jabatan, $record->status, $record->method, $record->scanned_at?->translatedFormat('d F Y H:i:s'), $record->session?->location],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (Attendance::query()->with(['user:id,name,nta,satuan,jabatan', 'agenda:id,name,location'])
+            ->orderByDesc('scanned_at')->get(['id', 'event_agenda_id', 'user_id', 'scanned_at', 'status', 'method']) as $record) {
+            $document = $this->makeDocument(
+                'admin-attendance-record:'.$record->getKey(),
+                'https://schema.org/EventAttendanceModeEnumeration',
+                'Rekapitulasi Presensi',
+                $record->agenda?->name ?? 'Presensi kegiatan',
+                route('filament.admin.resources.attendances.index'),
+                [$record->user?->name, $record->user?->nta, $record->user?->satuan, $record->user?->jabatan, $record->status, $record->method, $record->scanned_at?->translatedFormat('d F Y H:i:s'), $record->agenda?->location],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach (SiteSetting::query()->get(['id', 'setting_key', 'setting_group', 'label', 'setting_type', 'setting_value', 'is_public']) as $setting) {
+            $document = $this->makeDocument(
+                'admin-site-setting:'.$setting->getKey(),
+                'https://schema.org/PropertyValue',
+                'Pengaturan',
+                $setting->label,
+                route('filament.admin.resources.site-settings.index'),
+                [$setting->setting_key, $setting->setting_group, $setting->setting_type, $setting->setting_value, $setting->is_public ? 'publik' : 'internal'],
+            );
+            $documents->put($document['id'], $document);
+        }
+
+        foreach ([
+            ['dashboard', 'Dasbor Admin', '/admin', 'ringkasan, statistik, kunjungan website'],
+            ['attendance-recap', 'Rekapitulasi Kegiatan', '/admin/attendance-recap', 'rekap kegiatan, hadir, tidak hadir, detail'],
+            ['attendance-matrix', 'Rekapitulasi Presensi', '/admin/attendance-matrix', 'matriks presensi bulanan, persentase keaktifan'],
+            ['presensi-sessions', 'Presensi', '/admin/presensi-sessions', 'sesi presensi, qr presensi, lokasi, radius'],
+            ['users', 'Data Pengguna', '/admin/user-data', 'data pengguna, anggota, pembina, peserta didik'],
+            ['user-accounts', 'Pengguna', '/admin/users', 'akun pengguna, peran, hak akses'],
+            ['registrasi', 'Pendaftaran', '/admin/membership-applications', 'pendaftaran anggota, status pendaftaran'],
+            ['heregistrasi', 'Heregistrasi', '/admin/heregistration-campaigns', 'heregistrasi, pembaruan data anggota'],
+            ['surat', 'Manajemen Surat', '/admin/incoming-letters', 'surat masuk, surat keluar'],
+            ['arsip', 'Arsip', '/admin/archive-folders', 'folder arsip, berkas, tautan arsip'],
+            ['pengaturan', 'Pengaturan', '/admin/site-settings', 'pengaturan situs, ambang keaktifan, konfigurasi konten'],
+        ] as [$id, $title, $path, $keywords]) {
+            $document = $this->makeDocument(
+                'admin-page:'.$id,
+                'https://schema.org/WebPage',
+                'Panel Admin',
+                $title,
+                url($path),
+                [$keywords],
             );
             $documents->put($document['id'], $document);
         }

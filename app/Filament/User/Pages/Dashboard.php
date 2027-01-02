@@ -12,7 +12,7 @@ use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
 {
-    protected static ?string $title = 'Dashboard User';
+    protected static ?string $title = 'Dasbor Pengguna';
 
     public function getWidgets(): array
     {

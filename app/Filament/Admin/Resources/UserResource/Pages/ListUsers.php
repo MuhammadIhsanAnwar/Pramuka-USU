@@ -36,21 +36,21 @@ class ListUsers extends ListRecords
                 ->color('success')
                 ->size('sm')
                 ->requiresConfirmation()
-                ->modalHeading('Generate QR Code untuk akun yang belum punya QR')
+                ->modalHeading('Buat Kode QR untuk akun yang belum memilikinya')
                 ->action(static function (): void {
                     GenerateMemberQrCodesJob::dispatchSync();
                 })
-                ->successNotificationTitle('QR Code untuk akun tanpa QR berhasil dibuat'),
+                ->successNotificationTitle('Kode QR untuk akun tanpa QR berhasil dibuat'),
             Action::make('regenerateMassQr')
-                ->label('Regenerate QR Massal')
+                ->label('Buat Ulang QR Massal')
                 ->color('danger')
                 ->size('sm')
                 ->requiresConfirmation()
-                ->modalHeading('Regenerate QR Code untuk akun dengan QR lama')
+                ->modalHeading('Buat Ulang Kode QR untuk akun yang sudah memilikinya')
                 ->action(static function (): void {
                     RegenerateMemberQrCodesJob::dispatchSync();
                 })
-                ->successNotificationTitle('QR Code untuk semua akun yang sudah punya QR berhasil digenerate ulang'),
+                ->successNotificationTitle('Kode QR semua akun berhasil dibuat ulang'),
         ];
     }
 }

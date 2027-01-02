@@ -66,7 +66,7 @@ class SiteSettingResource extends Resource
                     ->required()
                     ->maxLength(255),
                 Textarea::make('setting_value')
-                    ->label('Upload')
+                    ->label('Unggah')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => $get('setting_type') === 'textarea' && ($record?->setting_key !== 'maintenance_mode'))
                     ->columnSpanFull()
                     ->rows(4)
@@ -74,7 +74,7 @@ class SiteSettingResource extends Resource
                 TextInput::make('setting_value')
                     ->label(fn (callable $get): string => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
                         ? 'Persentase Minimum (%)'
-                        : 'Upload')
+                        : 'Unggah')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => ($get('setting_type') === 'text' || $get('setting_type') === 'number') && ($record?->setting_key !== 'maintenance_mode'))
                     ->columnSpanFull()
                     ->rules(fn (callable $get): array => in_array($get('setting_key'), array_keys(SiteSetting::ATTENDANCE_ACTIVITY_THRESHOLD_SETTINGS), true)
@@ -89,7 +89,7 @@ class SiteSettingResource extends Resource
                     ->columnSpanFull()
                     ->schema([
                         FileUpload::make('path')
-                            ->label('Upload Logo')
+                            ->label('Unggah Logo')
                             ->image()
                             ->directory('home_brand_logos')
                             ->disk('public_storage')
@@ -154,13 +154,13 @@ class SiteSettingResource extends Resource
                             ->color('gray');
                     }),
                 TextInput::make('setting_value')
-                    ->label('Path File')
+                    ->label('Lokasi Berkas')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => in_array($get('setting_type'), ['image', 'video'], true) && ($record?->setting_key !== 'maintenance_mode') && ($get('setting_key') !== 'home_brand_logos' && $record?->setting_key !== 'home_brand_logos' && $record?->setting_key !== 'footer_social_links'))
                     ->columnSpanFull()
-                    ->helperText('Masukkan path file yang ingin dipakai, misalnya /storage/beranda/Beranda.png atau /storage/beranda/Intro.mp4')
+                    ->helperText('Masukkan lokasi berkas yang ingin dipakai, misalnya /storage/beranda/Beranda.png atau /storage/beranda/Intro.mp4')
                     ->maxLength(255),
                 Toggle::make('setting_value')
-                    ->label('Upload')
+                    ->label('Unggah')
                     ->visible(fn (callable $get, ?SiteSetting $record): bool => $get('setting_type') === 'toggle' && ($record?->setting_key !== 'maintenance_mode'))
                     ->columnSpanFull(),
             ]);
@@ -177,7 +177,7 @@ class SiteSettingResource extends Resource
                     ->label('Aktif')
                     ->getStateUsing(function ($record): bool {
                         $key = $record?->setting_key ?? null;
-                        if ($key === 'maintenance_mode') {
+                        if (in_array($key, ['maintenance_mode', 'archive_page_enabled'], true)) {
                             $val = $record?->setting_value ?? null;
 
                             return (bool) ($val[0] ?? $val);
@@ -186,14 +186,15 @@ class SiteSettingResource extends Resource
                         return (bool) ($record?->is_public ?? false);
                     })
                     ->formatStateUsing(fn ($state) => $state ? 'Ya' : 'Tidak'),
-                // maintenance_mode will be controlled via row actions (Aktifkan / Nonaktifkan)
+                // Site access switches are controlled via row actions (Aktifkan / Nonaktifkan).
             ])
             ->actions([
                 Action::make('aktifkan')
                     ->label('Aktifkan')
                     ->color('success')
                     ->visible(function ($record) {
-                        return ($record?->setting_key ?? null) === 'maintenance_mode' && ! (bool) (($record->setting_value[0] ?? $record->setting_value) ?? false);
+                        return in_array($record?->setting_key, ['maintenance_mode', 'archive_page_enabled'], true)
+                            && ! (bool) (($record->setting_value[0] ?? $record->setting_value) ?? false);
                     })
                     ->action(function ($record) {
                         $record->setting_value = [true];
@@ -203,7 +204,8 @@ class SiteSettingResource extends Resource
                     ->label('Nonaktifkan')
                     ->color('danger')
                     ->visible(function ($record) {
-                        return ($record?->setting_key ?? null) === 'maintenance_mode' && (bool) (($record->setting_value[0] ?? $record->setting_value) ?? false);
+                        return in_array($record?->setting_key, ['maintenance_mode', 'archive_page_enabled'], true)
+                            && (bool) (($record->setting_value[0] ?? $record->setting_value) ?? false);
                     })
                     ->action(function ($record) {
                         $record->setting_value = [false];

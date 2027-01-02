@@ -212,7 +212,9 @@
                     <a href="{{ route('forms.index') }}" class="transition hover:text-[#5D4037]">Forms</a>
                     <a href="{{ route('gallery.index') }}" class="transition hover:text-[#5D4037]">Galeri</a>
                     @auth
+                        @if ($archivePageEnabled ?? true)
                         <a href="{{ route('archive.index') }}" class="transition hover:text-[#5D4037]">Arsip</a>
+                        @endif
                     @endauth
                     <a href="{{ route('contact') }}" class="transition hover:text-[#5D4037]">Kontak</a>
                     @auth
@@ -254,7 +256,7 @@
                                     <span class="inline-flex h-5 w-5 items-center justify-center text-[#5D4037]">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M3 13h2v7h14v-7h2"/><path d="M7 13V6h10v7"/><path d="M8 10h8"/></svg>
                                     </span>
-                                    Dashboard
+                                    Dasbor
                                 </a>
                                 <a href="{{ $profileUrl }}" class="flex items-center gap-3 px-4 py-3 text-slate-700 transition hover:bg-[#F5F5DC]">
                                     <span class="inline-flex h-5 w-5 items-center justify-center text-[#5D4037]">
@@ -322,7 +324,9 @@
                         <a href="{{ route('forms.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Forms</a>
                         <a href="{{ route('gallery.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Galeri</a>
                         @auth
+                            @if ($archivePageEnabled ?? true)
                             <a href="{{ route('archive.index') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Arsip</a>
+                            @endif
                         @endauth
                         <a href="{{ route('contact') }}" class="block rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">Kontak</a>
                         @auth
@@ -330,7 +334,7 @@
                                 <span class="inline-flex h-5 w-5 items-center justify-center text-[#5D4037]">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M3 13h2v7h14v-7h2"/><path d="M7 13V6h10v7"/><path d="M8 10h8"/></svg>
                                 </span>
-                                Dashboard
+                                Dasbor
                             </a>
                             <a href="{{ auth()->user()->hasRole('Admin') ? url('/admin/profile') : url('/user/profile') }}" class="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-[#F5F5DC] hover:rounded-2xl">
                                 <span class="inline-flex h-5 w-5 items-center justify-center text-[#5D4037]">
@@ -369,7 +373,6 @@
             <div class="flex items-center justify-between border-b border-[#5D4037]/10 px-5 py-4 sm:px-6">
                 <div>
                     <h2 id="site-search-title" class="text-lg font-bold text-[#5D4037]">Cari di Pramuka USU</h2>
-                    <p class="mt-1 text-xs text-slate-500">Pencarian semantik pada konten publik website.</p>
                 </div>
                 <form method="dialog">
                     <button type="submit" aria-label="Tutup pencarian" class="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
@@ -560,7 +563,9 @@
                         <a href="{{ route('agenda.index') }}">Agenda</a>
                         <a href="{{ route('forms.index') }}">Forms</a>
                         @auth
+                            @if ($archivePageEnabled ?? true)
                             <a href="{{ route('archive.index') }}">Arsip</a>
+                            @endif
                         @endauth
                     </div>
                 </div>

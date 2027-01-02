@@ -21,7 +21,7 @@
                 <table id="attendance-detail-users-table" class="w-full min-w-full border-collapse text-left text-sm text-slate-700" data-update-url="{{ route('admin.attendance.update-status', $eventAgenda) }}">
                     <thead class="bg-slate-50 text-slate-700">
                         <tr>
-                            <th class="w-28 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">QR Code</th>
+                            <th class="w-28 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Kode QR</th>
                             <th class="w-28 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Foto</th>
                             <th class="sortable w-80 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500 cursor-pointer" data-sort="name" data-direction="asc">
                                 <span class="inline-flex w-full items-center justify-start gap-1 text-slate-700 font-semibold uppercase tracking-[0.24em] text-xs hover:text-slate-900">

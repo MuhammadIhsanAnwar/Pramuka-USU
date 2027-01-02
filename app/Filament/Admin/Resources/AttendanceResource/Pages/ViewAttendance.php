@@ -34,7 +34,7 @@ class ViewAttendance extends ViewRecord
 
         return [
             Action::make('scanUser')
-                ->label('Scan QR User')
+                ->label('Pindai QR Pengguna')
                 ->url(fn (): string => rtrim(config('app.url'), '/').route('admin.attendance.scan-user', $eventAgenda, false))
                 ->openUrlInNewTab(),
             Action::make('viewQr')

@@ -5,11 +5,10 @@ namespace App\Filament\User\Pages;
 use App\Filament\Concerns\YearFilterable;
 use App\Models\NewsPost;
 use BackedEnum;
-use Filament\Notifications\Notification;
+use Filament\Actions\DeleteAction;
 use Filament\Pages\Page;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Actions\DeleteAction;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Contracts\Support\Htmlable;
@@ -24,7 +23,7 @@ class SentNewsPage extends Page implements HasTable
     use InteractsWithTable;
     use YearFilterable;
 
-    protected function getTableHeader(): View | Htmlable | null
+    protected function getTableHeader(): View|Htmlable|null
     {
         return $this->getYearFilterHeader();
     }
@@ -32,13 +31,18 @@ class SentNewsPage extends Page implements HasTable
     protected static bool $shouldRegisterNavigation = false;
 
     protected static ?string $title = 'Berita Terkirim';
+
     protected static ?string $slug = 'berita-terkirim';
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-newspaper';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-newspaper';
+
     protected static ?string $navigationLabel = 'Berita Terkirim';
-    protected static string | UnitEnum | null $navigationGroup = 'Kegiatan';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Kegiatan';
+
     protected string $view = 'filament.user.pages.sent-news';
 
-    protected function getTableQuery(): Builder | Relation
+    protected function getTableQuery(): Builder|Relation
     {
         return $this->applyYearFilter(
             NewsPost::query()
@@ -53,7 +57,8 @@ class SentNewsPage extends Page implements HasTable
     {
         return [
             ImageColumn::make('thumbnail_path')
-                ->label('Thumbnail')
+                ->label('Foto Sampul')
+                ->extraImgAttributes(['loading' => 'lazy', 'decoding' => 'async'])
                 ->square(),
             TextColumn::make('title')
                 ->label('Judul')

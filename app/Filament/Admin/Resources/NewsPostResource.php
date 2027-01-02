@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\NewsPostResource\Pages;
 use App\Models\NewsPost;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,7 +18,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use BackedEnum;
 use UnitEnum;
 
 class NewsPostResource extends Resource
@@ -64,7 +64,7 @@ class NewsPostResource extends Resource
                     ->required()
                     ->default('draft'),
                 FileUpload::make('thumbnail_path')
-                    ->label('Thumbnail')
+                    ->label('Foto Sampul')
                     ->image()
                     ->directory('berita')
                     ->disk('public')
@@ -82,9 +82,9 @@ class NewsPostResource extends Resource
                     ->disk('public')
                     ->visibility('public')
                     ->maxSize(10240)
-                    ->helperText('Upload sampai 4 foto tambahan. Total maksimal 5 foto termasuk thumbnail.'),
+                    ->helperText('Unggah hingga 4 foto tambahan. Maksimal 5 foto termasuk foto sampul.'),
                 DateTimePicker::make('published_at')
-                    ->label('Tanggal Publish')
+                    ->label('Tanggal Terbit')
                     ->timezone('Asia/Jakarta'),
                 TextInput::make('excerpt')
                     ->label('Ringkasan')
@@ -102,7 +102,8 @@ class NewsPostResource extends Resource
         return $table
             ->columns([
                 ImageColumn::make('thumbnail_path')
-                    ->label('Thumbnail')
+                    ->label('Foto Sampul')
+                    ->extraImgAttributes(['loading' => 'lazy', 'decoding' => 'async'])
                     ->square(),
                 TextColumn::make('title')
                     ->label('Judul')

@@ -83,9 +83,10 @@ class MabigusMemberResource extends Resource
         return $table
             ->columns([
                 ImageColumn::make('qr_code_url')
-                    ->label('QR Code')
+                    ->label('Kode QR')
                     ->height(80)
                     ->width(80)
+                    ->extraImgAttributes(['loading' => 'lazy', 'decoding' => 'async'])
                     ->toggleable(false)
                     ->url(fn (?string $state): ?string => $state)
                     ->openUrlInNewTab(),
@@ -94,7 +95,7 @@ class MabigusMemberResource extends Resource
                     ->disk('public_storage')
                     ->imageHeight(120)
                     ->imageWidth(90)
-                    ->extraImgAttributes(['style' => 'object-fit: cover'])
+                    ->extraImgAttributes(['style' => 'object-fit: cover', 'loading' => 'lazy', 'decoding' => 'async'])
                     ->url(fn (?string $state): ?string => filled($state) ? Storage::disk('public_storage')->url($state) : null)
                     ->openUrlInNewTab(),
                 TextColumn::make('name')
@@ -112,22 +113,22 @@ class MabigusMemberResource extends Resource
             ])
             ->actions([
                 TableAction::make('generateQr')
-                    ->label('Generate QR')
+                    ->label('Buat QR')
                     ->color('secondary')
                     ->action(static function (MabigusMember $record): void {
                         app(MemberQrCodeService::class)->generateFor($record);
                     })
-                    ->successNotificationTitle('QR Code dibuat')
+                    ->successNotificationTitle('Kode QR dibuat')
                     ->visible(fn (MabigusMember $record): bool => blank($record->qr_code_path)),
                 TableAction::make('regenerateQr')
-                    ->label('Regenerate QR')
+                    ->label('Buat Ulang QR')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->modalHeading('Regenerate QR Code')
+                    ->modalHeading('Buat Ulang Kode QR')
                     ->action(static function (MabigusMember $record): void {
                         app(MemberQrCodeService::class)->regenerateFor($record);
                     })
-                    ->successNotificationTitle('QR Code berhasil digenerate ulang'),
+                    ->successNotificationTitle('Kode QR berhasil dibuat ulang'),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

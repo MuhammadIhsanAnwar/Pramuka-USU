@@ -19,11 +19,11 @@ class ListMabigusMembers extends ListRecords
             CreateAction::make()
                 ->label('Tambah Anggota Mabigus dan LPK'),
             Action::make('regenerateMassQr')
-                ->label('Regenerate QR Massal')
+                ->label('Buat Ulang QR Massal')
                 ->icon('heroicon-o-arrow-path')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->modalHeading('Regenerate QR semua anggota Mabigus dan LPK')
+                ->modalHeading('Buat Ulang Kode QR semua anggota Mabigus dan LPK')
                 ->modalDescription('QR lama akan diganti untuk semua anggota yang sudah memiliki QR.')
                 ->action(static function (): void {
                     $qrCodeService = app(MemberQrCodeService::class);
@@ -37,7 +37,7 @@ class ListMabigusMembers extends ListRecords
                             }
                         });
                 })
-                ->successNotificationTitle('QR Code anggota Mabigus dan LPK berhasil diregenerate'),
+                ->successNotificationTitle('Kode QR anggota Mabigus dan LPK berhasil dibuat ulang'),
         ];
     }
 }

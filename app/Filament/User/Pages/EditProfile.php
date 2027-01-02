@@ -13,9 +13,9 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Notifications\Notification;
 use Filament\Forms\Components\TextInput\Actions\HidePasswordAction;
 use Filament\Forms\Components\TextInput\Actions\ShowPasswordAction;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -24,6 +24,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -165,9 +166,9 @@ class EditProfile extends BaseEditProfile
                                                 TextInput::make('data.whatsapp_number')->label('Nomor WhatsApp')->placeholder('Contoh: 081234567890')->required(fn (): bool => $this->activeProfileTab === 'biodata')->tel()->maxLength(30),
                                                 Select::make('data.marital_status')->label('Status Perkawinan')->options(['Belum Kawin' => 'Belum Kawin', 'Kawin' => 'Kawin', 'Duda' => 'Duda', 'Janda' => 'Janda'])->required(fn (): bool => $this->activeProfileTab === 'biodata'),
                                                 FileUpload::make('avatar_path')
-                                                    ->label('Upload Pas Foto')
+                                                    ->label('Unggah Pas Foto')
                                                     ->markAsRequired(fn (): bool => $this->activeProfileTab === 'biodata')
-                                                    ->helperText('Unggah pas foto ukuran 3x4 dengan latar putih, mengenakan seragam Pramuka lengkap tanpa tutup kepala. Maksimal ukuran file 5MB.')
+                                                    ->helperText('Unggah pas foto ukuran 3x4 dengan latar putih, mengenakan seragam Pramuka lengkap tanpa tutup kepala. Ukuran berkas maksimal 5 MB.')
                                                     ->image()
                                                     ->extraAttributes(['data-background-removal-field' => 'true'])
                                                     ->extraInputAttributes(['data-background-removal' => 'true'])
@@ -436,7 +437,7 @@ class EditProfile extends BaseEditProfile
                                         })
                                         ->afterStateUpdated(function (FileUpload $component, mixed $state): void {
                                             $pendingFiles = array_filter(
-                                                \Illuminate\Support\Arr::wrap($state),
+                                                Arr::wrap($state),
                                                 static fn (mixed $file): bool => $file instanceof TemporaryUploadedFile,
                                             );
 
@@ -447,7 +448,7 @@ class EditProfile extends BaseEditProfile
                                             }
 
                                             $paths = array_values(array_filter(
-                                                \Illuminate\Support\Arr::wrap($component->getRawState()),
+                                                Arr::wrap($component->getRawState()),
                                                 static fn (mixed $path): bool => is_string($path) && filled($path),
                                             ));
                                             $path = end($paths);

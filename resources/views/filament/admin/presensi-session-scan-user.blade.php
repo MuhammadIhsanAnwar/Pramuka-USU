@@ -1,6 +1,6 @@
 <div class="space-y-6 py-6">
     <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 class="text-2xl font-semibold text-slate-900">Scan QR User</h1>
+        <h1 class="text-2xl font-semibold text-slate-900">Pindai QR Pengguna</h1>
         <p class="mt-2 text-sm text-slate-600">Gunakan URL presensi di bawah ini untuk melakukan scan atau bagikan kepada peserta yang berwenang.</p>
         <div class="mt-6 rounded-3xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700">
             <div class="mb-3 font-semibold text-slate-900">URL Presensi</div>

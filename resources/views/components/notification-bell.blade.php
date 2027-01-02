@@ -14,10 +14,9 @@
     </button>
 
     <section data-notification-popover hidden aria-label="Daftar notifikasi"
-        style="position: fixed; right: 12px; width: min(26rem, calc(100vw - 24px)); max-height: min(65vh, 28rem); z-index: 100;"
-        class="overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xl">
-        <header class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h2 class="text-sm font-bold text-slate-900">Notifikasi</h2>
+        style="position:fixed; display:none; top:0; left:12px; width:min(380px, calc(100vw - 24px)); max-height:min(65vh, 28rem); overflow:hidden; z-index:9999; box-sizing:border-box; border:1px solid #e7ded3; border-radius:16px; background:#fff; color:#3e271a; text-align:left; box-shadow:0 18px 48px rgba(44, 29, 20, .2);">
+        <header style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid #eee8e1; background:#fffdfa;">
+            <h2 style="margin:0; font-size:15px; line-height:1.4; font-weight:700; color:#3e271a;">Notifikasi</h2>
             <button type="button" data-notification-refresh aria-label="Muat ulang notifikasi" title="Muat ulang notifikasi"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5D4037] transition hover:bg-[#F5F5DC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
@@ -27,7 +26,7 @@
                 </svg>
             </button>
         </header>
-        <p data-notification-status class="px-4 py-3 text-sm text-slate-500" aria-live="polite">Memuat notifikasi…</p>
-        <div data-notification-list style="max-height: min(65vh, 25rem);" class="overflow-y-auto"></div>
+        <p data-notification-status style="margin:0; padding:14px 16px; font-size:13px; line-height:1.5; color:#76685d;" aria-live="polite">Memuat notifikasi…</p>
+        <div data-notification-list style="max-height:min(65vh, 25rem); overflow-y:auto;"></div>
     </section>
 </div>

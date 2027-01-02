@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\NewsPostResource;
 use App\Models\NewsPost;
 use App\Services\EmailNotificationService;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -16,6 +17,8 @@ class CreateNewsPost extends CreateRecord
     protected static ?string $title = 'Buat Berita';
 
     protected static bool $canCreateAnother = false;
+
+    public static string|Alignment $formActionsAlignment = Alignment::End;
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {

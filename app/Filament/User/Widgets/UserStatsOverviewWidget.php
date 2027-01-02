@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Cache;
 
 class UserStatsOverviewWidget extends StatsOverviewWidget
 {
-    protected ?string $pollingInterval = '30s';
+    protected ?string $pollingInterval = '120s';
 
     protected int|string|array $columnSpan = 'full';
 

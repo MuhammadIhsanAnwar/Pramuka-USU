@@ -63,13 +63,13 @@ class UsersPage extends Page implements HasTable
                 })
                 ->height(80)
                 ->width(80)
-                ->extraImgAttributes(['style' => 'object-fit: contain']),
+                ->extraImgAttributes(['style' => 'object-fit: contain', 'loading' => 'lazy', 'decoding' => 'async']),
             ImageColumn::make('avatar_url')
                 ->label('Foto Profil')
                 ->height(120)
                 ->width(90)
                 ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg?v=2'))
-                ->extraImgAttributes(['style' => 'object-fit: cover; border-radius: 0']),
+                ->extraImgAttributes(['style' => 'object-fit: cover; border-radius: 0', 'loading' => 'lazy', 'decoding' => 'async']),
             TextColumn::make('name')
                 ->label('Nama')
                 ->searchable()

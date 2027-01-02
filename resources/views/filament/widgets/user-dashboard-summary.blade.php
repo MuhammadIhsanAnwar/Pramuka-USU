@@ -352,7 +352,7 @@
 
             <section>
                 <div class="user-dashboard-summary-qr">
-                    <img src="{{ $user->qr_code_url }}" alt="QR Code profil {{ $user->name }}" />
+                    <img src="{{ $user->qr_code_url }}" alt="Kode QR profil {{ $user->name }}" />
                 </div>
             </section>
 

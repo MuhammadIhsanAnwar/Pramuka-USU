@@ -30,6 +30,7 @@ class ContentSeeder extends Seeder
             ['setting_key' => 'home_background_image', 'setting_group' => 'home', 'label' => 'Gambar Latar Beranda', 'setting_type' => 'image', 'setting_value' => '/storage/beranda/Beranda.png', 'is_public' => true],
             ['setting_key' => 'intro_video', 'setting_group' => 'home', 'label' => 'Video Intro Beranda', 'setting_type' => 'video', 'setting_value' => '/storage/beranda/Intro.mp4', 'is_public' => true],
             ['setting_key' => 'maintenance_mode', 'setting_group' => 'general', 'label' => 'Mode Pemeliharaan', 'setting_type' => 'toggle', 'setting_value' => false, 'is_public' => false],
+            ['setting_key' => 'archive_page_enabled', 'setting_group' => 'general', 'label' => 'Halaman Arsip', 'setting_type' => 'toggle', 'setting_value' => true, 'is_public' => false],
         ];
 
         foreach ($settings as $setting) {

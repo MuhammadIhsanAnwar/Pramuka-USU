@@ -93,7 +93,7 @@
             icon-color="primary"
             class="rounded-none w-full justify-start"
         >
-            Dashboard
+            Dasbor
         </x-filament::dropdown.list.item>
         <x-filament::dropdown.list.item
             tag="a"

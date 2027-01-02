@@ -35,7 +35,7 @@ class UserPanelProvider extends PanelProvider
             ->userMenu(true, UserMenuPosition::Topbar)
             ->userMenuItems([
                 Action::make('dashboard')
-                    ->label('Dashboard')
+                    ->label('Dasbor')
                     ->url('/user')
                     ->sort(-2),
             ])

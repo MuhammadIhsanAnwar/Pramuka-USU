@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class NewsMonthlyChartWidget extends ChartWidget
 {
-    protected ?string $pollingInterval = '30s';
+    protected ?string $pollingInterval = '120s';
 
     protected ?string $heading = 'Grafik Berita Bulanan';
 

@@ -1584,6 +1584,38 @@ html.fi .fi-page-content .btn:hover {
   background-color: #2b1b10 !important;
   border-color: #2b1b10 !important;
 }
+
+/* Keep rich editor tools compact and wrapped inside the editor on narrow screens. */
+html.fi .fi-page-content .fi-fo-rich-editor-toolbar,
+html.fi .fi-page-content .fi-fo-rich-editor-floating-toolbar {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  flex-wrap: wrap !important;
+  gap: 0.25rem !important;
+}
+
+html.fi .fi-page-content .fi-fo-rich-editor-toolbar button,
+html.fi .fi-page-content .fi-fo-rich-editor-floating-toolbar button {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 2rem !important;
+  height: 2rem !important;
+  padding: 0.25rem !important;
+  border: 0 !important;
+  border-radius: 0.5rem !important;
+  background: transparent !important;
+  color: #5b4b3d !important;
+  box-shadow: none !important;
+}
+
+html.fi .fi-page-content .fi-fo-rich-editor-toolbar button:hover,
+html.fi .fi-page-content .fi-fo-rich-editor-floating-toolbar button:hover {
+  background: rgba(62, 39, 26, 0.08) !important;
+  border: 0 !important;
+}
 html.fi .fi-page-content .fi-input-wrp-actions .fi-icon-btn {
   align-items: center !important;
   justify-content: center !important;

@@ -7,7 +7,7 @@
 
             @if(auth()->user()->qr_code_url)
                 <div class="mx-auto w-fit rounded-2xl bg-slate-50 p-4">
-                    <img src="{{ auth()->user()->qr_code_url }}" alt="QR User" class="mx-auto" />
+                    <img src="{{ auth()->user()->qr_code_url }}" alt="QR Pengguna" class="mx-auto" />
                 </div>
             @else
                 <div class="mx-auto w-fit rounded-2xl bg-slate-50 p-4">

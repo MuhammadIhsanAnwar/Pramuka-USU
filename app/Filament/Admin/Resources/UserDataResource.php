@@ -58,9 +58,10 @@ class UserDataResource extends Resource
         return $table
             ->columns([
                 ImageColumn::make('qr_code_url')
-                    ->label('QR Code')
+                    ->label('Kode QR')
                     ->height(72)
                     ->width(72)
+                    ->extraImgAttributes(['loading' => 'lazy', 'decoding' => 'async'])
                     ->toggleable(false)
                     ->url(fn (?string $state, $record): ?string => $record?->qr_code_url)
                     ->openUrlInNewTab(),
@@ -69,7 +70,7 @@ class UserDataResource extends Resource
                     ->imageHeight(120)
                     ->imageWidth(90)
                     ->defaultImageUrl(fn (): string => asset('images/default-avatar.svg?v=2'))
-                    ->extraImgAttributes(['style' => 'object-fit: cover'])
+                    ->extraImgAttributes(['style' => 'object-fit: cover', 'loading' => 'lazy', 'decoding' => 'async'])
                     ->url(fn (?string $state): ?string => $state)
                     ->openUrlInNewTab(),
                 TextColumn::make('name')

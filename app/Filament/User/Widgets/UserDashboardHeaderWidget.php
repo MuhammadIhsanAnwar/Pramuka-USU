@@ -8,12 +8,12 @@ class UserDashboardHeaderWidget extends Widget
 {
     protected string $view = 'filament.widgets.user-dashboard-header-widget';
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     public function getViewData(): array
     {
         return [
-            'title' => 'Selamat Datang di Dashboard User',
+            'title' => 'Selamat Datang di Dasbor Pengguna',
         ];
     }
 }

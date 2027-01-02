@@ -20,7 +20,6 @@
                 </span>
                 <div>
                     <h2 id="panel-search-title">Cari konten panel</h2>
-                    <p>Pencarian semantik pada konten yang tersedia di panel ini.</p>
                 </div>
             </div>
             <button type="button" data-panel-search-close aria-label="Tutup pencarian" class="panel-search-dialog__close">×</button>

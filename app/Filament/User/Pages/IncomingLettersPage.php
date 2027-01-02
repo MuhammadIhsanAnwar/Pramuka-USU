@@ -68,8 +68,8 @@ class IncomingLettersPage extends Page implements HasTable
                 ->wrap()
                 ->searchable(),
             TextColumn::make('file_path')
-                ->label('File Surat')
-                ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Unduh File' : 'Tidak ada file')
+                ->label('Berkas Surat')
+                ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Unduh Berkas' : 'Tidak ada berkas')
                 ->url(fn (IncomingLetter $record): ?string => filled($record->file_path)
                     ? route('surat-masuk.file', $record)
                     : null)

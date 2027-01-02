@@ -27,17 +27,27 @@ class NewsSubmissionPage extends Page
     protected static bool $shouldRegisterNavigation = true;
 
     protected static ?string $title = 'Kirim Berita';
+
     protected static ?string $slug = 'berita-kirim';
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-newspaper';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-newspaper';
+
     protected static ?string $navigationLabel = 'Kirim Berita';
-    protected static string | UnitEnum | null $navigationGroup = 'Kegiatan';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Kegiatan';
+
     protected string $view = 'filament.user.pages.news-submission';
 
     public ?string $newsTitle = null;
+
     public ?string $newsCategoryId = null;
+
     public ?string $summary = null;
+
     public array $content = [];
+
     public array $thumbnailPath = [];
+
     public array $imagePaths = [];
 
     public function form(Schema $schema): Schema
@@ -84,7 +94,7 @@ class NewsSubmissionPage extends Page
                                     ->disk('public')
                                     ->visibility('public')
                                     ->maxSize(10240)
-                                    ->helperText('Upload sampai 4 foto tambahan. Total maksimal 5 foto termasuk thumbnail.'),
+                                    ->helperText('Unggah hingga 4 foto tambahan. Maksimal 5 foto termasuk foto sampul.'),
                             ]),
                         Textarea::make('summary')
                             ->label('Ringkasan')

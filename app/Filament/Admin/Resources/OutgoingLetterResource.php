@@ -80,7 +80,7 @@ class OutgoingLetterResource extends Resource
                     ->required(fn (Get $get): bool => $get('letter_type') === 'surat_keputusan')
                     ->columnSpanFull(),
                 FileUpload::make('file_path')
-                    ->label('Upload Surat')
+                    ->label('Unggah Surat')
                     ->directory('surat_keluar')
                     ->disk('local')
                     ->acceptedFileTypes([
@@ -131,8 +131,8 @@ class OutgoingLetterResource extends Resource
                     ->label('Keterangan')
                     ->wrap(),
                 TextColumn::make('file_path')
-                    ->label('File Surat')
-                    ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Unduh File' : 'Tidak ada file')
+                    ->label('Berkas Surat')
+                    ->formatStateUsing(fn (?string $state): string => filled($state) ? 'Unduh Berkas' : 'Tidak ada berkas')
                     ->url(fn (OutgoingLetter $record): ?string => filled($record->file_path)
                         ? route('surat-keluar.file', $record)
                         : null)

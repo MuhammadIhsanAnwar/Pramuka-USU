@@ -24,21 +24,26 @@
         notifications.forEach((notification) => {
             const item = document.createElement('article');
             item.className = `border-b border-slate-100 px-4 py-3 ${notification.is_read ? 'bg-white' : 'bg-amber-50/70'}`;
+            item.style.cssText = `padding:12px 16px; border-bottom:1px solid #eee8e1; background:${notification.is_read ? '#fff' : '#fff9ef'};`;
 
             const heading = document.createElement('p');
             heading.className = 'text-sm font-semibold text-slate-900';
+            heading.style.cssText = 'margin:0; color:#3e271a; font-size:13px; line-height:1.45; font-weight:700;';
             heading.textContent = notification.title;
 
             const body = document.createElement('p');
             body.className = 'mt-1 text-sm text-slate-700';
+            body.style.cssText = 'margin:4px 0 0; color:#5f554e; font-size:13px; line-height:1.5; overflow-wrap:anywhere;';
             body.textContent = notification.body;
 
             const time = document.createElement('p');
             time.className = 'mt-1 text-xs text-slate-500';
+            time.style.cssText = 'margin:6px 0 0; color:#8b8178; font-size:11px; line-height:1.4;';
             time.textContent = notification.created_at || '';
 
             const actions = document.createElement('div');
             actions.className = 'mt-2 flex items-center gap-3';
+            actions.style.cssText = 'display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:9px;';
 
             if (notification.url) {
                 const link = document.createElement('a');
@@ -46,6 +51,7 @@
                 if (target.origin === window.location.origin) {
                     link.href = target.toString();
                     link.className = 'text-xs font-semibold text-[#5D4037] hover:underline';
+                    link.style.cssText = 'color:#704b38; font-size:12px; font-weight:700; text-decoration:none;';
                     link.textContent = 'Buka';
                     actions.append(link);
                 }
@@ -55,6 +61,7 @@
                 const readButton = document.createElement('button');
                 readButton.type = 'button';
                 readButton.className = 'text-xs font-semibold text-slate-600 hover:underline';
+                readButton.style.cssText = 'padding:0; border:0; background:transparent; color:#6b625c; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer;';
                 readButton.textContent = 'Tandai telah dibaca';
                 readButton.addEventListener('click', async () => {
                     await mutateNotification(center, notification.id, 'read');
@@ -65,6 +72,7 @@
             const deleteButton = document.createElement('button');
             deleteButton.type = 'button';
             deleteButton.className = 'text-xs font-semibold text-red-700 hover:underline';
+            deleteButton.style.cssText = 'padding:0; border:0; background:transparent; color:#a23f36; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer;';
             deleteButton.textContent = 'Hapus';
             deleteButton.addEventListener('click', async () => {
                 await mutateNotification(center, notification.id, 'delete');
@@ -138,20 +146,33 @@
         const toggle = center.querySelector('[data-notification-toggle]');
         const popover = center.querySelector('[data-notification-popover]');
         const refresh = center.querySelector('[data-notification-refresh]');
+        const positionPopover = () => {
+            if (popover.hidden) return;
+            const bounds = toggle.getBoundingClientRect();
+            const width = Math.min(380, Math.max(240, window.innerWidth - 24));
+            const left = Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12));
+            popover.style.width = `${width}px`;
+            popover.style.left = `${Math.round(left)}px`;
+            popover.style.right = 'auto';
+            popover.style.top = `${Math.round(bounds.bottom + 8)}px`;
+        };
         toggle.addEventListener('click', () => {
             const willOpen = popover.hidden;
             popover.hidden = !willOpen;
+            popover.style.display = willOpen ? 'block' : 'none';
             toggle.setAttribute('aria-expanded', String(willOpen));
             if (willOpen) {
-                const bounds = toggle.getBoundingClientRect();
-                popover.style.top = `${Math.round(bounds.bottom + 8)}px`;
+                positionPopover();
                 loadNotifications(center);
             }
         });
+        window.addEventListener('resize', positionPopover);
+        window.addEventListener('scroll', positionPopover, true);
         refresh.addEventListener('click', () => loadNotifications(center));
         document.addEventListener('click', (event) => {
             if (!center.contains(event.target)) {
                 popover.hidden = true;
+                popover.style.display = 'none';
                 toggle.setAttribute('aria-expanded', 'false');
             }
         });

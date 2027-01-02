@@ -33,6 +33,13 @@ class SiteSetting extends Model
     public static function ensureDefaultSettings(): void
     {
         $defaults = [
+            'archive_page_enabled' => [
+                'setting_group' => 'general',
+                'label' => 'Halaman Arsip',
+                'setting_type' => 'toggle',
+                'setting_value' => [true],
+                'is_public' => false,
+            ],
             'home_background_image' => [
                 'setting_group' => 'home',
                 'label' => 'Gambar Latar Beranda',

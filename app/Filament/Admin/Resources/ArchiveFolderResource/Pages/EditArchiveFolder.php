@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditArchiveFolder extends EditRecord
 {
+    protected static ?string $title = 'Ubah Folder Arsip';
+
     protected static string $resource = ArchiveFolderResource::class;
 
     protected function mutateFormDataBeforeFill(array $data): array

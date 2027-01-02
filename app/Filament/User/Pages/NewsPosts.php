@@ -3,21 +3,18 @@
 namespace App\Filament\User\Pages;
 
 use App\Models\NewsPost;
-use Filament\Actions\Action;
-use Filament\Pages\Page;
+use BackedEnum;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Grid;
 use Filament\Notifications\Notification;
+use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
-use BackedEnum;
 use UnitEnum;
 
 class NewsPosts extends Page
@@ -25,18 +22,23 @@ class NewsPosts extends Page
     use InteractsWithForms;
 
     protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $title = 'Berita';
+
     protected static ?string $slug = 'berita';
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-newspaper';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-newspaper';
+
     protected static ?string $navigationLabel = 'Berita';
-    protected static string | UnitEnum | null $navigationGroup = 'Kegiatan';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Kegiatan';
 
     public NewsPost $newsPost;
 
     public function mount(): void
     {
         $this->authorizeAccess();
-        $this->newsPost = new NewsPost();
+        $this->newsPost = new NewsPost;
     }
 
     public function form(Schema $schema): Schema
@@ -55,7 +57,7 @@ class NewsPosts extends Page
                     ->required()
                     ->maxLength(255),
                 FileUpload::make('thumbnail_path')
-                    ->label('Thumbnail')
+                    ->label('Foto Sampul')
                     ->image()
                     ->directory('berita')
                     ->disk('public')
@@ -73,9 +75,9 @@ class NewsPosts extends Page
                     ->disk('public')
                     ->visibility('public')
                     ->maxSize(10240)
-                    ->helperText('Upload sampai 4 foto tambahan. Total maksimal 5 foto termasuk thumbnail.'),
+                    ->helperText('Unggah hingga 4 foto tambahan. Maksimal 5 foto termasuk foto sampul.'),
                 DateTimePicker::make('published_at')
-                    ->label('Tanggal Publish')
+                    ->label('Tanggal Terbit')
                     ->timezone('Asia/Jakarta'),
                 Select::make('status')
                     ->label('Status')
@@ -96,7 +98,7 @@ class NewsPosts extends Page
             ]);
     }
 
-    protected function getFormModel(): string | object
+    protected function getFormModel(): string|object
     {
         return $this->newsPost;
     }

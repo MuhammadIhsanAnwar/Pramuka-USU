@@ -83,7 +83,7 @@ class ViewEventAgenda extends ViewRecord
                     $this->notify('success', 'Pengaturan presensi berhasil disimpan dan QR Presensi dihasilkan.');
                 }),
             Action::make('scanUser')
-                ->label('Scan QR User')
+                ->label('Pindai QR Pengguna')
                 ->url(fn (): string => rtrim(config('app.url'), '/').route('admin.attendance.scan-user', $this->getRecord(), false))
                 ->openUrlInNewTab(),
             Action::make('refreshQr')

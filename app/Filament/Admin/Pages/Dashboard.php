@@ -10,7 +10,9 @@ use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
 {
-    protected static ?string $navigationLabel = 'Dashboard Admin';
+    protected static ?string $title = 'Dasbor Admin';
+
+    protected static ?string $navigationLabel = 'Dasbor Admin';
 
     public function getWidgets(): array
     {
