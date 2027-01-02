@@ -39,13 +39,16 @@ class MarkExpiredPresencesAbsent extends Command
                     $agendaQuery->whereNull('presensi_sessions.ends_at')
                         ->whereNotNull('event_agendas.ends_at')
                         ->where('event_agendas.ends_at', '<=', $now);
+                })->orWhere(function ($closedQuery): void {
+                    $closedQuery->whereIn('presensi_sessions.status', ['archived', 'arsip'])
+                        ->orWhereIn('event_agendas.status', ['archived', 'arsip']);
                 });
             })
             ->with('agenda')
             ->orderBy('presensi_sessions.id')
             ->chunkById(100, function ($sessions) use (&$inserted, $now): void {
                 foreach ($sessions as $session) {
-                    $endedAt = $session->ends_at ?? $session->agenda?->ends_at;
+                    $endedAt = $session->ends_at ?? $session->agenda?->ends_at ?? $session->updated_at;
                     if (! $endedAt) {
                         continue;
                     }
@@ -78,13 +81,16 @@ class MarkExpiredPresencesAbsent extends Command
 
         EventAgenda::query()
             ->whereIn('status', ['published', 'publish', 'archived'])
-            ->whereNotNull('ends_at')
-            ->where('ends_at', '<=', $now)
+            ->where(function ($query) use ($now): void {
+                $query->where(fn ($endQuery) => $endQuery->whereNotNull('ends_at')->where('ends_at', '<=', $now))
+                    ->orWhereIn('status', ['archived', 'arsip']);
+            })
             ->whereDoesntHave('presensiSessions')
             ->orderBy('id')
             ->chunkById(100, function ($agendas) use (&$inserted, $now): void {
                 foreach ($agendas as $agenda) {
-                    $users = $this->eligibleUsers($agenda->ends_at)
+                    $endedAt = $agenda->ends_at ?? $agenda->updated_at;
+                    $users = $this->eligibleUsers($endedAt)
                         ->whereDoesntHave('attendances', fn (Builder $query) => $query->where('event_agenda_id', $agenda->getKey()))
                         ->orderBy('id');
 

@@ -381,6 +381,7 @@ class AttendanceReportService
         $sessions = PresensiSession::query()
             ->select('presensi_sessions.*')
             ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
+            ->whereNull('presensi_sessions.deleted_at')
             ->with([
                 'agenda.attendances' => fn ($query) => $query
                     ->whereNull('deleted_at')
@@ -467,6 +468,8 @@ class AttendanceReportService
             'type' => strtolower((string) $agenda->type),
             'starts_at' => $startsAt,
             'ends_at' => $session->ends_at ?? $agenda->ends_at,
+            'is_closed' => in_array(strtolower((string) $session->status), ['archived', 'arsip'], true)
+                || in_array(strtolower((string) $agenda->status), ['archived', 'arsip'], true),
             'agenda_starts_at' => $agenda->starts_at,
             'presensi_starts_at' => $session->starts_at,
             'location' => $session->location ?: $agenda->location,
@@ -491,6 +494,7 @@ class AttendanceReportService
             'type' => strtolower((string) $agenda->type),
             'starts_at' => $agenda->starts_at,
             'ends_at' => $agenda->ends_at,
+            'is_closed' => in_array(strtolower((string) $agenda->status), ['archived', 'arsip'], true),
             'agenda_starts_at' => $agenda->starts_at,
             'presensi_starts_at' => null,
             'location' => $agenda->location,
@@ -712,7 +716,7 @@ class AttendanceReportService
 
         if ($status['membership_stage'] === 'candidate') {
             if ($this->currentMembershipStage($user, $statusHistory) !== 'candidate') {
-                return null;
+                return $this->activityHasEnded($activity) ? false : null;
             }
 
             return $record !== null || $this->activityHasEnded($activity) ? false : null;
@@ -728,7 +732,13 @@ class AttendanceReportService
     /** @param array<string, mixed> $activity */
     private function activityHasEnded(array $activity): bool
     {
-        return $activity['ends_at'] instanceof Carbon && $activity['ends_at']->lte(now());
+        if ((bool) ($activity['is_closed'] ?? false)) {
+            return true;
+        }
+
+        $endsAt = $activity['ends_at'] ?? null;
+
+        return $endsAt !== null && Carbon::parse($endsAt)->lte(now());
     }
 
     private function normalizeAttendanceStatus(string $status): string

@@ -3057,4 +3057,23 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
     max-width: 3.3rem !important;
   }
 }
+
+@media (max-width: 480px) {
+  html.fi .fi-topbar-end .siprausu-realtime-clock {
+    overflow: hidden !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__content {
+    overflow: hidden !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__time {
+    display: block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    font-size: .58rem !important;
+    letter-spacing: 0 !important;
+  }
+}
 </style>

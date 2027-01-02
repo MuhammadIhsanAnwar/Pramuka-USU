@@ -99,6 +99,12 @@ class PresensiSession extends Model
     protected static function booted(): void
     {
         static::deleting(function (PresensiSession $session): void {
+            if ($session->isForceDeleting()) {
+                $session->records()->withTrashed()->forceDelete();
+            } else {
+                $session->records()->delete();
+            }
+
             $agenda = $session->agenda;
 
             if (! $session->isForceDeleting() && $agenda && ! $agenda->trashed()) {

@@ -109,8 +109,24 @@ class EventAgenda extends Model
     protected static function booted(): void
     {
         static::deleting(function (EventAgenda $agenda): void {
-            if (! $agenda->isForceDeleting()) {
-                $agenda->presensiSessions()->update(['deleted_at' => now()]);
+            $sessionIds = $agenda->presensiSessions()->withTrashed()->pluck('id');
+
+            if ($sessionIds->isNotEmpty()) {
+                $records = PresensiRecord::withTrashed()->whereIn('presensi_session_id', $sessionIds);
+
+                if ($agenda->isForceDeleting()) {
+                    $records->forceDelete();
+                    PresensiSession::withTrashed()->whereIn('id', $sessionIds)->forceDelete();
+                } else {
+                    $records->delete();
+                    $agenda->presensiSessions()->update(['deleted_at' => now()]);
+                }
+            }
+
+            if ($agenda->isForceDeleting()) {
+                $agenda->attendances()->delete();
+            } else {
+                $agenda->attendances()->whereNull('deleted_at')->update(['deleted_at' => now()]);
             }
         });
 
