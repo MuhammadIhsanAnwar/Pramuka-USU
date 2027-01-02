@@ -129,7 +129,6 @@ class ViewEventAgenda extends ViewRecord
         $attendanceSummary = [
             'total' => (clone $eligibleUsers)->count(),
             'hadir' => (int) ($attendanceCounts['hadir'] ?? 0),
-            'terlambat' => (int) ($attendanceCounts['terlambat'] ?? 0),
         ];
         $users = (clone $eligibleUsers)
             ->with(['attendances' => fn ($query) => $query

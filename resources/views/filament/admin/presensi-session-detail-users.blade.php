@@ -250,7 +250,7 @@
                     @foreach ($users as $user)
                         @php
                             $record = $user->presensiRecords->first();
-                            $isPresent = in_array($record?->status, ['hadir', 'terlambat'], true);
+                            $isPresent = $record?->status === 'hadir';
                         @endphp
                         <tr data-presensi-user-row>
                             <td>{{ $user->name }}</td>

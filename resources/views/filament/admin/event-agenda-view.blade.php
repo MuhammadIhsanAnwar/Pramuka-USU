@@ -39,8 +39,7 @@
                 @php
                     $total = $attendanceSummary['total'];
                     $hadir = $attendanceSummary['hadir'];
-                    $terlambat = $attendanceSummary['terlambat'];
-                    $belum = $total - $hadir - $terlambat;
+                    $belum = $total - $hadir;
                     $percentage = $total > 0 ? round(($hadir / $total) * 100) : 0;
                 @endphp
                 <div class="space-y-3">
@@ -52,14 +51,10 @@
                         <div class="h-full rounded-full bg-emerald-500" style="width: {{ $percentage }}%"></div>
                     </div>
                 </div>
-                <div class="grid gap-3 sm:grid-cols-3">
+                <div class="grid gap-3 sm:grid-cols-2">
                     <div class="rounded-2xl bg-slate-50 p-4 text-center">
                         <div class="text-xs uppercase tracking-[0.18em] text-slate-500">Total Peserta</div>
                         <div class="mt-2 text-2xl font-semibold text-slate-900">{{ $total }}</div>
-                    </div>
-                    <div class="rounded-2xl bg-slate-50 p-4 text-center">
-                        <div class="text-xs uppercase tracking-[0.18em] text-slate-500">Terlambat</div>
-                        <div class="mt-2 text-2xl font-semibold text-amber-700">{{ $terlambat }}</div>
                     </div>
                     <div class="rounded-2xl bg-slate-50 p-4 text-center">
                         <div class="text-xs uppercase tracking-[0.18em] text-slate-500">Belum Hadir</div>
@@ -109,8 +104,6 @@
                                 <td class="px-4 py-4">
                                     @if ($attendance?->status === 'hadir')
                                         <span class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">Hadir</span>
-                                    @elseif ($attendance?->status === 'terlambat')
-                                        <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-700">Terlambat</span>
                                     @else
                                         <span class="inline-flex rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-rose-700">Belum Hadir</span>
                                     @endif

@@ -70,7 +70,7 @@ class UserPersonalAttendanceChartWidget extends ChartWidget
                 ->where('presensi_records.user_id', $userId)
                 ->whereNull('presensi_sessions.deleted_at')
                 ->whereNull('event_agendas.deleted_at')
-                ->whereIn('presensi_records.status', ['hadir', 'terlambat', 'tidak', 'izin'])
+                ->whereIn('presensi_records.status', ['hadir', 'tidak', 'izin'])
                 ->whereRaw("{$attendanceAt} >= ?", [$yearStart])
                 ->whereRaw("{$attendanceAt} < ?", [$yearEnd])
                 ->get([
@@ -79,7 +79,7 @@ class UserPersonalAttendanceChartWidget extends ChartWidget
                 ]);
 
             foreach ($records as $record) {
-                $series = in_array($record->status, ['hadir', 'terlambat'], true)
+                $series = $record->status === 'hadir'
                     ? 'present'
                     : 'absent';
 

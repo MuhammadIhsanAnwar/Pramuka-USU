@@ -62,7 +62,7 @@ class AttendanceChartWidget extends ChartWidget
                 foreach (['internal', 'external'] as $type) {
                     foreach (['hadir', 'tidak_hadir'] as $status) {
                         $alias = $type.'_'.($status === 'hadir' ? 'present' : 'absent');
-                        $statusCondition = $status === 'hadir' ? "presensi_records.status IN ('hadir', 'terlambat')" : "presensi_records.status IN ('tidak', 'izin')";
+                        $statusCondition = $status === 'hadir' ? "presensi_records.status = 'hadir'" : "presensi_records.status IN ('tidak', 'izin')";
                         $columns[] = "SUM(CASE WHEN LOWER(event_agendas.type) = ? AND {$statusCondition} AND COALESCE(presensi_records.scanned_at, presensi_sessions.starts_at) >= ? AND COALESCE(presensi_records.scanned_at, presensi_sessions.starts_at) < ? THEN 1 ELSE 0 END) AS {$alias}_{$month}";
                         array_push($bindings, $type, $from, $until);
                     }
@@ -74,7 +74,7 @@ class AttendanceChartWidget extends ChartWidget
                 ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
                 ->whereNull('presensi_sessions.deleted_at')
                 ->whereNull('event_agendas.deleted_at')
-                ->whereIn('presensi_records.status', ['hadir', 'terlambat', 'tidak', 'izin'])
+                ->whereIn('presensi_records.status', ['hadir', 'tidak', 'izin'])
                 ->selectRaw(implode(', ', $columns), $bindings)
                 ->first();
 

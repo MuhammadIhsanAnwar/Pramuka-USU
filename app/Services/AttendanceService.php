@@ -82,11 +82,7 @@ class AttendanceService
 
     protected function determineStatus(EventAgenda $eventAgenda): string
     {
-        if (! isset($eventAgenda->starts_at)) {
-            return 'hadir';
-        }
-
-        return now()->greaterThan($eventAgenda->starts_at->addMinutes(15)) ? 'terlambat' : 'hadir';
+        return 'hadir';
     }
 
     protected function storePhoto(EventAgenda $eventAgenda, UploadedFile $photo): string

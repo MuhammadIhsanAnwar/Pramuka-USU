@@ -102,7 +102,7 @@
                                     <div class="relative">
                                         @php
                                             $selectedStatus = 'tidak';
-                                            if ($attendance && in_array($attendance->status, ['hadir', 'terlambat', 'izin'], true)) {
+                                            if ($attendance && in_array($attendance->status, ['hadir', 'izin'], true)) {
                                                 $selectedStatus = 'hadir';
                                             }
                                         @endphp

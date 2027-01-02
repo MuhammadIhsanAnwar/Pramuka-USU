@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class AttendanceReportService
 {
-    private const PRESENT_STATUSES = ['hadir', 'terlambat'];
+    private const PRESENT_STATUSES = ['hadir'];
 
     private const REPORTABLE_STATUSES = ['published', 'publish', 'archived'];
 

@@ -154,12 +154,13 @@ class PresensiController extends Controller
         return back()->with('status', sprintf('Status presensi %s berhasil diperbarui.', $user->name));
     }
 
-    public function createViaGps(Request $request)
+    public function createViaGps(Request $request, PresensiService $presensiService)
     {
         $validator = Validator::make($request->all(), [
             'presensi_session_id' => ['required', 'uuid'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'photo' => ['required', 'image', 'max:8192'],
         ]);
 
         if ($validator->fails()) {
@@ -171,6 +172,14 @@ class PresensiController extends Controller
 
         $validated = $validator->validated();
         $presensiSession = PresensiSession::where('id', $validated['presensi_session_id'])->firstOrFail();
+
+        if (($presensiSession->starts_at !== null && now()->lt($presensiSession->starts_at))
+            || ($presensiSession->ends_at !== null && now()->greaterThanOrEqualTo($presensiSession->ends_at))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Presensi sedang di luar waktu yang ditentukan.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         $latitude = (float) $validated['latitude'];
         $longitude = (float) $validated['longitude'];
@@ -194,25 +203,17 @@ class PresensiController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
-        $status = 'hadir';
-        if (isset($presensiSession->starts_at) && now()->greaterThan($presensiSession->starts_at->addMinutes(15))) {
-            $status = 'terlambat';
-        }
-
-        $record = PresensiRecord::query()->firstOrCreate([
-            'user_id' => $user->id,
-            'presensi_session_id' => $presensiSession->id,
-        ], [
-            'scanned_at' => now(),
-            'status' => $status,
-            'latitude' => $latitude,
-            'longitude' => $longitude,
-            'method' => 'gps',
-            'device' => $request->userAgent() ?? '',
-            'ip_address' => $request->ip(),
-            'distance' => $presensiService->getDistance($presensiSession, $latitude, $longitude),
-            'notes' => 'Presensi via GPS dari dashboard user',
-        ]);
+        $record = $presensiService->createPresensiRecord(
+            $user,
+            $presensiSession,
+            $request->file('photo'),
+            $latitude,
+            $longitude,
+            'Presensi via GPS dari dashboard user',
+            $request->userAgent() ?? '',
+            $request->ip(),
+            'gps',
+        );
 
         if (! $record->wasRecentlyCreated) {
             return response()->json([

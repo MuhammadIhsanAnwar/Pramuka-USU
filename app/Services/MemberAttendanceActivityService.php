@@ -35,7 +35,7 @@ class MemberAttendanceActivityService
                     $join->on('presensi_records.presensi_session_id', '=', 'presensi_sessions.id')
                         ->where('presensi_records.user_id', '=', $user->getKey())
                         ->whereNull('presensi_records.deleted_at')
-                        ->whereIn('presensi_records.status', ['hadir', 'terlambat']);
+                        ->where('presensi_records.status', 'hadir');
                 })
                 ->whereNull('presensi_sessions.deleted_at')
                 ->whereNull('event_agendas.deleted_at')
@@ -65,7 +65,7 @@ class MemberAttendanceActivityService
                 $join->on('attendances.event_agenda_id', '=', 'event_agendas.id')
                     ->where('attendances.user_id', '=', $user->getKey())
                     ->whereNull('attendances.deleted_at')
-                    ->whereIn('attendances.status', ['hadir', 'terlambat']);
+                    ->where('attendances.status', 'hadir');
             })
             ->whereNull('event_agendas.deleted_at')
             ->whereIn('event_agendas.status', ['published', 'publish', 'archived'])

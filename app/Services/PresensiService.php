@@ -82,11 +82,7 @@ class PresensiService
 
     protected function determineStatus(PresensiSession $session): string
     {
-        if (! isset($session->starts_at)) {
-            return 'hadir';
-        }
-
-        return now()->greaterThan($session->starts_at->addMinutes(15)) ? 'terlambat' : 'hadir';
+        return 'hadir';
     }
 
     protected function storePhoto(PresensiSession $session, User $user, UploadedFile $photo): string

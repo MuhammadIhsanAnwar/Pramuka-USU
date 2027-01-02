@@ -5,6 +5,8 @@ namespace App\Filament\User\Pages;
 use App\Filament\Concerns\YearFilterable;
 use App\Models\Attendance;
 use App\Models\EventAgenda;
+use App\Models\PresensiRecord;
+use App\Models\PresensiSession;
 use App\Support\DashboardAttendanceChartCache;
 use BackedEnum;
 use Filament\Actions\ViewAction;
@@ -39,6 +41,9 @@ class AttendancePage extends Page implements HasTable
                 ->with([
                     'attendances' => fn ($query) => $query->where('user_id', Filament::auth()->id()),
                     'presensiSessions' => fn ($query) => $query->orderBy('starts_at'),
+                    'presensiSessions.records' => fn ($query) => $query
+                        ->where('user_id', Filament::auth()->id())
+                        ->orderByDesc('scanned_at'),
                 ])
                 ->orderBy('starts_at'),
             'starts_at',
@@ -64,6 +69,7 @@ class AttendancePage extends Page implements HasTable
         EventAgenda::published()
             ->whereNotNull('ends_at')
             ->where('ends_at', '<', now())
+            ->whereDoesntHave('presensiSessions')
             ->whereDoesntHave('attendances', fn ($query) => $query->where('user_id', $userId))
             ->select('id')
             ->chunkById(100, function ($agendas) use ($userId, $timestamp, &$insertedRows): void {
@@ -85,9 +91,56 @@ class AttendancePage extends Page implements HasTable
                 }
             });
 
+        $user = Filament::auth()->user();
+        if ($user) {
+            PresensiSession::query()
+                ->select('presensi_sessions.*')
+                ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
+                ->whereNull('event_agendas.deleted_at')
+                ->whereIn('event_agendas.status', ['published', 'publish'])
+                ->whereIn('presensi_sessions.status', ['published', 'publish'])
+                ->whereRaw('COALESCE(presensi_sessions.ends_at, event_agendas.ends_at) < ?', [$timestamp])
+                ->whereDoesntHave('records', fn ($query) => $query->where('user_id', $userId))
+                ->chunkById(100, function ($sessions) use ($user, $userId, $timestamp, &$insertedRows): void {
+                    $records = $sessions
+                        ->filter(fn (PresensiSession $session): bool => $session->targets($user))
+                        ->map(static fn (PresensiSession $session): array => [
+                            'id' => (string) Str::uuid(),
+                            'user_id' => $userId,
+                            'presensi_session_id' => $session->id,
+                            'status' => 'tidak',
+                            'scanned_at' => null,
+                            'method' => 'auto',
+                            'notes' => 'Presensi otomatis ditandai tidak hadir karena melewati batas waktu.',
+                            'created_at' => $timestamp,
+                            'updated_at' => $timestamp,
+                        ])->all();
+
+                    if ($records !== []) {
+                        PresensiRecord::query()->insertOrIgnore($records);
+                        $insertedRows = true;
+                    }
+                }, 'presensi_sessions.id', 'id');
+        }
+
         if ($insertedRows) {
             DashboardAttendanceChartCache::invalidate();
         }
+    }
+
+    private function attendanceRecordFor(EventAgenda $agenda, bool $withPhoto = false): Attendance|PresensiRecord|null
+    {
+        $records = $agenda->attendances->concat(
+            $agenda->presensiSessions->flatMap(fn ($session) => $session->records),
+        );
+
+        if ($withPhoto) {
+            $records = $records->filter(fn (Attendance|PresensiRecord $record): bool => filled($record->photo_path));
+        }
+
+        return $records
+            ->sortByDesc(fn (Attendance|PresensiRecord $record): int => $record->scanned_at?->getTimestamp() ?? 0)
+            ->first();
     }
 
     protected function getTableColumns(): array
@@ -137,21 +190,29 @@ class AttendancePage extends Page implements HasTable
                 ->wrap(),
             TextColumn::make('bukti')
                 ->label('Bukti Presensi')
-                ->getStateUsing(fn (EventAgenda $record) => $record->attendances->first()?->photoUrl)
+                ->getStateUsing(fn (EventAgenda $record) => $this->attendanceRecordFor($record, withPhoto: true)?->photoUrl)
                 ->formatStateUsing(fn (?string $url) => $url ? "<img src=\"{$url}\" loading=\"lazy\" decoding=\"async\" style=\"height:48px;width:48px;object-fit:cover;border-radius:8px;\" />" : '-')
                 ->html(),
             BadgeColumn::make('status_presensi')
                 ->label('Status Presensi')
-                ->getStateUsing(fn (EventAgenda $record): ?string => $record->attendances->first()?->status)
+                ->getStateUsing(function (EventAgenda $record): ?string {
+                    $attendance = $this->attendanceRecordFor($record);
+                    if ($attendance) {
+                        return $attendance->status;
+                    }
+
+                    $session = $record->presensiSessions->first();
+                    $endsAt = $session?->ends_at ?? $record->ends_at;
+
+                    return $endsAt !== null && now()->greaterThanOrEqualTo($endsAt) ? 'tidak' : null;
+                })
                 ->colors([
                     'success' => 'hadir',
-                    'warning' => 'terlambat',
                     'secondary' => 'izin',
                     'danger' => ['alpha', 'tidak'],
                 ])
                 ->formatStateUsing(fn (?string $state): string => match ($state) {
                     'hadir' => 'Hadir',
-                    'terlambat' => 'Terlambat',
                     'izin' => 'Izin',
                     'tidak' => 'Tidak Hadir',
                     'alpha' => 'Tidak',
@@ -174,11 +235,14 @@ class AttendancePage extends Page implements HasTable
                     $startsAt = $session?->starts_at ?? $record->starts_at;
                     $endsAt = $session?->ends_at ?? $record->ends_at;
 
-                    return $record->attendances->isNotEmpty()
+                    return $this->attendanceRecordFor($record) !== null
                         || ($startsAt !== null && now()->lt($startsAt))
                         || ($endsAt !== null && now()->greaterThanOrEqualTo($endsAt));
                 })
-                ->modalContent(fn (EventAgenda $record) => view('filament.user.partials.presensi-gps-modal', ['eventAgenda' => $record])),
+                ->modalContent(fn (EventAgenda $record) => view('filament.user.partials.presensi-gps-modal', [
+                    'eventAgenda' => $record,
+                    'presensiSession' => $record->presensiSessions->first(),
+                ])),
         ];
     }
 
