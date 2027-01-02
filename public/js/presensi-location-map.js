@@ -68,7 +68,7 @@
         }
 
         const isPicker = root.dataset.mapMode === 'picker';
-        const form = root.closest('form') || document;
+        const form = root.closest(gpsFormSelector) || root.closest('form') || document;
         const requiresPhoto = Boolean(form.querySelector('[data-attendance-camera]'));
         const latitudeInput = isPicker
             ? form.querySelector('[data-presensi-location-latitude]')
@@ -612,7 +612,7 @@
         if (!target) return;
 
         const cameraCard = target.closest('[data-attendance-camera]');
-        const form = target.closest('form');
+        const form = target.closest(gpsFormSelector) || target.closest('form');
         const video = cameraCard?.querySelector('[data-camera-preview]');
         const capturedPreview = cameraCard?.querySelector('[data-camera-captured]');
         const placeholder = cameraCard?.querySelector('[data-camera-placeholder]');
@@ -1003,7 +1003,11 @@
             return;
         }
 
-        if (!form.reportValidity()) return;
+        const requiredFields = Array.from(form.querySelectorAll('[required]'));
+        if (requiredFields.some((field) => !field.checkValidity())) {
+            requiredFields.find((field) => !field.checkValidity())?.reportValidity();
+            return;
+        }
 
         form.dataset.submitting = 'true';
         submitButton.disabled = true;
@@ -1012,10 +1016,19 @@
         delete message.dataset.state;
 
         try {
-            const formData = new FormData(form);
+            const formData = new FormData();
+            form.querySelectorAll('input[name], select[name], textarea[name]').forEach((field) => {
+                if (field.disabled) return;
+                if ((field.type === 'checkbox' || field.type === 'radio') && !field.checked) return;
+                if (field instanceof HTMLInputElement && field.type === 'file') {
+                    Array.from(field.files || []).forEach((file) => formData.append(field.name, file));
+                    return;
+                }
+                formData.append(field.name, field.value);
+            });
             if (photo) formData.set('photo', photo, 'bukti-presensi.jpg');
 
-            const response = await fetch(form.dataset.endpoint || form.action, {
+            const response = await fetch(form.dataset.endpoint, {
                 method: 'POST',
                 headers: {
                     Accept: 'application/json',
@@ -1078,11 +1091,12 @@
     const initialize = () => {
         if (document.documentElement.dataset.presensiGpsSubmitHandler !== 'true') {
             document.documentElement.dataset.presensiGpsSubmitHandler = 'true';
-            document.addEventListener('submit', (event) => {
-                const form = event.target;
-                if (form instanceof HTMLFormElement && form.matches(gpsFormSelector)) {
-                    void submitGpsAttendance(form, event);
-                }
+            document.addEventListener('click', (event) => {
+                const button = event.target instanceof Element
+                    ? event.target.closest('[data-presensi-submit]')
+                    : null;
+                const form = button?.closest(gpsFormSelector);
+                if (button && form) void submitGpsAttendance(form, event);
             }, true);
         }
 

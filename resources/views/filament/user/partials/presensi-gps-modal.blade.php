@@ -5,15 +5,12 @@
         <p class="user-attendance-form__radius">Presensi hanya dapat dikirim dari radius {{ $eventAgenda->radius ?? 500 }} meter.</p>
     </div>
 
-    <form
+    <div
         id="presensi-gps-form"
         data-presensi-gps-form
         data-endpoint="{{ route('user.presensi.gps') }}"
         data-message-id="presensi-message"
         class="user-attendance-form__body"
-        action="{{ route('user.presensi.gps') }}"
-        method="POST"
-        enctype="multipart/form-data"
     >
         @csrf
         <input type="hidden" name="event_agenda_id" value="{{ $eventAgenda->id }}">
@@ -65,10 +62,10 @@
         ])
 
         <div class="user-attendance-form__actions">
-            <button type="submit" id="btn-submit-presensi" data-presensi-submit hidden disabled>Kirim Presensi</button>
+            <button type="button" id="btn-submit-presensi" data-presensi-submit hidden disabled>Kirim Presensi</button>
         </div>
 
         <p id="presensi-message" class="user-attendance-form__message" role="status" aria-live="polite"></p>
-    </form>
+    </div>
 
 </div>

@@ -2426,4 +2426,79 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
 @media (max-width: 640px) {
   html.fi .user-users-page .fi-ta-filters { width: min(20rem, calc(100vw - 1.5rem)) !important; }
 }
+
+@media (max-width: 480px) {
+  html.fi .fi-topbar {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    gap: .2rem !important;
+    padding-inline: .35rem !important;
+  }
+  html.fi .fi-topbar-end {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 2.5rem) !important;
+    justify-content: flex-end !important;
+    gap: .1rem !important;
+  }
+  html.fi .fi-topbar-end .filament-panel-topbar-actions {
+    gap: 0 !important;
+    margin: 0 !important;
+  }
+  html.fi .fi-topbar-end .filament-panel-topbar-actions > button,
+  html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle],
+  html.fi .fi-topbar-end .panel-search-trigger {
+    width: 1.55rem !important;
+    height: 1.55rem !important;
+    flex-basis: 1.55rem !important;
+    min-width: 1.55rem !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger {
+    box-sizing: border-box !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 7.1rem !important;
+    gap: .25rem !important;
+    padding: .2rem .3rem !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger-avatar-wrapper {
+    width: 1.65rem !important;
+    height: 2.2rem !important;
+    min-width: 1.65rem !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger-name {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: 4rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+  }
+  html.fi .siprausu-realtime-clock {
+    flex: 0 1 auto !important;
+    max-width: 6.8rem !important;
+    padding-inline: .35rem !important;
+  }
+  html.fi .siprausu-realtime-clock__date {
+    max-width: 5.8rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html.fi .fi-dropdown-panel {
+    box-sizing: border-box !important;
+    width: min(18rem, calc(100vw - 1rem)) !important;
+    min-width: min(14rem, calc(100vw - 1rem)) !important;
+    max-width: calc(100vw - 1rem) !important;
+  }
+  html.fi .fi-main,
+  html.fi .fi-main-ctn,
+  html.fi .fi-page,
+  html.fi .fi-page-content {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+}
 </style>
