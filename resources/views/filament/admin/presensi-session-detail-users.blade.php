@@ -158,17 +158,17 @@
     .presensi-status-dropdown__check { visibility: hidden; width: 1rem; height: 1rem; }
     .presensi-status-dropdown__option[aria-selected="true"] .presensi-status-dropdown__check { visibility: visible; }
     .presensi-time-editor { display: grid; min-width: 12rem; gap: .4rem; }
+    .presensi-time-mode-dropdown { min-width: 0; }
     .presensi-time-mode {
-        width: 100%;
-        min-height: 2.25rem;
-        appearance: none;
-        border: 1px solid #e7dcd3;
-        border-radius: .65rem;
-        background: #fffdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%235d4037' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .55rem center / 1rem;
-        padding: .4rem 1.8rem .4rem .65rem;
-        color: #594638;
-        font-size: .75rem;
-        font-weight: 650;
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
     }
     .presensi-time-mode:focus,
     .presensi-manual-time:focus { border-color: #a97852; outline: 3px solid rgba(169, 120, 82, .12); }
@@ -282,10 +282,26 @@
                                 @php($timeMode = $record?->method === 'admin_manual' ? 'manual' : 'automatic')
                                 <div class="presensi-time-editor" data-presensi-time-editor>
                                     <span data-presensi-scanned-at>{{ $record?->scanned_at?->format('d M Y H:i') ?? '-' }}</span>
-                                    <select class="presensi-time-mode" data-presensi-time-mode aria-label="Mode waktu presensi {{ $user->name }}">
-                                        <option value="automatic" @selected($timeMode === 'automatic')>Otomatis</option>
-                                        <option value="manual" @selected($timeMode === 'manual')>Input manual</option>
-                                    </select>
+                                    <div class="presensi-status-dropdown presensi-time-mode-dropdown" data-presensi-time-dropdown>
+                                        <select class="presensi-time-mode" data-presensi-time-mode aria-label="Mode waktu presensi {{ $user->name }}">
+                                            <option value="automatic" @selected($timeMode === 'automatic')>Otomatis</option>
+                                            <option value="manual" @selected($timeMode === 'manual')>Input manual</option>
+                                        </select>
+                                        <button type="button" class="presensi-status-dropdown__trigger" data-presensi-time-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Pilih mode waktu presensi {{ $user->name }}">
+                                            <span data-presensi-time-label>{{ $timeMode === 'manual' ? 'Input manual' : 'Otomatis' }}</span>
+                                            <svg class="presensi-status-dropdown__chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        </button>
+                                        <div class="presensi-status-dropdown__menu" data-presensi-time-menu role="listbox" aria-label="Pilihan mode waktu" hidden>
+                                            <button type="button" class="presensi-status-dropdown__option" data-presensi-time-option="automatic" role="option" aria-selected="{{ $timeMode === 'automatic' ? 'true' : 'false' }}">
+                                                Otomatis
+                                                <svg class="presensi-status-dropdown__check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4.5 10 3.5 3.5 7.5-7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                            </button>
+                                            <button type="button" class="presensi-status-dropdown__option" data-presensi-time-option="manual" role="option" aria-selected="{{ $timeMode === 'manual' ? 'true' : 'false' }}">
+                                                Input manual
+                                                <svg class="presensi-status-dropdown__check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4.5 10 3.5 3.5 7.5-7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                            </button>
+                                        </div>
+                                    </div>
                                     <input class="presensi-manual-time" data-presensi-manual-time type="datetime-local" step="60" value="{{ $record?->scanned_at?->format('Y-m-d\\TH:i') }}" aria-label="Jam presensi manual {{ $user->name }}" @if ($timeMode !== 'manual') hidden @endif>
                                     <button type="button" class="presensi-save-time" data-presensi-save-time @disabled(! $isPresent)>Simpan jam</button>
                                 </div>
@@ -331,6 +347,13 @@
             const mode = editor.querySelector('[data-presensi-time-mode]');
             const timeInput = editor.querySelector('[data-presensi-manual-time]');
             const saveButton = editor.querySelector('[data-presensi-save-time]');
+            const modeLabel = editor.querySelector('[data-presensi-time-label]');
+            const modeTrigger = editor.querySelector('[data-presensi-time-trigger]');
+            if (modeLabel && mode) modeLabel.textContent = mode.selectedOptions[0]?.textContent.trim() || 'Pilih mode';
+            if (modeTrigger) modeTrigger.disabled = !mode;
+            editor.querySelectorAll('[data-presensi-time-option]').forEach((option) => {
+                option.setAttribute('aria-selected', String(option.dataset.presensiTimeOption === mode?.value));
+            });
             if (timeInput && mode) timeInput.hidden = mode.value !== 'manual';
             if (saveButton) {
                 saveButton.disabled = !statusSelect || statusSelect.disabled || statusSelect.value !== 'hadir'
@@ -362,6 +385,34 @@
         });
 
         document.addEventListener('click', (event) => {
+            const timeTrigger = event.target.closest('[data-presensi-time-trigger]');
+            const timeOption = event.target.closest('[data-presensi-time-option]');
+
+            if (timeOption) {
+                const dropdown = timeOption.closest('[data-presensi-time-dropdown]');
+                const mode = dropdown?.querySelector('[data-presensi-time-mode]');
+                if (!mode) return;
+
+                mode.value = timeOption.dataset.presensiTimeOption;
+                const editor = dropdown.closest('[data-presensi-time-editor]');
+                if (editor) syncPresensiTimeEditor(editor);
+                const menu = dropdown.querySelector('[data-presensi-time-menu]');
+                const trigger = dropdown.querySelector('[data-presensi-time-trigger]');
+                if (menu) menu.hidden = true;
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+                mode.dispatchEvent(new Event('change', { bubbles: true }));
+                return;
+            }
+
+            document.querySelectorAll('[data-presensi-time-dropdown]').forEach((dropdown) => {
+                const menu = dropdown.querySelector('[data-presensi-time-menu]');
+                const trigger = dropdown.querySelector('[data-presensi-time-trigger]');
+                const isOpen = dropdown === timeTrigger?.closest('[data-presensi-time-dropdown]')
+                    && trigger?.getAttribute('aria-expanded') !== 'true';
+                if (menu) menu.hidden = !isOpen;
+                if (trigger) trigger.setAttribute('aria-expanded', String(isOpen));
+            });
+
             const trigger = event.target.closest('[data-presensi-status-trigger]');
             const option = event.target.closest('[data-presensi-status-option]');
 
@@ -394,6 +445,8 @@
             if (event.key !== 'Escape') return;
             document.querySelectorAll('[data-presensi-status-menu]').forEach((menu) => { menu.hidden = true; });
             document.querySelectorAll('[data-presensi-status-trigger]').forEach((button) => button.setAttribute('aria-expanded', 'false'));
+            document.querySelectorAll('[data-presensi-time-menu]').forEach((menu) => { menu.hidden = true; });
+            document.querySelectorAll('[data-presensi-time-trigger]').forEach((button) => button.setAttribute('aria-expanded', 'false'));
         });
 
         document.addEventListener('change', async (event) => {

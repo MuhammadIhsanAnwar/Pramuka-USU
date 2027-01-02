@@ -140,8 +140,9 @@ class AttendancePage extends Page implements HasTable
                 ->getStateUsing(fn (EventAgenda $record) => $record->attendances->first()?->photoUrl)
                 ->formatStateUsing(fn (?string $url) => $url ? "<img src=\"{$url}\" loading=\"lazy\" decoding=\"async\" style=\"height:48px;width:48px;object-fit:cover;border-radius:8px;\" />" : '-')
                 ->html(),
-            BadgeColumn::make('attendances.0.status')
+            BadgeColumn::make('status_presensi')
                 ->label('Status Presensi')
+                ->getStateUsing(fn (EventAgenda $record): ?string => $record->attendances->first()?->status)
                 ->colors([
                     'success' => 'hadir',
                     'warning' => 'terlambat',

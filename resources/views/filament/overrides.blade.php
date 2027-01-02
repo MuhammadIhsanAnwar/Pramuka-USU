@@ -1589,9 +1589,24 @@ html.fi .fi-page-content .btn:hover {
 html.fi .fi-page-content .fi-fo-rich-editor-toolbar,
 html.fi .fi-page-content .fi-fo-rich-editor-floating-toolbar {
   box-sizing: border-box !important;
+  display: flex !important;
   max-width: 100% !important;
+  min-width: 0 !important;
   flex-wrap: wrap !important;
   gap: 0.25rem !important;
+}
+
+html.fi .fi-page-content .fi-fo-rich-editor-toolbar {
+  width: 100% !important;
+}
+
+html.fi .fi-page-content .fi-fo-rich-editor-toolbar-group {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  flex-wrap: wrap !important;
+  gap: 0.125rem !important;
 }
 
 html.fi .fi-page-content .fi-fo-rich-editor-toolbar button,
@@ -2195,6 +2210,15 @@ html.fi .presensi-location-map [role="status"][data-radius-check="inside"] {
 
 html.fi .user-attendance-form__message:empty { display: none; }
 
+html.fi .user-attendance-form__message[data-state="success"] {
+  padding: .75rem 1rem !important;
+  border: 1px solid #a7d7b8;
+  border-radius: .75rem;
+  background: #effaf3;
+  color: #17643a !important;
+  font-weight: 700;
+}
+
 html.fi .presensi-location-map .leaflet-control-zoom a {
   width: 2rem;
   height: 2rem;
@@ -2288,9 +2312,9 @@ html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn svg {
 html.fi .fi-modal-window.user-attendance-modal .fi-modal-close-btn:hover svg { color: #2f2118 !important; }
 </style>
 <style>
-/* User panel: make the table filter trigger and popover clear and easy to use. */
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > .fi-icon-btn,
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button {
+/* Keep table filter triggers consistent and show their funnel icon clearly. */
+html.fi .fi-ta-filters-trigger-action-ctn > .fi-icon-btn,
+html.fi .fi-ta-filters-trigger-action-ctn > button {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -2305,14 +2329,14 @@ html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button {
   box-shadow: 0 5px 14px rgba(62, 39, 26, .16) !important;
   transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease !important;
 }
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > .fi-icon-btn:hover,
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button:hover {
+html.fi .fi-ta-filters-trigger-action-ctn > .fi-icon-btn:hover,
+html.fi .fi-ta-filters-trigger-action-ctn > button:hover {
   transform: translateY(-1px);
   background: #573923 !important;
   box-shadow: 0 8px 18px rgba(62, 39, 26, .2) !important;
 }
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > .fi-icon-btn svg,
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button svg {
+html.fi .fi-ta-filters-trigger-action-ctn > .fi-icon-btn svg,
+html.fi .fi-ta-filters-trigger-action-ctn > button svg {
   display: block !important;
   width: 1.2rem !important;
   height: 1.2rem !important;
@@ -2322,7 +2346,7 @@ html.fi .user-users-page .fi-ta-filters-trigger-action-ctn > button svg {
   opacity: 1 !important;
   visibility: visible !important;
 }
-html.fi .user-users-page .fi-ta-filters-trigger-action-ctn .fi-badge {
+html.fi .fi-ta-filters-trigger-action-ctn .fi-badge {
   min-width: 1.15rem !important;
   height: 1.15rem !important;
   padding-inline: .25rem !important;

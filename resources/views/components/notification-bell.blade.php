@@ -1,16 +1,17 @@
-<div class="relative inline-flex shrink-0 items-center" style="display:inline-flex !important; flex:0 0 2rem !important; width:2rem !important; height:2rem !important; align-items:center !important; justify-content:center !important; position:relative !important; visibility:visible !important; opacity:1 !important;" data-notification-center
+<div class="relative inline-flex shrink-0 items-center" style="display:inline-flex !important; flex:0 0 1.75rem !important; width:1.75rem !important; height:1.75rem !important; align-items:center !important; justify-content:center !important; position:relative !important; visibility:visible !important; opacity:1 !important;" data-notification-center
     data-notifications-url="{{ route('user.notifications.index') }}"
     data-read-url="{{ route('user.notifications.read', ['notification' => '__NOTIFICATION__']) }}"
     data-delete-url="{{ route('user.notifications.destroy', ['notification' => '__NOTIFICATION__']) }}"
     data-csrf="{{ csrf_token() }}">
     <button type="button" data-notification-toggle aria-expanded="false" aria-label="Buka notifikasi"
-        class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
-        style="display:inline-flex !important; width:2rem !important; height:2rem !important; flex:0 0 2rem !important; align-items:center !important; justify-content:center !important; padding:0 !important; border:0 !important; color:#3E271A !important; background:transparent !important; visibility:visible !important; opacity:1 !important; cursor:pointer !important;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+        class="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+        style="display:inline-flex !important; width:1.75rem !important; height:1.75rem !important; flex:0 0 1.75rem !important; min-width:1.75rem !important; align-items:center !important; justify-content:center !important; padding:0 !important; border:0 !important; color:#3E271A !important; background:transparent !important; visibility:visible !important; opacity:1 !important; cursor:pointer !important;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block !important;width:14px !important;height:14px !important;min-width:14px !important;max-width:14px !important;min-height:14px !important;max-height:14px !important;" class="h-[14px] w-[14px]">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
             <path d="M10 21h4" />
         </svg>
-        <span data-notification-count hidden class="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white"></span>
+        <span data-notification-count hidden aria-live="polite" class="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white"
+            style="position:absolute !important; top:-2px !important; right:-3px !important; z-index:2 !important; min-width:16px !important; height:16px !important; align-items:center !important; justify-content:center !important; padding:0 4px !important; border:2px solid #fff !important; border-radius:9999px !important; background:#dc2626 !important; color:#fff !important; font-size:10px !important; font-weight:700 !important; line-height:1 !important; text-align:center !important;"></span>
     </button>
 
     <section data-notification-popover hidden aria-label="Daftar notifikasi"

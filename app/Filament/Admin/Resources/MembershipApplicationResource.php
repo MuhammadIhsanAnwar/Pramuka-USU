@@ -14,8 +14,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,7 +99,7 @@ class MembershipApplicationResource extends Resource
             ->filtersFormColumns(1)
             ->filtersFormWidth('sm')
             ->filtersTriggerAction(fn (Action $action): Action => $action
-                ->button()
+                ->iconButton()
                 ->label('Filter')
                 ->icon('heroicon-o-funnel')
                 ->color('gray')

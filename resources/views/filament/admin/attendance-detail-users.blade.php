@@ -41,6 +41,18 @@
                                     <span class="sort-arrow"></span>
                                 </span>
                             </th>
+                            <th class="sortable w-40 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500 cursor-pointer" data-sort="jabatan" data-direction="asc">
+                                <span class="inline-flex w-full items-center justify-start gap-1 text-slate-700 font-semibold uppercase tracking-[0.24em] text-xs hover:text-slate-900">
+                                    <span>Jabatan</span>
+                                    <span class="sort-arrow"></span>
+                                </span>
+                            </th>
+                            <th class="sortable w-48 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500 cursor-pointer" data-sort="nta" data-direction="asc">
+                                <span class="inline-flex w-full items-center justify-start gap-1 text-slate-700 font-semibold uppercase tracking-[0.24em] text-xs hover:text-slate-900">
+                                    <span>NTA</span>
+                                    <span class="sort-arrow"></span>
+                                </span>
+                            </th>
                             <th class="w-40 px-4 py-3 border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
                                 <span class="text-slate-700 font-semibold uppercase tracking-[0.24em] text-xs">Status</span>
                             </th>
@@ -62,7 +74,7 @@
                                 $qrUrl = $user->qr_code_url ?? null;
                                 $avatarUrl = $user->avatar_url;
                             @endphp
-                            <tr class="hover:bg-slate-50" data-user-id="{{ $user->id }}" data-name="{{ $user->name }}" data-jenis-user="{{ $user->jenis_user_label }}" data-satuan="{{ $user->satuan }}">
+                            <tr class="hover:bg-slate-50" data-user-id="{{ $user->id }}" data-name="{{ $user->name }}" data-jenis-user="{{ $user->jenis_user_label }}" data-satuan="{{ $user->satuan }}" data-jabatan="{{ $user->jabatan }}" data-nta="{{ $user->nta }}">
                                 <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap">
                                     @if ($qrUrl)
                                         <img src="{{ $qrUrl }}" alt="QR {{ $user->name }}" loading="lazy" decoding="async" style="height:48px;width:48px;object-fit:cover;border-radius:12px;border:1px solid #cbd5e1;" />
@@ -84,6 +96,8 @@
                                 </td>
                                 <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap text-slate-700">{{ $user->jenis_user_label }}</td>
                                 <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap text-slate-700">{{ $user->satuan }}</td>
+                                <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap text-slate-700">{{ $user->jabatan ?: '-' }}</td>
+                                <td class="px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap text-slate-700">{{ $user->nta ?: '-' }}</td>
                                 <td class="status-cell px-4 py-4 align-middle border-b border-slate-200 whitespace-nowrap">
                                     <div class="relative">
                                         @php

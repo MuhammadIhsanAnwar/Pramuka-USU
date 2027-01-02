@@ -93,6 +93,7 @@ class NewsPostResource extends Resource
                 RichEditor::make('content')
                     ->label('Isi Berita')
                     ->columnSpanFull()
+                    ->enableToolbarButtons(['alignJustify'])
                     ->required(),
             ]);
     }

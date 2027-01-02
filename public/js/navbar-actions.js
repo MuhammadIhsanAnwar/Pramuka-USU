@@ -7,6 +7,8 @@
 
         badge.textContent = count > 99 ? '99+' : String(count);
         badge.hidden = count < 1;
+        badge.style.display = count < 1 ? 'none' : 'inline-flex';
+        badge.setAttribute('aria-label', `${count} notifikasi belum dibaca`);
     };
 
     const renderNotifications = (center, notifications) => {

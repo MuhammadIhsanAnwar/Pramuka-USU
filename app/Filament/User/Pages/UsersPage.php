@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\UserKind;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Tables\Columns\ImageColumn;
@@ -44,7 +45,14 @@ class UsersPage extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table->defaultSort('satuan', 'asc');
+        return $table
+            ->defaultSort('satuan', 'asc')
+            ->filtersTriggerAction(fn (Action $action): Action => $action
+                ->iconButton()
+                ->label('Filter')
+                ->tooltip('Filter')
+                ->icon('heroicon-o-funnel')
+                ->color('gray'));
     }
 
     protected function getTableColumns(): array

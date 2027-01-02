@@ -216,8 +216,10 @@ class AttendanceController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Presensi berhasil dicatat.',
+            'attendance_id' => $attendance->id,
             'status' => ucfirst($attendance->status),
             'scanned_at' => $attendance->scanned_at?->format('d F Y H:i:s'),
+            'photo_url' => $attendance->photoUrl,
         ]);
     }
 }

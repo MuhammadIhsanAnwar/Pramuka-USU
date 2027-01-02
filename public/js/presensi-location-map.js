@@ -948,10 +948,12 @@
                 }
 
                 message.textContent = result.message || 'Presensi berhasil dicatat.';
+                message.dataset.state = 'success';
                 submitButton.textContent = 'Presensi berhasil';
-                window.setTimeout(() => window.location.reload(), 800);
+                window.setTimeout(() => window.location.reload(), 2200);
             } catch (error) {
                 message.textContent = 'Terjadi kesalahan jaringan saat mengirim presensi.';
+                delete message.dataset.state;
                 submitButton.disabled = false;
                 submitButton.textContent = 'Kirim Presensi';
             }

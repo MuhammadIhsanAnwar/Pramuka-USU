@@ -108,19 +108,12 @@ class NewsSubmissionPage extends Page
                             ->fileAttachmentsDisk('public')
                             ->fileAttachmentsVisibility('public')
                             ->toolbarButtons([
-                                'attachFiles',
-                                'blockquote',
-                                'bold',
-                                'bulletList',
-                                'codeBlock',
-                                'h2',
-                                'h3',
-                                'italic',
-                                'link',
-                                'orderedList',
-                                'redo',
-                                'strike',
-                                'undo',
+                                ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'link'],
+                                ['h2', 'h3'],
+                                ['alignStart', 'alignCenter', 'alignEnd', 'alignJustify'],
+                                ['blockquote', 'codeBlock', 'bulletList', 'orderedList'],
+                                ['table', 'attachFiles'],
+                                ['undo', 'redo'],
                             ]),
                     ])
                     ->collapsible(false),
