@@ -1,5 +1,4 @@
 <style>
-    html.fi .fi-wi:has(.user-dashboard-summary-card),
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) {
         display: block !important;
         grid-column: 1 / -1 !important;
@@ -13,12 +12,12 @@
         width: 100% !important;
         max-width: none !important;
         box-sizing: border-box !important;
-        grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     }
 
     .user-dashboard-summary-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         grid-template-rows: 1fr;
         align-items: stretch;
         gap: 1rem;

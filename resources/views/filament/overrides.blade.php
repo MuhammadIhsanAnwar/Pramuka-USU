@@ -57,6 +57,15 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
 
 <style>
 @media (max-width: 480px) {
+  html.fi .fi-topbar .fi-logo {
+    flex: 0 0 auto !important;
+    gap: 0 !important;
+  }
+
+  html.fi .fi-topbar .fi-logo-copy {
+    display: none !important;
+  }
+
   html.fi .fi-topbar {
     box-sizing: border-box !important;
     display: flex !important;

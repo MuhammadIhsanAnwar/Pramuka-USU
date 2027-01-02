@@ -34,11 +34,13 @@ class MemberAttendanceActivityService
                 ->leftJoin('presensi_records', function (JoinClause $join) use ($user): void {
                     $join->on('presensi_records.presensi_session_id', '=', 'presensi_sessions.id')
                         ->where('presensi_records.user_id', '=', $user->getKey())
-                        ->whereNull('presensi_records.deleted_at')
-                        // Records created before the status normalization may
-                        // still be stored as "terlambat". They are attendance,
-                        // so they must contribute to the member's percentage.
-                        ->whereIn('presensi_records.status', ['hadir', 'terlambat']);
+                        ->whereNull('presensi_records.deleted_at');
+                })
+                ->leftJoin('attendances', function (JoinClause $join) use ($user): void {
+                    $join->on('attendances.event_agenda_id', '=', 'event_agendas.id')
+                        ->where('attendances.user_id', '=', $user->getKey())
+                        ->whereNull('attendances.deleted_at')
+                        ->where('attendances.status', 'hadir');
                 })
                 ->whereNull('presensi_sessions.deleted_at')
                 ->whereNull('event_agendas.deleted_at')
@@ -53,9 +55,15 @@ class MemberAttendanceActivityService
                     [now()],
                 )
                 ->selectRaw(
-                    'LOWER(event_agendas.type) AS activity_type,
+                    "LOWER(event_agendas.type) AS activity_type,
                     COUNT(DISTINCT presensi_sessions.id) AS total,
-                    COUNT(DISTINCT CASE WHEN presensi_records.id IS NOT NULL THEN presensi_sessions.id END) AS attended',
+                    COUNT(DISTINCT CASE WHEN attendances.id IS NOT NULL OR (
+                        presensi_records.id IS NOT NULL AND (
+                            presensi_records.status IN ('hadir', 'terlambat')
+                            OR presensi_records.scanned_at IS NOT NULL
+                            OR presensi_records.photo_path IS NOT NULL
+                        )
+                    ) THEN presensi_sessions.id END) AS attended",
                 )
                 ->groupByRaw('LOWER(event_agendas.type)')
                 ->get();

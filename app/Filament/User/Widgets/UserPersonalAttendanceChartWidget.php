@@ -18,6 +18,8 @@ class UserPersonalAttendanceChartWidget extends ChartWidget
 
     protected int|string|array $columnSpan = 1;
 
+    protected ?string $maxHeight = '260px';
+
     protected function getType(): string
     {
         return 'bar';
