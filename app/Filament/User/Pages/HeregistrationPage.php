@@ -7,6 +7,7 @@ use App\Models\HeregistrationCampaign;
 use App\Models\HeregistrationSubmission;
 use App\Models\User;
 use App\Services\HeregistrationService;
+use App\Services\AdminPanelNotificationService;
 use Filament\Notifications\Notification;
 use Filament\Panel;
 use Illuminate\Support\Facades\Auth;
@@ -237,6 +238,13 @@ class HeregistrationPage extends EditProfile
 
             return;
         }
+
+        app(AdminPanelNotificationService::class)->notify(
+            'Heregistrasi baru masuk',
+            $user->name.' telah mengirim data Heregistrasi.',
+            url('/admin/heregistration-campaigns'),
+            ['Anggota' => $user->name, 'Kegiatan' => $campaign->name],
+        );
 
         Notification::make()
             ->title('Heregistrasi berhasil dikirim.')

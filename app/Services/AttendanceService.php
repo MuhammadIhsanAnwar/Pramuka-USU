@@ -72,6 +72,13 @@ class AttendanceService
             'notes' => $notes ?? 'Presensi QR dengan foto dan GPS',
         ])->save();
 
+        app(AdminPanelNotificationService::class)->notify(
+            'Presensi baru masuk',
+            $user->name.' telah mengirim presensi untuk '.$eventAgenda->name.'.',
+            url('/admin/attendances'),
+            ['Anggota' => $user->name, 'Kegiatan' => $eventAgenda->name],
+        );
+
         return $attendance;
     }
 

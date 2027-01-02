@@ -9,6 +9,7 @@
         badge.hidden = count < 1;
         badge.style.display = count < 1 ? 'none' : 'inline-flex';
         badge.setAttribute('aria-label', `${count} notifikasi belum dibaca`);
+        center.dataset.unreadCount = String(count);
     };
 
     const renderNotifications = (center, notifications) => {
@@ -142,12 +143,48 @@
         }
     };
 
+    const mutateAllNotifications = async (center, action) => {
+        if (action === 'delete' && !window.confirm('Hapus semua notifikasi dari akun ini?')) return;
+
+        const button = center.querySelector(action === 'read'
+            ? '[data-notification-read-all]'
+            : '[data-notification-delete-all]');
+        const status = center.querySelector('[data-notification-status]');
+        const url = action === 'read' ? center.dataset.readAllUrl : center.dataset.deleteAllUrl;
+        button.disabled = true;
+
+        try {
+            const response = await fetch(url, {
+                method: action === 'read' ? 'POST' : 'DELETE',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken(center),
+                },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error('Bulk notification update failed.');
+
+            await loadNotifications(center);
+            status.hidden = false;
+            status.textContent = action === 'read'
+                ? 'Semua notifikasi telah ditandai dibaca.'
+                : 'Semua notifikasi telah dihapus.';
+        } catch {
+            status.hidden = false;
+            status.textContent = 'Perubahan notifikasi gagal disimpan. Coba lagi.';
+        } finally {
+            button.disabled = false;
+        }
+    };
+
     const notificationCenters = Array.from(document.querySelectorAll('[data-notification-center]'));
 
     notificationCenters.forEach((center) => {
         const toggle = center.querySelector('[data-notification-toggle]');
         const popover = center.querySelector('[data-notification-popover]');
         const refresh = center.querySelector('[data-notification-refresh]');
+        const readAll = center.querySelector('[data-notification-read-all]');
+        const deleteAll = center.querySelector('[data-notification-delete-all]');
         const positionPopover = () => {
             if (popover.hidden) return;
             const bounds = toggle.getBoundingClientRect();
@@ -171,6 +208,8 @@
         window.addEventListener('resize', positionPopover);
         window.addEventListener('scroll', positionPopover, true);
         refresh.addEventListener('click', () => loadNotifications(center));
+        readAll?.addEventListener('click', () => mutateAllNotifications(center, 'read'));
+        deleteAll?.addEventListener('click', () => mutateAllNotifications(center, 'delete'));
         document.addEventListener('click', (event) => {
             if (!center.contains(event.target)) {
                 popover.hidden = true;

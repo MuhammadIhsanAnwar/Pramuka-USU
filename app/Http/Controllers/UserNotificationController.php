@@ -15,7 +15,7 @@ class UserNotificationController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        abort_unless($user->hasRole(RoleName::User->value), 403);
+        $this->authorizeNotificationCenter($user);
         $notifications = $user->notifications()
             ->latest()
             ->limit(8)
@@ -39,7 +39,7 @@ class UserNotificationController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        abort_unless($user->hasRole(RoleName::User->value), 403);
+        $this->authorizeNotificationCenter($user);
 
         $user->notifications()->whereKey($notification)->firstOrFail()->markAsRead();
 
@@ -52,12 +52,42 @@ class UserNotificationController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        abort_unless($user->hasRole(RoleName::User->value), 403);
+        $this->authorizeNotificationCenter($user);
 
         $user->notifications()->whereKey($notification)->firstOrFail()->delete();
 
         return response()->json([
             'unread_count' => $user->unreadNotifications()->count(),
         ]);
+    }
+
+    public function markAllAsRead(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $this->authorizeNotificationCenter($user);
+
+        $user->unreadNotifications()->update(['read_at' => now()]);
+
+        return response()->json(['unread_count' => 0]);
+    }
+
+    public function destroyAll(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $this->authorizeNotificationCenter($user);
+
+        $user->notifications()->delete();
+
+        return response()->json(['unread_count' => 0]);
+    }
+
+    private function authorizeNotificationCenter(User $user): void
+    {
+        abort_unless(
+            $user->hasRole(RoleName::User->value) || $user->hasRole(RoleName::Admin->value),
+            403,
+        );
     }
 }

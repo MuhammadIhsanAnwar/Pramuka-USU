@@ -91,17 +91,23 @@ Route::middleware(['auth', 'role:Admin'])->group(function (): void {
     Route::get('/admin/surat-masuk', [RouteController::class, 'redirectAdminSuratMasuk']);
 });
 
+Route::middleware('auth')->group(function (): void {
+    Route::get('/notifications', [UserNotificationController::class, 'index'])
+        ->name('notifications.index');
+    Route::post('/notifications/{notification}/read', [UserNotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
+    Route::post('/notifications/read-all', [UserNotificationController::class, 'markAllAsRead'])
+        ->name('notifications.read-all');
+    Route::delete('/notifications/{notification}', [UserNotificationController::class, 'destroy'])
+        ->name('notifications.destroy');
+    Route::delete('/notifications', [UserNotificationController::class, 'destroyAll'])
+        ->name('notifications.destroy-all');
+});
+
 Route::middleware(['auth', 'role:User'])->group(function (): void {
     Route::get('/user/search', [PublicSearchController::class, 'user'])
         ->middleware('throttle:60,1')
         ->name('user.search');
-    Route::get('/user/notifications', [UserNotificationController::class, 'index'])
-        ->name('user.notifications.index');
-    Route::post('/user/notifications/{notification}/read', [UserNotificationController::class, 'markAsRead'])
-        ->name('user.notifications.read');
-    Route::delete('/user/notifications/{notification}', [UserNotificationController::class, 'destroy'])
-        ->name('user.notifications.destroy');
-
     Route::prefix('user/laporan')->group(function (): void {
         Route::get('/presensi/rekap/pdf', [ReportController::class, 'attendanceRecapPdf'])
             ->name('reports.user_attendance_recap.pdf');

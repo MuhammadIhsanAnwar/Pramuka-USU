@@ -120,6 +120,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(PresensiRecord::class);
     }
 
+    public function memberMessageDeliveries(): HasMany
+    {
+        return $this->hasMany(AdminMemberMessageDelivery::class);
+    }
+
     public function activityStatusHistory(): HasMany
     {
         return $this->hasMany(UserActivityStatusHistory::class)->orderBy('effective_at');

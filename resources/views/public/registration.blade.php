@@ -115,10 +115,27 @@
             <div class="mt-5 rounded-2xl border border-[#eadfd5] bg-[#FAF7F2] p-4 text-sm text-slate-700">
                 <p class="font-bold text-[#3E271A]">Kontak admin pendaftaran</p>
                 <p class="mt-1">{{ $adminName }}</p>
-                <a href="mailto:{{ $adminEmail }}" class="mt-1 inline-block font-semibold text-[#5D4037] hover:underline">{{ $adminEmail }}</a>
+                @if (filled($adminEmail))
+                    <a href="mailto:{{ $adminEmail }}" class="mt-1 inline-block font-semibold text-[#5D4037] hover:underline">{{ $adminEmail }}</a>
+                @endif
                 @if (filled($adminPhone))
                     @php($adminPhoneDigits = preg_replace('/\D+/', '', $adminPhone))
-                    <a href="tel:{{ $adminPhoneDigits }}" class="mt-1 inline-block text-[#5D4037] hover:underline">{{ $adminPhone }}</a>
+                    @if (str_starts_with($adminPhoneDigits, '0'))
+                        @php($adminPhoneDigits = '62'.substr($adminPhoneDigits, 1))
+                    @endif
+                    <p class="mt-1">{{ $adminPhone }}</p>
+                @endif
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                @if (filled($adminEmail))
+                    <a href="mailto:{{ $adminEmail }}?subject={{ rawurlencode('Pertanyaan pendaftaran Pramuka USU') }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-[#5D4037] px-4 py-3 text-sm font-bold text-[#5D4037] transition hover:bg-[#F5F0E8]">
+                        <span aria-hidden="true">✉</span> Hubungi lewat email
+                    </a>
+                @endif
+                @if (filled($adminPhone) && filled($adminPhoneDigits))
+                    <a href="https://wa.me/{{ $adminPhoneDigits }}?text={{ rawurlencode('Halo Admin Pendaftaran Pramuka USU, saya ingin bertanya tentang pendaftaran.') }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#3E271A] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#2B1B10]">
+                        <span aria-hidden="true">◉</span> Hubungi lewat WhatsApp
+                    </a>
                 @endif
             </div>
             <button type="button" data-registration-success-close class="mt-6 w-full rounded-2xl bg-[#3E271A] px-5 py-3 text-sm font-bold text-white hover:bg-[#2B1B10]">Tutup</button>

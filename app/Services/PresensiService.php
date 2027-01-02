@@ -72,6 +72,13 @@ class PresensiService
             'notes' => $notes ?? 'Presensi dengan foto dan GPS',
         ])->save();
 
+        app(AdminPanelNotificationService::class)->notify(
+            'Presensi baru masuk',
+            $user->name.' telah mengirim presensi untuk '.$session->name.'.',
+            url('/admin/presensi-sessions/'.$session->getKey().'/view'),
+            ['Anggota' => $user->name, 'Kegiatan' => $session->name],
+        );
+
         return $record;
     }
 

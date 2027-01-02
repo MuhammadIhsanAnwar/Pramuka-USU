@@ -1,7 +1,9 @@
 <div class="relative inline-flex shrink-0 items-center" style="display:inline-flex !important; flex:0 0 1.75rem !important; width:1.75rem !important; height:1.75rem !important; align-items:center !important; justify-content:center !important; position:relative !important; visibility:visible !important; opacity:1 !important;" data-notification-center
-    data-notifications-url="{{ route('user.notifications.index') }}"
-    data-read-url="{{ route('user.notifications.read', ['notification' => '__NOTIFICATION__']) }}"
-    data-delete-url="{{ route('user.notifications.destroy', ['notification' => '__NOTIFICATION__']) }}"
+    data-notifications-url="{{ route('notifications.index') }}"
+    data-read-url="{{ route('notifications.read', ['notification' => '__NOTIFICATION__']) }}"
+    data-delete-url="{{ route('notifications.destroy', ['notification' => '__NOTIFICATION__']) }}"
+    data-read-all-url="{{ route('notifications.read-all') }}"
+    data-delete-all-url="{{ route('notifications.destroy-all') }}"
     data-csrf="{{ csrf_token() }}">
     <button type="button" data-notification-toggle aria-expanded="false" aria-label="Buka notifikasi"
         class="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
@@ -27,7 +29,21 @@
                 </svg>
             </button>
         </header>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid #eee8e1; background:#fff;">
+            <button type="button" data-notification-read-all class="notification-bulk-action">
+                Tandai semua dibaca
+            </button>
+            <button type="button" data-notification-delete-all class="notification-bulk-action notification-bulk-action--delete">
+                Hapus semua
+            </button>
+        </div>
         <p data-notification-status style="margin:0; padding:14px 16px; font-size:13px; line-height:1.5; color:#76685d;" aria-live="polite">Memuat notifikasi…</p>
         <div data-notification-list style="max-height:min(65vh, 25rem); overflow-y:auto;"></div>
     </section>
 </div>
+<style>
+    .notification-bulk-action { min-height:32px; padding:6px 10px; border:1px solid #e7ded3; border-radius:10px; background:#fffdfa; color:#5d4037; font-family:inherit; font-size:11px; font-weight:600; line-height:1.3; cursor:pointer; }
+    .notification-bulk-action:hover { background:#f5f0e8; }
+    .notification-bulk-action--delete { color:#a23f36; }
+    .notification-bulk-action:disabled { opacity:.55; cursor:wait; }
+</style>

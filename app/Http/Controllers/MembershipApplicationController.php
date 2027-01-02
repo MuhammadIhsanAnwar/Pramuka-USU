@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\MembershipApplication;
 use App\Models\SiteSetting;
 use App\Notifications\MembershipApplicationReceived;
+use App\Notifications\MembershipApplicationConfirmation;
+use App\Services\AdminPanelNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -88,11 +90,18 @@ class MembershipApplicationController extends Controller
             'status' => MembershipApplication::STATUS_PENDING,
         ]);
 
-        $adminEmailSetting = SiteSetting::query()
-            ->where('setting_key', 'registration_admin_email')
-            ->first();
-        $adminEmail = (string) (data_get($adminEmailSetting?->setting_value, '0')
-            ?: config('mail.from.address'));
+        SiteSetting::ensureDefaultSettings();
+        $settings = SiteSetting::query()
+            ->whereIn('setting_key', [
+                'registration_admin_name',
+                'registration_admin_email',
+                'registration_admin_phone',
+            ])
+            ->get()
+            ->keyBy('setting_key');
+        $adminName = (string) (data_get($settings->get('registration_admin_name')?->setting_value, '0') ?: 'Admin Pendaftaran');
+        $adminEmail = (string) (data_get($settings->get('registration_admin_email')?->setting_value, '0') ?: config('mail.from.address'));
+        $adminPhone = (string) data_get($settings->get('registration_admin_phone')?->setting_value, '0');
 
         if ($adminEmail !== '') {
             try {
@@ -105,6 +114,24 @@ class MembershipApplicationController extends Controller
                     'exception' => $exception->getMessage(),
                 ]);
             }
+        }
+
+        app(AdminPanelNotificationService::class)->notify(
+            'Pendaftaran baru masuk',
+            $application->name.' mengirim form pendaftaran anggota.',
+            url('/admin/membership-applications'),
+            ['Nama pendaftar' => $application->name, 'Email' => $application->email],
+        );
+
+        try {
+            Notification::route('mail', $application->email)
+                ->notify(new MembershipApplicationConfirmation($application, $adminName, $adminEmail, $adminPhone));
+        } catch (\Throwable $exception) {
+            Log::error('Failed to send membership application confirmation to applicant.', [
+                'application_id' => $application->id,
+                'applicant_email' => $application->email,
+                'exception' => $exception->getMessage(),
+            ]);
         }
 
         return redirect()
