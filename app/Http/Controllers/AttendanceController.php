@@ -22,26 +22,9 @@ class AttendanceController extends Controller
             return redirect()->route('login.with_intended', ['intended' => $request->fullUrl()]);
         }
 
-        if ($user->attendances()->where('event_agenda_id', $eventAgenda->id)->exists()) {
-            return redirect()->route('agenda.index')
-                ->with('status', 'Anda sudah melakukan presensi untuk agenda ini.');
-        }
-
-        $relative = url()->temporarySignedRoute(
-            'attendance.submit',
-            now()->addHours(6),
-            [
-                'eventAgenda' => $eventAgenda->slug,
-                'token' => $token,
-            ],
-            false,
-        );
-
-        $signedSubmitUrl = rtrim(config('app.url'), '/').$relative;
-
-        return view('presensi.scan', [
-            'eventAgenda' => $eventAgenda,
-            'signedSubmitUrl' => $signedSubmitUrl,
+        return redirect()->route('filament.user.pages.presensi', [
+            'tableAction' => 'lakukan_presensi',
+            'tableActionRecord' => $eventAgenda->getKey(),
         ]);
     }
 

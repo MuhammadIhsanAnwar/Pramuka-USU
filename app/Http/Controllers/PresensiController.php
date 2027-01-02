@@ -24,26 +24,9 @@ class PresensiController extends Controller
 
         abort_unless($presensiSession->targets($user), Response::HTTP_FORBIDDEN);
 
-        $alreadyRecorded = $user->presensiRecords()
-            ->where('presensi_session_id', $presensiSession->id)
-            ->first();
-
-        $relative = url()->temporarySignedRoute(
-            'presensi.submit',
-            now()->addHours(6),
-            [
-                'presensiSession' => $presensiSession->id,
-                'token' => $token,
-            ],
-            false,
-        );
-
-        $signedSubmitUrl = rtrim(config('app.url'), '/').$relative;
-
-        return view('presensi.session-scan', [
-            'session' => $presensiSession,
-            'signedSubmitUrl' => $signedSubmitUrl,
-            'alreadyRecorded' => $alreadyRecorded,
+        return redirect()->route('filament.user.pages.presensi', [
+            'tableAction' => 'lakukan_presensi',
+            'tableActionRecord' => $presensiSession->event_agenda_id,
         ]);
     }
 
