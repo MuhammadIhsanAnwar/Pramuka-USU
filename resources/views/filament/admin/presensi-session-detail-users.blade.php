@@ -171,7 +171,8 @@
         overflow: hidden !important;
     }
     .presensi-time-mode:focus,
-    .presensi-manual-time:focus { border-color: #a97852; outline: 3px solid rgba(169, 120, 82, .12); }
+    .presensi-manual-time:focus,
+    .presensi-manual-date:focus { border-color: #a97852; outline: 3px solid rgba(169, 120, 82, .12); }
     .presensi-manual-time {
         width: 100%;
         min-height: 2.25rem;
@@ -182,7 +183,22 @@
         color: #3e271a;
         font-size: .75rem;
     }
-    .presensi-manual-time[hidden] { display: none !important; }
+    .presensi-manual-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: .4rem; }
+    .presensi-manual-date {
+        width: 100%;
+        min-width: 0;
+        min-height: 2.25rem;
+        border: 1px solid #e7dcd3;
+        border-radius: .65rem;
+        background: #fff;
+        padding: .4rem .5rem;
+        color: #3e271a;
+        font-size: .75rem;
+    }
+    .presensi-manual-inputs[hidden] { display: none !important; }
+    @media (max-width: 640px) {
+        .presensi-manual-inputs { grid-template-columns: minmax(0, 1fr); }
+    }
     .presensi-save-time {
         width: fit-content;
         border: 0;
@@ -302,7 +318,10 @@
                                             </button>
                                         </div>
                                     </div>
-                                    <input class="presensi-manual-time" data-presensi-manual-time type="datetime-local" step="60" value="{{ $record?->scanned_at?->format('Y-m-d\\TH:i') }}" aria-label="Jam presensi manual {{ $user->name }}" @if ($timeMode !== 'manual') hidden @endif>
+                                    <div class="presensi-manual-inputs" data-presensi-manual-inputs @if ($timeMode !== 'manual') hidden @endif>
+                                        <input class="presensi-manual-date" data-presensi-manual-date type="date" value="{{ $record?->scanned_at?->format('Y-m-d') ?? $session->starts_at?->format('Y-m-d') }}" aria-label="Tanggal presensi manual {{ $user->name }}">
+                                        <input class="presensi-manual-time" data-presensi-manual-time type="time" step="60" value="{{ $record?->scanned_at?->format('H:i') }}" aria-label="Jam presensi manual {{ $user->name }}">
+                                    </div>
                                     <button type="button" class="presensi-save-time" data-presensi-save-time @disabled(! $isPresent)>Simpan jam</button>
                                 </div>
                             </td>
@@ -345,6 +364,8 @@
         const syncPresensiTimeEditor = (editor) => {
             const statusSelect = editor.closest('[data-presensi-user-row]')?.querySelector('select.attendance-status-select');
             const mode = editor.querySelector('[data-presensi-time-mode]');
+            const manualInputs = editor.querySelector('[data-presensi-manual-inputs]');
+            const dateInput = editor.querySelector('[data-presensi-manual-date]');
             const timeInput = editor.querySelector('[data-presensi-manual-time]');
             const saveButton = editor.querySelector('[data-presensi-save-time]');
             const modeLabel = editor.querySelector('[data-presensi-time-label]');
@@ -354,15 +375,15 @@
             editor.querySelectorAll('[data-presensi-time-option]').forEach((option) => {
                 option.setAttribute('aria-selected', String(option.dataset.presensiTimeOption === mode?.value));
             });
-            if (timeInput && mode) timeInput.hidden = mode.value !== 'manual';
+            if (manualInputs && mode) manualInputs.hidden = mode.value !== 'manual';
             if (saveButton) {
                 saveButton.disabled = !statusSelect || statusSelect.disabled || statusSelect.value !== 'hadir'
-                    || (mode?.value === 'manual' && !timeInput?.value);
+                    || (mode?.value === 'manual' && (!dateInput?.value || !timeInput?.value));
             }
         };
 
         document.addEventListener('change', (event) => {
-            if (event.target.matches('[data-presensi-time-mode], [data-presensi-manual-time]')) {
+            if (event.target.matches('[data-presensi-time-mode], [data-presensi-manual-date], [data-presensi-manual-time]')) {
                 const editor = event.target.closest('[data-presensi-time-editor]');
                 if (editor) syncPresensiTimeEditor(editor);
             }
@@ -376,9 +397,10 @@
             const editor = saveButton.closest('[data-presensi-time-editor]');
             const statusSelect = row?.querySelector('select.attendance-status-select');
             const mode = editor?.querySelector('[data-presensi-time-mode]');
+            const dateInput = editor?.querySelector('[data-presensi-manual-date]');
             const timeInput = editor?.querySelector('[data-presensi-manual-time]');
-            if (mode?.value === 'manual' && !timeInput?.value) {
-                window.alert('Isi jam presensi manual terlebih dahulu.');
+            if (mode?.value === 'manual' && (!dateInput?.value || !timeInput?.value)) {
+                window.alert('Isi tanggal dan jam presensi manual terlebih dahulu.');
                 return;
             }
             statusSelect?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -458,12 +480,13 @@
             const previousValue = select.dataset.savedValue ?? (select.value === 'hadir' ? 'tidak' : 'hadir');
             const timeEditor = row?.querySelector('[data-presensi-time-editor]');
             const timeMode = timeEditor?.querySelector('[data-presensi-time-mode]')?.value ?? 'automatic';
+            const manualDate = timeEditor?.querySelector('[data-presensi-manual-date]')?.value ?? '';
             const manualTime = timeEditor?.querySelector('[data-presensi-manual-time]')?.value ?? '';
-            if (select.value === 'hadir' && timeMode === 'manual' && !manualTime) {
+            if (select.value === 'hadir' && timeMode === 'manual' && (!manualDate || !manualTime)) {
                 select.value = previousValue;
                 syncPresensiStatusDropdown(select);
                 if (timeEditor) syncPresensiTimeEditor(timeEditor);
-                window.alert('Isi jam presensi manual terlebih dahulu.');
+                window.alert('Isi tanggal dan jam presensi manual terlebih dahulu.');
                 return;
             }
             const token = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -491,7 +514,7 @@
                         user_id: select.dataset.userId,
                         status: select.value,
                         time_mode: timeMode,
-                        scanned_at: timeMode === 'manual' ? manualTime : '',
+                        scanned_at: timeMode === 'manual' ? `${manualDate}T${manualTime}` : '',
                     }),
                 });
                 const payload = await response.json();
@@ -504,8 +527,13 @@
                 row.querySelector('[data-presensi-scanned-at]').textContent = payload.scannedAt || '-';
                 row.querySelector('[data-presensi-method]').textContent = payload.method || '-';
                 if (timeEditor) {
+                    const dateInput = timeEditor.querySelector('[data-presensi-manual-date]');
                     const timeInput = timeEditor.querySelector('[data-presensi-manual-time]');
-                    if (timeInput && payload.scannedAtInput) timeInput.value = payload.scannedAtInput;
+                    if (payload.scannedAtInput) {
+                        const [savedDate, savedTime] = payload.scannedAtInput.split('T');
+                        if (dateInput) dateInput.value = savedDate || '';
+                        if (timeInput) timeInput.value = savedTime || '';
+                    }
                     syncPresensiTimeEditor(timeEditor);
                 }
             } catch (error) {
