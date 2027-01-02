@@ -25,7 +25,7 @@
                         <tr>
                             <th scope="col" class="px-4 py-3">Nama Kegiatan</th>
                             <th scope="col" class="px-4 py-3">Jenis</th>
-                            <th scope="col" class="px-4 py-3">Tanggal</th>
+                            <th scope="col" class="px-4 py-3">Tanggal Kegiatan</th>
                             <th scope="col" class="px-4 py-3 text-center">Hadir</th>
                             <th scope="col" class="px-4 py-3 text-center">Tidak Hadir</th>
                             <th scope="col" class="px-4 py-3 text-center">Detail</th>

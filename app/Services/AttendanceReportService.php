@@ -114,7 +114,7 @@ class AttendanceReportService
                 'id' => $activity['id'],
                 'name' => $activity['name'],
                 'type_label' => $this->activityTypeLabel($activity['type']),
-                'date' => $activity['starts_at']->format('d/m/Y'),
+                'date' => $this->activityDateRange($activity),
                 'sort_timestamp' => $activity['starts_at']->getTimestamp(),
                 'present_count' => $presentCount,
                 'absent_count' => $eligibleCount - $presentCount,
@@ -844,6 +844,23 @@ class AttendanceReportService
     private function activityTypeLabel(string $type): string
     {
         return $type === 'external' ? 'Eksternal' : 'Internal';
+    }
+
+    /** @param array<string, mixed> $activity */
+    private function activityDateRange(array $activity): string
+    {
+        $startsAt = Carbon::parse($activity['starts_at']);
+        $endsAt = $activity['ends_at'] ?? null;
+
+        if ($endsAt === null) {
+            return $startsAt->format('d/m/Y');
+        }
+
+        $endsAt = Carbon::parse($endsAt);
+
+        return $startsAt->isSameDay($endsAt)
+            ? $startsAt->format('d/m/Y')
+            : $startsAt->format('d/m/Y').' – '.$endsAt->format('d/m/Y');
     }
 
     /**

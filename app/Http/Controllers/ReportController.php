@@ -55,14 +55,14 @@ class ReportController extends Controller
         return $this->pdfResponse(
             'Rekapitulasi Kegiatan '.$year,
             $this->attendanceRecapRows($year, $reports),
-            ['Nama Kegiatan', 'Jenis', 'Tanggal', 'Hadir', 'Tidak Hadir'],
+            ['Nama Kegiatan', 'Jenis', 'Tanggal Kegiatan', 'Hadir', 'Tidak Hadir'],
         );
     }
 
     public function attendanceRecapExcel(Request $request, AttendanceReportService $reports)
     {
         $year = $this->validatedYear($request, $reports);
-        $headers = ['Nama Kegiatan', 'Jenis', 'Tanggal', 'Hadir', 'Tidak Hadir'];
+        $headers = ['Nama Kegiatan', 'Jenis', 'Tanggal Kegiatan', 'Hadir', 'Tidak Hadir'];
 
         return Excel::download(
             new ArrayReportExport($this->attendanceRecapRows($year, $reports), $headers),
