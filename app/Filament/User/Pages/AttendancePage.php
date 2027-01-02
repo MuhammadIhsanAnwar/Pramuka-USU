@@ -193,8 +193,8 @@ class AttendancePage extends Page implements HasTable
                 ->label('Bukti Hadir')
                 ->getStateUsing(fn (EventAgenda $record) => $this->attendanceRecordFor($record, withPhoto: true)?->photo_path)
                 ->disk('public_storage')
-                ->height(48)
-                ->width(48)
+                ->height(64)
+                ->width(64)
                 ->extraImgAttributes([
                     'loading' => 'lazy',
                     'decoding' => 'async',

@@ -61,7 +61,7 @@
                                     <td>{{ $attendee['jabatan'] }}</td>
                                     <td>{{ $attendee['nta'] }}</td>
                                     <td>
-                                        @if (filled($attendee['proof_url']))
+                                        @if (filled($attendee['proof_url'] ?? null))
                                             <a href="{{ $attendee['proof_url'] }}" target="_blank" rel="noopener noreferrer">
                                                 <img src="{{ $attendee['proof_url'] }}" alt="Bukti hadir {{ $attendee['name'] }}" loading="lazy" decoding="async" style="width:48px;height:48px;object-fit:cover;border-radius:8px;">
                                             </a>

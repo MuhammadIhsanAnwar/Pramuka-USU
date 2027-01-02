@@ -272,6 +272,7 @@ class AttendanceReportService
                     'satuan' => $record['satuan'],
                     'jabatan' => $record['jabatan'],
                     'nta' => $record['nta'],
+                    'proof_url' => $record['proof_url'] ?? '',
                     'attendance_at' => $record['attendance_at'],
                 ];
             }, $attendees),

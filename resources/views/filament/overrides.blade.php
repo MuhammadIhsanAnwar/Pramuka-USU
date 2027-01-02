@@ -54,6 +54,186 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
   fill: #000000 !important;
 }
 </style>
+
+<style>
+@media (max-width: 480px) {
+  html.fi .fi-topbar {
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: .15rem !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 3.75rem !important;
+    height: 3.75rem !important;
+    padding: .25rem .4rem !important;
+    overflow: visible !important;
+  }
+
+  html.fi .fi-topbar-open-sidebar-btn,
+  html.fi .fi-topbar-close-sidebar-btn {
+    flex: 0 0 1.9rem !important;
+    width: 1.9rem !important;
+    min-width: 1.9rem !important;
+    margin: 0 .15rem 0 0 !important;
+  }
+
+  html.fi .fi-topbar-start {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    gap: .15rem !important;
+  }
+
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"],
+  html.fi .fi-topbar-start > a[aria-label^="Beranda Dasbor"] {
+    display: flex !important;
+    flex: 0 1 6.1rem !important;
+    width: 6.1rem !important;
+    min-width: 0 !important;
+    max-width: 6.1rem !important;
+    margin: 0 !important;
+  }
+
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"] img,
+  html.fi .fi-topbar-start > a[aria-label^="Beranda Dasbor"] img {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 1.45rem !important;
+    object-fit: contain !important;
+  }
+
+  html.fi .fi-topbar-end {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: .12rem !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  html.fi .fi-topbar-end .filament-panel-topbar-actions {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    gap: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+  }
+
+  html.fi .fi-topbar-end .filament-panel-topbar-actions > button,
+  html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle],
+  html.fi .fi-topbar-end .filament-panel-topbar-actions .panel-search-trigger {
+    box-sizing: border-box !important;
+    flex: 0 0 1.75rem !important;
+    width: 1.75rem !important;
+    height: 2.25rem !important;
+    min-width: 1.75rem !important;
+    padding: 0 !important;
+  }
+
+  html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-center] {
+    flex: 0 0 1.75rem !important;
+    width: 1.75rem !important;
+    min-width: 1.75rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock {
+    box-sizing: border-box !important;
+    flex: 0 1 4.45rem !important;
+    width: 4.45rem !important;
+    min-width: 0 !important;
+    max-width: 4.45rem !important;
+    min-height: 2.65rem !important;
+    padding: .2rem .35rem !important;
+    gap: 0 !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__icon {
+    display: none !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__content {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__date {
+    display: block !important;
+    max-width: 3.7rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: .55rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__time {
+    font-size: .68rem !important;
+    line-height: 1.1 !important;
+  }
+
+  html.fi .fi-topbar-end .fi-user-menu-trigger {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    flex: 0 0 2.2rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 2.2rem !important;
+    height: 2.2rem !important;
+    min-width: 2.2rem !important;
+    max-width: 2.2rem !important;
+    padding: 0 !important;
+    border-radius: .7rem !important;
+  }
+
+  html.fi .fi-topbar-end .fi-user-menu-trigger-avatar-wrapper,
+  html.fi .fi-topbar-end .fi-user-menu-trigger-name {
+    display: none !important;
+  }
+
+  html.fi .fi-topbar-end .fi-user-menu-trigger::before {
+    content: '' !important;
+    display: block !important;
+    flex: 0 0 1.1rem !important;
+    width: 1.1rem !important;
+    height: .9rem !important;
+    background:
+      linear-gradient(currentColor, currentColor) left top / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) left center / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) left bottom / 100% 2px no-repeat !important;
+  }
+}
+
+@media (max-width: 360px) {
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"],
+  html.fi .fi-topbar-start > a[aria-label^="Beranda Dasbor"] {
+    flex-basis: 5.2rem !important;
+    width: 5.2rem !important;
+    max-width: 5.2rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock {
+    flex-basis: 4rem !important;
+    width: 4rem !important;
+    max-width: 4rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__date {
+    max-width: 3.3rem !important;
+  }
+}
+</style>
 <style>
 html.fi .fi-page-content select.year-select-control {
   appearance: none !important;
@@ -2651,6 +2831,186 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
   }
   html.fi .siprausu-realtime-clock__time {
     font-size: .65rem !important;
+  }
+}
+</style>
+
+<style>
+@media (max-width: 480px) {
+  html.fi .fi-topbar {
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: .15rem !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 3.75rem !important;
+    height: 3.75rem !important;
+    padding: .25rem .4rem !important;
+    overflow: visible !important;
+  }
+
+  html.fi .fi-topbar-open-sidebar-btn,
+  html.fi .fi-topbar-close-sidebar-btn {
+    flex: 0 0 1.9rem !important;
+    width: 1.9rem !important;
+    min-width: 1.9rem !important;
+    margin: 0 .15rem 0 0 !important;
+  }
+
+  html.fi .fi-topbar-start {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    gap: .15rem !important;
+  }
+
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"],
+  html.fi .fi-topbar-start > a[aria-label^="Beranda Dasbor"] {
+    display: flex !important;
+    flex: 0 1 6.1rem !important;
+    width: 6.1rem !important;
+    min-width: 0 !important;
+    max-width: 6.1rem !important;
+    margin: 0 !important;
+  }
+
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"] img,
+  html.fi .fi-topbar-start > a[aria-label^="Beranda Dasbor"] img {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 1.45rem !important;
+    object-fit: contain !important;
+  }
+
+  html.fi .fi-topbar-end {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: .12rem !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  html.fi .fi-topbar-end .filament-panel-topbar-actions {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    gap: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+  }
+
+  html.fi .fi-topbar-end .filament-panel-topbar-actions > button,
+  html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-toggle],
+  html.fi .fi-topbar-end .filament-panel-topbar-actions .panel-search-trigger {
+    box-sizing: border-box !important;
+    flex: 0 0 1.75rem !important;
+    width: 1.75rem !important;
+    height: 2.25rem !important;
+    min-width: 1.75rem !important;
+    padding: 0 !important;
+  }
+
+  html.fi .fi-topbar-end .filament-panel-topbar-actions [data-notification-center] {
+    flex: 0 0 1.75rem !important;
+    width: 1.75rem !important;
+    min-width: 1.75rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock {
+    box-sizing: border-box !important;
+    flex: 0 1 4.45rem !important;
+    width: 4.45rem !important;
+    min-width: 0 !important;
+    max-width: 4.45rem !important;
+    min-height: 2.65rem !important;
+    padding: .2rem .35rem !important;
+    gap: 0 !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__icon {
+    display: none !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__content {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__date {
+    display: block !important;
+    max-width: 3.7rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: .55rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__time {
+    font-size: .68rem !important;
+    line-height: 1.1 !important;
+  }
+
+  html.fi .fi-topbar-end .fi-user-menu-trigger {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    flex: 0 0 2.2rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 2.2rem !important;
+    height: 2.2rem !important;
+    min-width: 2.2rem !important;
+    max-width: 2.2rem !important;
+    padding: 0 !important;
+    border-radius: .7rem !important;
+  }
+
+  html.fi .fi-topbar-end .fi-user-menu-trigger-avatar-wrapper,
+  html.fi .fi-topbar-end .fi-user-menu-trigger-name {
+    display: none !important;
+  }
+
+  html.fi .fi-topbar-end .fi-user-menu-trigger::before {
+    content: '' !important;
+    display: block !important;
+    flex: 0 0 1.1rem !important;
+    width: 1.1rem !important;
+    height: .9rem !important;
+    background:
+      linear-gradient(currentColor, currentColor) left top / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) left center / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) left bottom / 100% 2px no-repeat !important;
+  }
+}
+
+@media (max-width: 360px) {
+  html.fi .fi-topbar > a[aria-label^="Beranda Dasbor"],
+  html.fi .fi-topbar-start > a[aria-label^="Beranda Dasbor"] {
+    flex-basis: 5.2rem !important;
+    width: 5.2rem !important;
+    max-width: 5.2rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock {
+    flex-basis: 4rem !important;
+    width: 4rem !important;
+    max-width: 4rem !important;
+  }
+
+  html.fi .fi-topbar-end .siprausu-realtime-clock__date {
+    max-width: 3.3rem !important;
   }
 }
 </style>
