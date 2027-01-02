@@ -24,6 +24,12 @@
         width: 100%;
     }
 
+    @media (min-width: 961px) {
+        html.fi .fi-wi-widget:has(.user-dashboard-summary-card) .user-dashboard-summary-grid {
+            width: calc(100vw - 28rem) !important;
+        }
+    }
+
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) > * {
         width: 100% !important;
         min-width: 0 !important;

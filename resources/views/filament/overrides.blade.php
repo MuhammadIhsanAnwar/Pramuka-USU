@@ -160,10 +160,10 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
 
   html.fi .fi-topbar-end .siprausu-realtime-clock {
     box-sizing: border-box !important;
-    flex: 0 1 4.45rem !important;
-    width: 4.45rem !important;
-    min-width: 0 !important;
-    max-width: 4.45rem !important;
+    flex: 0 0 5.2rem !important;
+    width: 5.2rem !important;
+    min-width: 5.2rem !important;
+    max-width: 5.2rem !important;
     min-height: 2.65rem !important;
     padding: .2rem .35rem !important;
     gap: 0 !important;
@@ -180,7 +180,7 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
 
   html.fi .fi-topbar-end .siprausu-realtime-clock__date {
     display: block !important;
-    max-width: 3.7rem !important;
+    max-width: 4.4rem !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
@@ -188,8 +188,9 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
   }
 
   html.fi .fi-topbar-end .siprausu-realtime-clock__time {
-    font-size: .68rem !important;
+    font-size: .62rem !important;
     line-height: 1.1 !important;
+    white-space: nowrap !important;
   }
 
   html.fi .fi-topbar-end .fi-user-menu-trigger {
@@ -233,13 +234,14 @@ html.fi th.fi-ta-header-cell button .fi-ta-header-cell-sort-icon {
   }
 
   html.fi .fi-topbar-end .siprausu-realtime-clock {
-    flex-basis: 4rem !important;
-    width: 4rem !important;
-    max-width: 4rem !important;
+    flex-basis: 5rem !important;
+    width: 5rem !important;
+    min-width: 5rem !important;
+    max-width: 5rem !important;
   }
 
   html.fi .fi-topbar-end .siprausu-realtime-clock__date {
-    max-width: 3.3rem !important;
+    max-width: 4.2rem !important;
   }
 }
 </style>

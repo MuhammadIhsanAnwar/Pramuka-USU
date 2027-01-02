@@ -40,13 +40,29 @@ class MemberAttendanceActivityService
                     $join->on('attendances.event_agenda_id', '=', 'event_agendas.id')
                         ->where('attendances.user_id', '=', $user->getKey())
                         ->whereNull('attendances.deleted_at')
-                        ->where('attendances.status', 'hadir');
+                        ->whereIn('attendances.status', ['hadir', 'terlambat']);
                 })
                 ->whereNull('presensi_sessions.deleted_at')
                 ->whereNull('event_agendas.deleted_at')
                 ->whereIn('event_agendas.status', ['published', 'publish', 'archived'])
                 ->whereIn('presensi_sessions.status', ['published', 'publish', 'archived'])
-                ->whereIn('presensi_sessions.target_type', ['all', $userKind])
+                ->where(function ($query) use ($user, $userKind): void {
+                    $query->whereIn('presensi_sessions.target_type', ['all', $userKind])
+                        ->orWhereExists(function ($recordQuery) use ($user): void {
+                            $recordQuery->selectRaw('1')
+                                ->from('presensi_records')
+                                ->whereColumn('presensi_records.presensi_session_id', 'presensi_sessions.id')
+                                ->where('presensi_records.user_id', $user->getKey())
+                                ->whereNull('presensi_records.deleted_at');
+                        })
+                        ->orWhereExists(function ($attendanceQuery) use ($user): void {
+                            $attendanceQuery->selectRaw('1')
+                                ->from('attendances')
+                                ->whereColumn('attendances.event_agenda_id', 'event_agendas.id')
+                                ->where('attendances.user_id', $user->getKey())
+                                ->whereNull('attendances.deleted_at');
+                        });
+                })
                 ->whereIn(DB::raw('LOWER(event_agendas.type)'), ['internal', 'external', 'eksternal'])
                 ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) >= ?', [$yearStart])
                 ->whereRaw('COALESCE(presensi_sessions.starts_at, event_agendas.starts_at) < ?', [$nextYear])
@@ -76,7 +92,7 @@ class MemberAttendanceActivityService
                 $join->on('attendances.event_agenda_id', '=', 'event_agendas.id')
                     ->where('attendances.user_id', '=', $user->getKey())
                     ->whereNull('attendances.deleted_at')
-                    ->where('attendances.status', 'hadir');
+                    ->whereIn('attendances.status', ['hadir', 'terlambat']);
             })
             ->whereNull('event_agendas.deleted_at')
             ->whereIn('event_agendas.status', ['published', 'publish', 'archived'])

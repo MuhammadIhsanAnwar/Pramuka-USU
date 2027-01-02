@@ -12,6 +12,8 @@ class NewsMonthlyChartWidget extends ChartWidget
 
     protected ?string $heading = 'Grafik Berita Bulanan';
 
+    protected ?string $maxHeight = '260px';
+
     protected function getType(): string
     {
         return 'bar';

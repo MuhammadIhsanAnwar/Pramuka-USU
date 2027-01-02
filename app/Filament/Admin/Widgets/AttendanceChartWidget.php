@@ -13,6 +13,8 @@ class AttendanceChartWidget extends ChartWidget
 
     protected ?string $heading = 'Grafik Kehadiran Seluruh Pengguna';
 
+    protected ?string $maxHeight = '260px';
+
     protected function getType(): string
     {
         return 'bar';
