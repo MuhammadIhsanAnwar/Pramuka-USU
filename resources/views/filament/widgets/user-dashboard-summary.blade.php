@@ -1,3 +1,4 @@
+<x-filament-widgets::widget class="user-dashboard-summary-widget">
 <style>
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) {
         display: block !important;
@@ -22,12 +23,6 @@
         align-items: stretch;
         gap: 1rem;
         width: 100%;
-    }
-
-    @media (min-width: 961px) {
-        html.fi .fi-wi-widget:has(.user-dashboard-summary-card) .user-dashboard-summary-grid {
-            width: calc(100vw - 28rem) !important;
-        }
     }
 
     html.fi .fi-wi-widget:has(.user-dashboard-summary-card) > * {
@@ -323,6 +318,18 @@
         color: #0f172a;
         word-break: break-word;
     }
+
+    .user-dashboard-summary-activity-status {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        border-radius: 999px;
+        background: #f0fdf4;
+        padding: .35rem .7rem;
+        color: #166534 !important;
+        font-size: .8rem !important;
+        font-weight: 800 !important;
+    }
 </style>
 
 <div class="user-dashboard-summary-grid">
@@ -367,6 +374,11 @@
                 <div class="user-dashboard-summary-meta-item" style="grid-column: 1 / -1;">
                     <dt>Nomor Tanda Anggota</dt>
                     <dd>{{ $user?->nta ?: '-' }}</dd>
+                </div>
+
+                <div class="user-dashboard-summary-meta-item" style="grid-column: 1 / -1;">
+                    <dt>Status</dt>
+                    <dd class="user-dashboard-summary-activity-status">{{ $attendanceActivitySummaries['overall']['label'] }}</dd>
                 </div>
 
                 <div class="user-dashboard-summary-meta-item">
@@ -652,3 +664,4 @@
         });
     }
 </script>
+</x-filament-widgets::widget>

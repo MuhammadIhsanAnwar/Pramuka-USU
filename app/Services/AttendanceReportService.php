@@ -243,6 +243,32 @@ class AttendanceReportService
     }
 
     /**
+     * @return array{internal: array{attended: int, total: int}, external: array{attended: int, total: int}}
+     */
+    public function memberActivityTotals(User $user, int $year): array
+    {
+        $totals = [
+            'internal' => ['attended' => 0, 'total' => 0],
+            'external' => ['attended' => 0, 'total' => 0],
+        ];
+        $userId = (string) $user->getKey();
+
+        foreach ($this->activitiesForYear($year, (int) $user->getKey()) as $activity) {
+            $record = $activity['records'][$userId] ?? null;
+
+            if (! $this->isEligibleForActivity($user, $activity, $record !== null)) {
+                continue;
+            }
+
+            $type = $activity['type'] === 'internal' ? 'internal' : 'external';
+            $totals[$type]['total']++;
+            $totals[$type]['attended'] += (int) ($record !== null && $record['status'] === 'hadir');
+        }
+
+        return $totals;
+    }
+
+    /**
      * @return array{activity: array<string, string>, attendees: array<int, array<string, string>>}
      */
     public function activityDetail(string $source, string $id): array
@@ -336,7 +362,7 @@ class AttendanceReportService
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function activitiesForYear(int $year): array
+    private function activitiesForYear(int $year, ?int $onlyUserId = null): array
     {
         $start = Carbon::create($year, 1, 1)->startOfDay();
         $end = $start->copy()->addYear();
@@ -345,8 +371,14 @@ class AttendanceReportService
             ->select('presensi_sessions.*')
             ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
             ->with([
-                'agenda.attendances' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
-                'records' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
+                'agenda.attendances' => fn ($query) => $query
+                    ->whereNull('deleted_at')
+                    ->when($onlyUserId !== null, fn ($query) => $query->where('user_id', $onlyUserId))
+                    ->with('user'),
+                'records' => fn ($query) => $query
+                    ->whereNull('deleted_at')
+                    ->when($onlyUserId !== null, fn ($query) => $query->where('user_id', $onlyUserId))
+                    ->with('user'),
             ])
             ->whereNull('event_agendas.deleted_at')
             ->whereIn('event_agendas.status', self::REPORTABLE_STATUSES)
@@ -371,7 +403,10 @@ class AttendanceReportService
         /** @var Collection<int, EventAgenda> $legacyAgendas */
         $legacyAgendas = EventAgenda::query()
             ->with([
-                'attendances' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
+                'attendances' => fn ($query) => $query
+                    ->whereNull('deleted_at')
+                    ->when($onlyUserId !== null, fn ($query) => $query->where('user_id', $onlyUserId))
+                    ->with('user'),
             ])
             ->whereIn('status', self::REPORTABLE_STATUSES)
             ->whereIn(DB::raw('LOWER(type)'), ['internal', 'external'])
