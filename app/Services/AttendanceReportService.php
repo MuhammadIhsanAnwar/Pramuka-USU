@@ -9,6 +9,7 @@ use App\Models\PresensiRecord;
 use App\Models\PresensiSession;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Models\UserActivityStatusHistory;
 use App\Support\UnitMemberOrdering;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -87,6 +88,7 @@ class AttendanceReportService
         }
 
         $users = $this->usersForActivities($activities);
+        $statusHistory = $this->statusHistoryForUsers($users, $activities);
         $summaries = [];
 
         foreach ($activities as $activity) {
@@ -96,12 +98,14 @@ class AttendanceReportService
             foreach ($users as $user) {
                 $record = $activity['records'][(string) $user->getKey()] ?? null;
 
-                if (! $this->isEligibleForActivity($user, $activity, $record !== null)) {
+                $attendanceMark = $this->attendanceMarkForActivity($user, $activity, $record, $statusHistory);
+
+                if ($attendanceMark === null) {
                     continue;
                 }
 
                 $eligibleCount++;
-                $presentCount += (int) ($record !== null && in_array($record['status'], self::PRESENT_STATUSES, true));
+                $presentCount += (int) $attendanceMark;
             }
 
             $summaries[] = [
@@ -137,6 +141,7 @@ class AttendanceReportService
         }
 
         $users = $this->usersForActivities($activities);
+        $statusHistory = $this->statusHistoryForUsers($users, $activities);
         $thresholds = SiteSetting::attendanceActivityThresholds();
         $activitiesByMonth = collect($activities)->groupBy(
             static fn (array $activity): int => $activity['starts_at']->month,
@@ -184,12 +189,14 @@ class AttendanceReportService
                     $memberId = (string) $user->getKey();
                     $record = $activity['records'][$memberId] ?? null;
 
-                    if (! $this->isEligibleForActivity($user, $activity, $record !== null)) {
+                    $attendanceMark = $this->attendanceMarkForActivity($user, $activity, $record, $statusHistory);
+
+                    if ($attendanceMark === null) {
                         continue;
                     }
 
                     $eligibleCount++;
-                    $isPresent = $record !== null && in_array($record['status'], self::PRESENT_STATUSES, true);
+                    $isPresent = $attendanceMark;
                     $presentCount += (int) $isPresent;
                     $rowIndex = $memberIndexes[$memberId];
                     $memberRows[$rowIndex]['cells'][$key] = $isPresent ? 'H' : 'A';
@@ -252,17 +259,20 @@ class AttendanceReportService
             'external' => ['attended' => 0, 'total' => 0],
         ];
         $userId = (string) $user->getKey();
+        $activities = $this->activitiesForYear($year, (int) $user->getKey());
+        $statusHistory = $this->statusHistoryForUsers(collect([$user]), $activities);
 
-        foreach ($this->activitiesForYear($year, (int) $user->getKey()) as $activity) {
+        foreach ($activities as $activity) {
             $record = $activity['records'][$userId] ?? null;
+            $attendanceMark = $this->attendanceMarkForActivity($user, $activity, $record, $statusHistory);
 
-            if (! $this->isEligibleForActivity($user, $activity, $record !== null)) {
+            if ($attendanceMark === null) {
                 continue;
             }
 
             $type = $activity['type'] === 'internal' ? 'internal' : 'external';
             $totals[$type]['total']++;
-            $totals[$type]['attended'] += (int) ($record !== null && $record['status'] === 'hadir');
+            $totals[$type]['attended'] += (int) $attendanceMark;
         }
 
         return $totals;
@@ -558,9 +568,23 @@ class AttendanceReportService
             ->values()
             ->all();
 
-        return UnitMemberOrdering::apply(User::withTrashed()
+        if ($activities === []) {
+            return collect();
+        }
+
+        $through = collect($activities)
+            ->max(static fn (array $activity) => $activity['starts_at']);
+        $historyUserIds = UserActivityStatusHistory::query()
+            ->where('effective_at', '<=', $through)
+            ->whereHas('user', fn (Builder $query) => $query
+                ->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', RoleName::Admin->value)))
+            ->distinct()
+            ->pluck('user_id')
+            ->all();
+
+        $users = UnitMemberOrdering::apply(User::withTrashed()
             ->with('roles')
-            ->where(function (Builder $query) use ($recordedUserIds): void {
+            ->where(function (Builder $query) use ($recordedUserIds, $historyUserIds): void {
                 $query->where(function (Builder $activeMembers): void {
                     $activeMembers
                         ->where('is_active', true)
@@ -570,30 +594,129 @@ class AttendanceReportService
                 if ($recordedUserIds !== []) {
                     $query->orWhereIn('id', $recordedUserIds);
                 }
+
+                if ($historyUserIds !== []) {
+                    $query->orWhereIn('id', $historyUserIds);
+                }
             }))
             ->get();
+
+        $statusHistory = $this->statusHistoryForUsers($users, $activities);
+
+        return $users->filter(function (User $user) use ($activities, $statusHistory): bool {
+            if ($user->is_active && ! $user->trashed()) {
+                return true;
+            }
+
+            foreach ($activities as $activity) {
+                $status = $this->membershipStatusAt($user, $activity['starts_at'], $statusHistory);
+
+                if ($status !== null && $status['is_active']) {
+                    return true;
+                }
+            }
+
+            return false;
+        })->values();
     }
 
     /**
-     * @param  array<string, mixed>  $activity
+     * @param  Collection<int, User>  $users
+     * @param  array<int, array<string, mixed>>  $activities
+     * @return array<string, Collection<int, UserActivityStatusHistory>>
      */
-    private function isEligibleForActivity(User $user, array $activity, bool $hasRecord): bool
+    private function statusHistoryForUsers(Collection $users, array $activities): array
     {
-        if ($hasRecord) {
-            return true;
+        if ($users->isEmpty() || $activities === []) {
+            return [];
         }
 
-        if (! $user->is_active || $user->trashed()) {
-            return false;
+        $through = collect($activities)
+            ->max(static fn (array $activity) => $activity['starts_at']);
+
+        return UserActivityStatusHistory::query()
+            ->whereIn('user_id', $users->modelKeys())
+            ->where('effective_at', '<=', $through)
+            ->orderBy('effective_at')
+            ->get()
+            ->groupBy(static fn (UserActivityStatusHistory $history): string => (string) $history->user_id)
+            ->all();
+    }
+
+    /**
+     * @param  array<string, Collection<int, UserActivityStatusHistory>>  $statusHistory
+     * @return array{membership_stage: string, is_active: bool}|null
+     */
+    private function membershipStatusAt(User $user, Carbon $at, array $statusHistory): ?array
+    {
+        if ($user->created_at !== null && $at->lt($user->created_at)) {
+            return null;
+        }
+
+        $status = null;
+
+        foreach ($statusHistory[(string) $user->getKey()] ?? [] as $history) {
+            if ($history->effective_at->gt($at)) {
+                break;
+            }
+
+            $status = [
+                'membership_stage' => $history->membership_stage,
+                'is_active' => $history->is_active,
+            ];
+        }
+
+        if ($status === null) {
+            $status = [
+                'membership_stage' => $user->isCalonAnggota() ? 'candidate' : 'member',
+                'is_active' => (bool) $user->is_active,
+            ];
+        }
+
+        if ($user->trashed() && $user->deleted_at !== null && ! $at->lt($user->deleted_at)) {
+            $status['is_active'] = false;
+        }
+
+        return $status;
+    }
+
+    /**
+     * Returns true for present, false for eligible absence, and null when the
+     * member was not yet eligible for this activity.
+     *
+     * @param  array<string, mixed>  $activity
+     * @param  array<string, string>|null  $record
+     * @param  array<string, Collection<int, UserActivityStatusHistory>>  $statusHistory
+     */
+    private function attendanceMarkForActivity(User $user, array $activity, ?array $record, array $statusHistory): ?bool
+    {
+        $status = $this->membershipStatusAt($user, $activity['starts_at'], $statusHistory);
+
+        if ($status === null || ! $status['is_active']) {
+            return null;
         }
 
         if (is_array($activity['target_user_kinds'])) {
             $userKind = $user->jenis_user?->value;
 
-            return is_string($userKind) && in_array($userKind, $activity['target_user_kinds'], true);
+            if (! is_string($userKind) || ! in_array($userKind, $activity['target_user_kinds'], true)) {
+                return null;
+            }
         }
 
-        return ! $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value);
+        $isPresent = $record !== null && in_array($record['status'], self::PRESENT_STATUSES, true);
+
+        if ($status['membership_stage'] === 'candidate') {
+            return $isPresent ? true : null;
+        }
+
+        if ($record !== null) {
+            return $isPresent;
+        }
+
+        return $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value)
+            ? null
+            : false;
     }
 
     /**

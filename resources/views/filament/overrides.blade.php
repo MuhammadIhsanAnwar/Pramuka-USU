@@ -600,12 +600,14 @@ html.fi .attendance-matrix-table__name {
   position: sticky;
   left: 0;
   z-index: 2;
-  min-width: 13rem;
-  max-width: 18rem;
+  width: 10rem;
+  min-width: 10rem;
+  max-width: 10rem;
   background: #fff;
   color: #33251e !important;
   font-weight: 650;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 html.fi .attendance-matrix-table thead .attendance-matrix-table__name {
   z-index: 3;
@@ -631,6 +633,15 @@ html.fi .attendance-matrix-table__status {
   text-align: center;
   white-space: nowrap;
   font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  html.fi .attendance-matrix-table__name {
+    position: static;
+    width: 8rem;
+    min-width: 8rem;
+    max-width: 8rem;
+  }
 }
 
 @media (max-width: 700px) {

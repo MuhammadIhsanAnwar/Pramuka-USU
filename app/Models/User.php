@@ -121,6 +121,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(PresensiRecord::class);
     }
 
+    public function activityStatusHistory(): HasMany
+    {
+        return $this->hasMany(UserActivityStatusHistory::class)->orderBy('effective_at');
+    }
+
     public function addresses(): HasMany
     {
         return $this->hasMany(UserAddress::class);
@@ -192,6 +197,13 @@ class User extends Authenticatable implements FilamentUser
             $query->whereRaw("LOWER(COALESCE(jabatan, '')) LIKE ?", ['%tamu ambalan%'])
                 ->orWhereRaw("LOWER(COALESCE(jabatan, '')) LIKE ?", ['%calon anggota%']);
         });
+    }
+
+    public function isCalonAnggota(): bool
+    {
+        $position = mb_strtolower((string) $this->jabatan);
+
+        return str_contains($position, 'tamu ambalan') || str_contains($position, 'calon anggota');
     }
 
     public function scopeWithoutCalonAnggota(Builder $query): Builder

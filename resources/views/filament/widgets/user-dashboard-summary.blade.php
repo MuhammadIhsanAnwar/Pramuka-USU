@@ -13,13 +13,13 @@
         width: 100% !important;
         max-width: none !important;
         box-sizing: border-box !important;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) !important;
     }
 
     .user-dashboard-summary-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        grid-template-rows: 1fr;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        grid-template-rows: auto auto;
         align-items: stretch;
         gap: 1rem;
         width: 100%;
@@ -33,7 +33,7 @@
 
     .user-dashboard-summary-card {
         grid-column: 1;
-        grid-row: 1;
+        grid-row: 1 / span 2;
         display: block !important;
         align-self: stretch;
         container-type: inline-size;
@@ -67,8 +67,14 @@
         box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
     }
 
+    .attendance-activity-card--internal {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
     .attendance-activity-card--external {
-        grid-column: 3;
+        grid-column: 2;
+        grid-row: 2;
         border-top-color: #2563eb;
     }
 
@@ -131,8 +137,8 @@
             height: 100%;
         }
 
-        .attendance-activity-card--internal { grid-column: 1; }
-        .attendance-activity-card--external { grid-column: 2; }
+        .attendance-activity-card--internal { grid-column: 1; grid-row: 2; }
+        .attendance-activity-card--external { grid-column: 2; grid-row: 2; }
     }
 
     @media (max-width: 640px) {

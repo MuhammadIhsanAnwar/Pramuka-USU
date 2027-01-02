@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Observers\EventAgendaObserver;
 use App\Observers\GalleryObserver;
 use App\Observers\NewsPostObserver;
+use App\Observers\UserObserver;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponseContract;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -145,5 +146,6 @@ class AppServiceProvider extends ServiceProvider
         NewsPost::observe(NewsPostObserver::class);
         EventAgenda::observe(EventAgendaObserver::class);
         Gallery::observe(GalleryObserver::class);
+        User::observe(UserObserver::class);
     }
 }
