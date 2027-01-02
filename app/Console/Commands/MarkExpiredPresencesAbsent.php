@@ -29,8 +29,8 @@ class MarkExpiredPresencesAbsent extends Command
             ->select('presensi_sessions.*')
             ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
             ->whereNull('event_agendas.deleted_at')
-            ->whereIn('event_agendas.status', ['published', 'publish'])
-            ->whereIn('presensi_sessions.status', ['published', 'publish'])
+            ->whereIn('event_agendas.status', ['published', 'publish', 'archived'])
+            ->whereIn('presensi_sessions.status', ['published', 'publish', 'archived'])
             ->where(function ($query) use ($now): void {
                 $query->where(function ($sessionQuery) use ($now): void {
                     $sessionQuery->whereNotNull('presensi_sessions.ends_at')
@@ -76,7 +76,8 @@ class MarkExpiredPresencesAbsent extends Command
                 }
             }, 'presensi_sessions.id', 'id');
 
-        EventAgenda::published()
+        EventAgenda::query()
+            ->whereIn('status', ['published', 'publish', 'archived'])
             ->whereNotNull('ends_at')
             ->where('ends_at', '<=', $now)
             ->whereDoesntHave('presensiSessions')

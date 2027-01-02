@@ -466,6 +466,7 @@ class AttendanceReportService
             'name' => $session->name ?: $agenda->name,
             'type' => strtolower((string) $agenda->type),
             'starts_at' => $startsAt,
+            'ends_at' => $session->ends_at ?? $agenda->ends_at,
             'agenda_starts_at' => $agenda->starts_at,
             'presensi_starts_at' => $session->starts_at,
             'location' => $session->location ?: $agenda->location,
@@ -489,6 +490,7 @@ class AttendanceReportService
             'name' => $agenda->name,
             'type' => strtolower((string) $agenda->type),
             'starts_at' => $agenda->starts_at,
+            'ends_at' => $agenda->ends_at,
             'agenda_starts_at' => $agenda->starts_at,
             'presensi_starts_at' => null,
             'location' => $agenda->location,
@@ -700,16 +702,6 @@ class AttendanceReportService
             return null;
         }
 
-        if ($status['membership_stage'] === 'candidate') {
-            return $this->currentMembershipStage($user, $statusHistory) === 'candidate'
-                ? false
-                : null;
-        }
-
-        if ($record !== null) {
-            return false;
-        }
-
         if (is_array($activity['target_user_kinds'])) {
             $userKind = $user->jenis_user?->value;
 
@@ -718,9 +710,25 @@ class AttendanceReportService
             }
         }
 
-        return $user->roles->contains(static fn ($role): bool => $role->name === RoleName::Admin->value)
-            ? null
-            : false;
+        if ($status['membership_stage'] === 'candidate') {
+            if ($this->currentMembershipStage($user, $statusHistory) !== 'candidate') {
+                return null;
+            }
+
+            return $record !== null || $this->activityHasEnded($activity) ? false : null;
+        }
+
+        if ($record !== null) {
+            return false;
+        }
+
+        return $this->activityHasEnded($activity) ? false : null;
+    }
+
+    /** @param array<string, mixed> $activity */
+    private function activityHasEnded(array $activity): bool
+    {
+        return $activity['ends_at'] instanceof Carbon && $activity['ends_at']->lte(now());
     }
 
     private function normalizeAttendanceStatus(string $status): string
