@@ -3060,9 +3060,10 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
 
 @media (max-width: 480px) {
   html.fi .fi-topbar-end .siprausu-realtime-clock {
-    flex-basis: 5.8rem !important;
-    width: 5.8rem !important;
-    max-width: 5.8rem !important;
+    flex-basis: 8.2rem !important;
+    width: 8.2rem !important;
+    min-width: 8.2rem !important;
+    max-width: 8.2rem !important;
     overflow: visible !important;
   }
 
@@ -3074,7 +3075,7 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
     max-width: none !important;
     overflow: visible !important;
     text-overflow: clip !important;
-    white-space: normal !important;
+    white-space: nowrap !important;
     line-height: 1.05 !important;
   }
 
@@ -3090,9 +3091,10 @@ html.fi .user-users-page .fi-ta-filters-actions-ctn {
 
 @media (max-width: 360px) {
   html.fi .fi-topbar-end .siprausu-realtime-clock {
-    flex-basis: 5.4rem !important;
-    width: 5.4rem !important;
-    max-width: 5.4rem !important;
+    flex-basis: 7.4rem !important;
+    width: 7.4rem !important;
+    min-width: 7.4rem !important;
+    max-width: 7.4rem !important;
   }
 }
 </style>

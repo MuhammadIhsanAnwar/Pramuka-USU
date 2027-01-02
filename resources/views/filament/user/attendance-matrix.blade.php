@@ -50,7 +50,7 @@
         <summary style="cursor:pointer;padding:.85rem 1rem;color:#3e271a;font-size:.88rem;font-weight:700;">Informasi aturan perhitungan rekapitulasi</summary>
         <ul style="display:grid;gap:.45rem;margin:0;padding:0 1.25rem 1rem 2.25rem;color:#594638;font-size:.84rem;line-height:1.55;list-style:disc;">
             <li>Kegiatan sebelum akun dibuat ditandai “-” dan tidak masuk persentase.</li>
-            <li>Selama status akun masih Calon Anggota, hadir maupun tidak hadir ikut dihitung. Setelah status berubah menjadi anggota, ketidakhadiran pada masa Calon Anggota dikeluarkan dari persentase, sedangkan kehadiran pada masa itu tetap dihitung. Ketidakhadiran dihitung mulai kegiatan setelah perubahan status.</li>
+            <li>Aturan Calon Anggota hanya berlaku untuk akun yang tercatat berstatus Calon Anggota saat kegiatan berlangsung. Jika statusnya kemudian berubah menjadi anggota, ketidakhadiran pada masa Calon Anggota dikeluarkan dari persentase, sedangkan kehadiran tetap dihitung. Akun yang sejak awal bukan Calon Anggota dihitung normal sejak dibuat.</li>
             <li>Setelah akun dinonaktifkan, kegiatan berikutnya ditandai “-” dan tidak menambah atau mengurangi persentase. Riwayat sebelum tanggal nonaktif tetap ditampilkan.</li>
             <li>Akun nonaktif tidak ditampilkan pada rekapitulasi tahun berikutnya.</li>
         </ul>

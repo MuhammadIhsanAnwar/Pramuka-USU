@@ -716,7 +716,11 @@ class AttendanceReportService
 
         if ($status['membership_stage'] === 'candidate') {
             if ($this->currentMembershipStage($user, $statusHistory) !== 'candidate') {
-                return $this->activityHasEnded($activity) ? false : null;
+                // Once a candidate becomes a member, their old absences from
+                // candidate-period activities no longer belong in the member
+                // attendance denominator. A saved presence was already kept
+                // above, so only those historical absences become ineligible.
+                return null;
             }
 
             return $record !== null || $this->activityHasEnded($activity) ? false : null;
