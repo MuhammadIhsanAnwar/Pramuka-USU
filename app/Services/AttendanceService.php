@@ -39,7 +39,7 @@ class AttendanceService
         string $userAgent,
         string $ipAddress,
     ): Attendance {
-        $photoPath = $this->storePhoto($eventAgenda, $photo);
+        $photoPath = $this->storePhoto($eventAgenda, $user, $photo);
         $distance = $this->getDistance($eventAgenda, $latitude, $longitude);
 
         $status = $this->determineStatus($eventAgenda);
@@ -85,14 +85,16 @@ class AttendanceService
         return 'hadir';
     }
 
-    protected function storePhoto(EventAgenda $eventAgenda, UploadedFile $photo): string
+    protected function storePhoto(EventAgenda $eventAgenda, User $user, UploadedFile $photo): string
     {
         $folderName = Str::slug($eventAgenda->name) ?: 'presensi';
+        $userName = Str::slug($user->name ?: 'pengguna');
+        $userIdentifier = Str::slug((string) $user->getKey());
 
         return app(AttendancePhotoCompressor::class)->compressAndStore(
             $photo,
             "bukti_presensi/{$folderName}",
-            Str::uuid().'.jpg',
+            "{$userName}-{$userIdentifier}.jpg",
         );
     }
 }

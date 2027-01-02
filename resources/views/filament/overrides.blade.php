@@ -560,6 +560,71 @@ html.fi .flatpickr-calendar .flatpickr-day.disabled:hover {
     width: min(304px, calc(100vw - 24px)) !important;
   }
 }
+
+html.fi .fi-user-menu-header-identity {
+  display: flex !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  gap: .8rem !important;
+}
+html.fi .fi-user-menu-header-avatar {
+  display: block !important;
+  width: 2.6rem !important;
+  height: 3.5rem !important;
+  flex: 0 0 2.6rem !important;
+  overflow: hidden !important;
+  border-radius: .7rem !important;
+  background: #f5f0e9 !important;
+}
+html.fi .fi-user-menu-header-avatar .fi-avatar,
+html.fi .fi-user-menu-header-avatar .fi-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: inherit !important;
+  object-fit: cover !important;
+}
+html.fi .fi-user-menu-header-copy {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  overflow-wrap: anywhere !important;
+}
+html.fi .fi-user-menu-header-copy p {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+
+@media (max-width: 480px) {
+  html.fi .fi-topbar .fi-user-menu-trigger {
+    display: inline-flex !important;
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    min-width: 2.5rem !important;
+    max-width: 2.5rem !important;
+    flex: 0 0 2.5rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    border-radius: .8rem !important;
+    background: #fff !important;
+    color: #3e271a !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger-avatar-wrapper,
+  html.fi .fi-topbar .fi-user-menu-trigger-name {
+    display: none !important;
+  }
+  html.fi .fi-topbar .fi-user-menu-trigger::before {
+    content: '' !important;
+    display: block !important;
+    width: 1.25rem !important;
+    height: 1rem !important;
+    background:
+      linear-gradient(currentColor, currentColor) left top / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) left center / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) left bottom / 100% 2px no-repeat !important;
+  }
+}
 </style>
 
 <style>

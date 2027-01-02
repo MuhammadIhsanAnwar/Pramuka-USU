@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class PresensiRecord extends Model
 {
@@ -45,7 +46,9 @@ class PresensiRecord extends Model
     protected function photoUrl(): Attribute
     {
         return Attribute::make(
-            get: fn (?string $value): ?string => blank($value) ? null : asset('storage/'.$value),
+            get: fn (mixed $value, array $attributes): ?string => blank($attributes['photo_path'] ?? null)
+                ? null
+                : Storage::disk('public_storage')->url($attributes['photo_path']),
         );
     }
 }

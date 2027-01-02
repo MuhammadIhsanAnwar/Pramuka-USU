@@ -88,8 +88,9 @@ class PresensiService
     protected function storePhoto(PresensiSession $session, User $user, UploadedFile $photo): string
     {
         $sessionName = Str::slug($session->name ?: $session->agenda?->name ?: 'presensi') ?: 'presensi';
-        $userName = Str::slug($user->name ?? $user->id);
-        $filename = sprintf('%s.jpg', $userName);
+        $userName = Str::slug($user->name ?: 'pengguna');
+        $userIdentifier = Str::slug((string) $user->getKey());
+        $filename = sprintf('%s-%s.jpg', $userName, $userIdentifier);
         $folder = sprintf('bukti_presensi/%s', $sessionName);
 
         return app(AttendancePhotoCompressor::class)->compressAndStore($photo, $folder, $filename);

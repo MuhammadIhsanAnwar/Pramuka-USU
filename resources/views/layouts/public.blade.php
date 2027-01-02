@@ -307,7 +307,12 @@
                 </button>
 
                 <details class="relative md:hidden">
-                    <summary class="cursor-pointer list-none rounded-full border border-[#5D4037]/10 bg-white px-4 py-2 text-sm font-semibold text-[#5D4037] shadow-sm">Menu</summary>
+                    <summary aria-label="Buka menu" class="inline-flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-[#5D4037]/10 bg-white text-[#5D4037] shadow-sm transition hover:bg-[#F5F5DC]">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="h-5 w-5">
+                            <path d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                        <span class="sr-only">Menu</span>
+                    </summary>
                     <div class="absolute right-0 z-50 mt-3 w-56 rounded-xl border border-[#5D4037]/10 bg-white p-3 shadow-xl"
                          style="max-height: calc(100vh - 6rem); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;">
                         @auth

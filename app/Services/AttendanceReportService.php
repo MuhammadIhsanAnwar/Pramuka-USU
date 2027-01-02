@@ -343,7 +343,7 @@ class AttendanceReportService
             ->select('presensi_sessions.*')
             ->join('event_agendas', 'event_agendas.id', '=', 'presensi_sessions.event_agenda_id')
             ->with([
-                'agenda',
+                'agenda.attendances' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
                 'records' => fn ($query) => $query->whereNull('deleted_at')->with('user'),
             ])
             ->whereNull('event_agendas.deleted_at')
@@ -423,7 +423,7 @@ class AttendanceReportService
             'description' => $session->description ?: $agenda->description,
             'target' => $session->targetTypeLabel(),
             'target_user_kinds' => $session->targetUserKinds(),
-            'records' => $this->recordMap($session->records),
+            'records' => $this->recordMap($session->records->concat($agenda->attendances)),
         ];
     }
 
@@ -465,9 +465,24 @@ class AttendanceReportService
                 continue;
             }
 
-            $mapped[(string) $record->user_id] = [
-                'user_id' => (string) $record->user_id,
-                'status' => (string) $record->status,
+            $userId = (string) $record->user_id;
+            $status = (string) $record->status;
+            if ($status === 'terlambat') {
+                $status = 'hadir';
+            }
+
+            $existing = $mapped[$userId] ?? null;
+            if ($existing !== null) {
+                $existingIsPresent = $existing['status'] === 'hadir';
+                $recordIsPresent = $status === 'hadir';
+                if ($existingIsPresent || ! $recordIsPresent) {
+                    continue;
+                }
+            }
+
+            $mapped[$userId] = [
+                'user_id' => $userId,
+                'status' => $status,
                 'attendance_at' => $record->scanned_at?->format('d/m/Y H:i') ?? '-',
                 'name' => $user->name ?: '-',
                 'satuan' => $user->satuan ?: '-',
@@ -538,6 +553,9 @@ class AttendanceReportService
             $session = PresensiSession::query()
                 ->with([
                     'agenda',
+                    'agenda.attendances' => fn ($query) => $query
+                        ->whereNull('deleted_at')
+                        ->with('user'),
                     'records' => fn ($query) => $query
                         ->whereNull('deleted_at')
                         ->with('user'),

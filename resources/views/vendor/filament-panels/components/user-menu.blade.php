@@ -79,9 +79,14 @@
     </x-slot>
 
     <div class="fi-dropdown-header px-4 py-4">
-        <div class="min-w-0">
-            <p class="text-sm font-semibold text-slate-900 leading-5 break-words">{{ filament()->getUserName($user) }}</p>
-            <p class="text-xs text-slate-500 leading-4 break-words">{{ $user->email }}</p>
+        <div class="fi-user-menu-header-identity">
+            <span class="fi-user-menu-header-avatar">
+                <x-filament-panels::avatar.user :user="$user" loading="lazy" />
+            </span>
+            <div class="fi-user-menu-header-copy">
+                <p class="text-sm font-semibold text-slate-900 leading-5 break-words">{{ filament()->getUserName($user) }}</p>
+                <p class="text-xs text-slate-500 leading-4 break-words">{{ $user->email }}</p>
+            </div>
         </div>
     </div>
 
