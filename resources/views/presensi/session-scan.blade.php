@@ -25,6 +25,18 @@
                 </div>
             @endif
 
+            @if ($alreadyRecorded)
+                <div class="rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-800">
+                    <p class="font-semibold">Presensi untuk sesi ini sudah tercatat.</p>
+                    <p class="mt-2">Status: {{ ucfirst($alreadyRecorded->status) }}</p>
+                    <p class="mt-1">Waktu presensi: {{ $alreadyRecorded->scanned_at?->format('d M Y, H:i:s') ?? '-' }}</p>
+                    @if ($alreadyRecorded->photo_url)
+                        <a href="{{ $alreadyRecorded->photo_url }}" target="_blank" rel="noopener" class="mt-4 inline-flex">
+                            <img src="{{ $alreadyRecorded->photo_url }}" alt="Bukti presensi {{ $session->name }}" loading="lazy" class="h-32 w-24 rounded-xl border border-emerald-200 object-cover">
+                        </a>
+                    @endif
+                </div>
+            @else
             <form action="{{ $signedSubmitUrl }}" method="POST" enctype="multipart/form-data" class="space-y-6" data-qr-presensi-form>
                 @csrf
 
@@ -63,6 +75,7 @@
                     <button id="presensi-session-submit" type="submit" data-presensi-submit disabled class="inline-flex items-center justify-center rounded-2xl bg-[#3e271a] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#2b1b10] disabled:cursor-not-allowed disabled:opacity-50">Kirim Presensi</button>
                 </div>
             </form>
+            @endif
         </article>
     </section>
 @endsection

@@ -40,6 +40,8 @@ class ViewAttendance extends ViewRecord
             Action::make('viewQr')
                 ->label('Munculkan QR Presensi')
                 ->modalHeading('QR Presensi')
+                ->modalSubmitAction(false)
+                ->modalCancelAction(false)
                 ->modalContent(function () use ($eventAgenda) {
                     $eventAgenda = $this->qrEventAgenda ?: $eventAgenda->fresh();
 

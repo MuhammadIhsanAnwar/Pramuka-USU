@@ -24,10 +24,9 @@ class PresensiController extends Controller
 
         abort_unless($presensiSession->targets($user), Response::HTTP_FORBIDDEN);
 
-        if ($user->presensiRecords()->where('presensi_session_id', $presensiSession->id)->exists()) {
-            return redirect()->route('agenda.index')
-                ->with('status', 'Anda sudah melakukan presensi untuk sesi ini.');
-        }
+        $alreadyRecorded = $user->presensiRecords()
+            ->where('presensi_session_id', $presensiSession->id)
+            ->first();
 
         $relative = url()->temporarySignedRoute(
             'presensi.submit',
@@ -44,6 +43,7 @@ class PresensiController extends Controller
         return view('presensi.session-scan', [
             'session' => $presensiSession,
             'signedSubmitUrl' => $signedSubmitUrl,
+            'alreadyRecorded' => $alreadyRecorded,
         ]);
     }
 
