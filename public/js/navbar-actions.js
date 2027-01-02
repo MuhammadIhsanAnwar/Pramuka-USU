@@ -143,8 +143,59 @@
         }
     };
 
+    const confirmDeleteAllNotifications = () => new Promise((resolve) => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'notification-confirm-dialog';
+        dialog.setAttribute('aria-labelledby', 'notification-confirm-title');
+        dialog.innerHTML = `
+            <div class="notification-confirm-dialog__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7h16M10 11v6m4-6v6M5.5 7l1 14h11l1-14M9 7V4h6v3" />
+                </svg>
+            </div>
+            <h2 id="notification-confirm-title">Hapus semua notifikasi?</h2>
+            <p>Semua notifikasi di akun ini akan dihapus dan tidak dapat dipulihkan.</p>
+            <div class="notification-confirm-dialog__actions">
+                <button type="button" data-confirm-cancel>Batal</button>
+                <button type="button" data-confirm-delete>Hapus semua</button>
+            </div>
+        `;
+
+        const style = document.createElement('style');
+        style.textContent = `
+            .notification-confirm-dialog { width:min(420px,calc(100vw - 32px)); padding:26px; border:1px solid #eadfd5; border-radius:22px; background:#fff; color:#3e271a; box-shadow:0 24px 70px rgba(38,25,17,.24); }
+            .notification-confirm-dialog::backdrop { background:rgba(30,22,17,.48); backdrop-filter:blur(3px); }
+            .notification-confirm-dialog__icon { display:grid; width:48px; height:48px; place-items:center; border:1px solid #f1d9d3; border-radius:16px; background:#fff4f1; color:#a23f36; }
+            .notification-confirm-dialog__icon svg { width:23px; height:23px; }
+            .notification-confirm-dialog h2 { margin:17px 0 0; color:#3e271a; font-size:18px; font-weight:750; line-height:1.35; }
+            .notification-confirm-dialog p { margin:8px 0 0; color:#76685d; font-size:14px; line-height:1.55; }
+            .notification-confirm-dialog__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:22px; }
+            .notification-confirm-dialog__actions button { min-height:40px; padding:9px 15px; border:1px solid #e7ded3; border-radius:12px; background:#fff; color:#5d4037; font-family:inherit; font-size:13px; font-weight:600; line-height:1.2; cursor:pointer; }
+            .notification-confirm-dialog__actions [data-confirm-delete] { border-color:#a23f36; background:#a23f36; color:#fff; }
+            .notification-confirm-dialog__actions button:focus-visible { outline:3px solid rgba(201,162,39,.45); outline-offset:2px; }
+        `;
+        document.head.append(style);
+        document.body.append(dialog);
+
+        const finish = (confirmed) => {
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            style.remove();
+            resolve(confirmed);
+        };
+
+        dialog.querySelector('[data-confirm-cancel]').addEventListener('click', () => finish(false));
+        dialog.querySelector('[data-confirm-delete]').addEventListener('click', () => finish(true));
+        dialog.addEventListener('cancel', (event) => {
+            event.preventDefault();
+            finish(false);
+        });
+        dialog.showModal();
+        dialog.querySelector('[data-confirm-cancel]').focus();
+    });
+
     const mutateAllNotifications = async (center, action) => {
-        if (action === 'delete' && !window.confirm('Hapus semua notifikasi dari akun ini?')) return;
+        if (action === 'delete' && !await confirmDeleteAllNotifications()) return;
 
         const button = center.querySelector(action === 'read'
             ? '[data-notification-read-all]'
@@ -177,14 +228,16 @@
         }
     };
 
-    const notificationCenters = Array.from(document.querySelectorAll('[data-notification-center]'));
-
-    notificationCenters.forEach((center) => {
+    const initializeNotificationCenter = (center) => {
+        if (center.dataset.notificationInitialized === 'true') return;
         const toggle = center.querySelector('[data-notification-toggle]');
         const popover = center.querySelector('[data-notification-popover]');
         const refresh = center.querySelector('[data-notification-refresh]');
         const readAll = center.querySelector('[data-notification-read-all]');
         const deleteAll = center.querySelector('[data-notification-delete-all]');
+        if (!toggle || !popover || !refresh) return;
+
+        center.dataset.notificationInitialized = 'true';
         const positionPopover = () => {
             if (popover.hidden) return;
             const bounds = toggle.getBoundingClientRect();
@@ -211,22 +264,37 @@
         readAll?.addEventListener('click', () => mutateAllNotifications(center, 'read'));
         deleteAll?.addEventListener('click', () => mutateAllNotifications(center, 'delete'));
         document.addEventListener('click', (event) => {
-            if (!center.contains(event.target)) {
+            if (!center.contains(event.target) && !popover.contains(event.target)) {
                 popover.hidden = true;
                 popover.style.display = 'none';
                 toggle.setAttribute('aria-expanded', 'false');
             }
         });
-    });
+
+        if (center.getClientRects().length > 0) {
+            loadNotifications(center, { silent: true });
+        }
+    };
+
+    const initializeNotificationCenters = () => {
+        document.querySelectorAll('[data-notification-center]').forEach(initializeNotificationCenter);
+    };
+    initializeNotificationCenters();
+
+    // Filament can insert or replace topbar hook markup after this script loads.
+    // Rebind new notification centers so the bell remains interactive after navigation.
+    const notificationCenterObserver = new MutationObserver(initializeNotificationCenters);
+    notificationCenterObserver.observe(document.documentElement, { childList: true, subtree: true });
 
     const refreshVisibleNotificationCenter = () => {
         if (document.visibilityState !== 'visible') return;
 
-        const center = notificationCenters.find((item) => item.getClientRects().length > 0);
+        const center = Array.from(document.querySelectorAll('[data-notification-center]'))
+            .find((item) => item.getClientRects().length > 0);
         if (center) loadNotifications(center, { silent: true });
     };
 
-    if (notificationCenters.length) {
+    if (document.querySelector('[data-notification-center]')) {
         refreshVisibleNotificationCenter();
         window.setInterval(refreshVisibleNotificationCenter, 15000);
         document.addEventListener('visibilitychange', refreshVisibleNotificationCenter);

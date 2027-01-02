@@ -1,13 +1,13 @@
 <x-filament-panels::page>
     <div class="member-message-page">
         @if ($showComposer)
-            <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#eadfd5] bg-white px-5 py-4 shadow-sm" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
                 <div>
                     <h2 class="text-xl font-semibold text-slate-900">Kirim Pesan Baru</h2>
-                    <p class="mt-1 text-sm text-slate-600">Tulis pesan dan pilih akun penerima.</p>
+                    <p class="mt-1 text-sm text-slate-600">Tentukan penerima, subjek, dan isi pesan di bawah.</p>
                 </div>
-                <x-filament::button type="button" color="gray" icon="heroicon-o-arrow-left" wire:click="returnToHistory">
-                    Kembali ke Riwayat Pesan
+                <x-filament::button type="button" color="gray" icon="heroicon-o-arrow-left" wire:click="returnToHistory" style="flex:0 0 auto;width:auto;margin-left:auto;">
+                    Kembali ke Riwayat
                 </x-filament::button>
             </div>
 

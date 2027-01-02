@@ -84,7 +84,7 @@ class SendMemberMessage extends Page
             ->statePath('data')
             ->components([
                 Section::make('Penerima')
-                    ->description('Pesan dikirim melalui email dan muncul di notifikasi akun penerima.')
+                    ->description('Pilih kelompok atau akun yang akan menerima pesan.')
                     ->schema([
                         Select::make('recipient_type')
                             ->label('Sasaran')
@@ -116,7 +116,7 @@ class SendMemberMessage extends Page
                             ->helperText('Pilih satu atau beberapa akun aktif. Admin tidak ditampilkan sebagai penerima.'),
                     ])
                     ->columns(2),
-                Section::make('Isi Email')
+                Section::make('Isi Pesan')
                     ->schema([
                         TextInput::make('subject')
                             ->label('Subjek')

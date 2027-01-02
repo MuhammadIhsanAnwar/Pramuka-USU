@@ -15,8 +15,11 @@
 
     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
         @if (empty($activities))
-            <div class="p-8 text-center text-sm text-gray-500" role="status">
-                Belum ada kegiatan untuk tahun {{ $year }}.
+            <div class="p-4 sm:p-5">
+                <x-panel-empty-state
+                    title="Belum ada kegiatan"
+                    :message="'Belum ada kegiatan pada tahun '.$year.'. Coba pilih tahun lain untuk melihat riwayat kegiatan.'"
+                />
             </div>
         @else
         <div class="attendance-recap-table-wrap" tabindex="0" role="region" aria-label="Tabel rekapitulasi kegiatan">

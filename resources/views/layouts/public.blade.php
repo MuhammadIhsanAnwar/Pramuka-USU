@@ -218,7 +218,7 @@
                     @endauth
                     <a href="{{ route('contact') }}" class="transition hover:text-[#5D4037]">Kontak</a>
                     @auth
-                        @if (in_array(auth()->user()->jenis_user?->value, ['pembina', 'peserta_didik'], true))
+                        @if (auth()->user()->hasRole('Admin') || in_array(auth()->user()->jenis_user?->value, ['pembina', 'peserta_didik'], true))
                             @include('components.notification-bell')
                         @endif
                     @endauth
@@ -287,7 +287,7 @@
                 </nav>
 
                 @auth
-                    @if (in_array(auth()->user()->jenis_user?->value, ['pembina', 'peserta_didik'], true))
+                    @if (auth()->user()->hasRole('Admin') || in_array(auth()->user()->jenis_user?->value, ['pembina', 'peserta_didik'], true))
                         <div class="md:hidden">
                             @include('components.notification-bell')
                         </div>

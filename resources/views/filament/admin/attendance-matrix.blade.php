@@ -57,8 +57,11 @@
     </details>
 
     @if (empty($months))
-        <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 shadow-sm dark:border-gray-700 dark:bg-gray-900" role="status">
-            Belum ada kegiatan untuk tahun {{ $year }}.
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-5">
+            <x-panel-empty-state
+                title="Belum ada kegiatan"
+                :message="'Belum ada kegiatan pada tahun '.$year.'. Coba pilih tahun lain untuk melihat rekap presensi.'"
+            />
         </div>
     @else
         <div class="space-y-6">
@@ -118,8 +121,11 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ 11 + count($month['activities']) }}" class="px-4 py-6 text-center text-gray-500">
-                                            Belum ada anggota yang memenuhi kriteria kegiatan bulan ini.
+                                        <td colspan="{{ 11 + count($month['activities']) }}" class="p-4">
+                                            <x-panel-empty-state
+                                                title="Belum ada anggota"
+                                                message="Belum ada anggota yang memenuhi kriteria kegiatan bulan ini."
+                                            />
                                         </td>
                                     </tr>
                                 @endforelse
