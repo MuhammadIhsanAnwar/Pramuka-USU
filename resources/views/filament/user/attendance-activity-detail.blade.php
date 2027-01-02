@@ -49,6 +49,7 @@
                                 <th scope="col">Satuan</th>
                                 <th scope="col">Jabatan</th>
                                 <th scope="col">NTA</th>
+                                <th scope="col">Bukti Hadir</th>
                                 <th scope="col">Waktu Presensi</th>
                             </tr>
                         </thead>
@@ -59,6 +60,15 @@
                                     <td>{{ $attendee['satuan'] }}</td>
                                     <td>{{ $attendee['jabatan'] }}</td>
                                     <td>{{ $attendee['nta'] }}</td>
+                                    <td>
+                                        @if (filled($attendee['proof_url']))
+                                            <a href="{{ $attendee['proof_url'] }}" target="_blank" rel="noopener noreferrer">
+                                                <img src="{{ $attendee['proof_url'] }}" alt="Bukti hadir {{ $attendee['name'] }}" loading="lazy" decoding="async" style="width:48px;height:48px;object-fit:cover;border-radius:8px;">
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                     <td class="attendance-activity-detail__nowrap">{{ $attendee['attendance_at'] }}</td>
                                 </tr>
                             @endforeach

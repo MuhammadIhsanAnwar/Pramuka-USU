@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\UnitMemberOrdering;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -475,7 +476,16 @@ class AttendanceReportService
             if ($existing !== null) {
                 $existingIsPresent = $existing['status'] === 'hadir';
                 $recordIsPresent = $status === 'hadir';
-                if ($existingIsPresent || ! $recordIsPresent) {
+                if ($existingIsPresent) {
+                    if (blank($existing['proof_url']) && filled($record->photo_path)) {
+                        $mapped[$userId]['proof_path'] = $record->photo_path;
+                        $mapped[$userId]['proof_url'] = $record->photoUrl;
+                    }
+
+                    continue;
+                }
+
+                if (! $recordIsPresent) {
                     continue;
                 }
             }
@@ -488,6 +498,10 @@ class AttendanceReportService
                 'satuan' => $user->satuan ?: '-',
                 'jabatan' => $user->jabatan ?: '-',
                 'nta' => $user->nta ?: '-',
+                'proof_path' => (string) ($record->photo_path ?? ''),
+                'proof_url' => filled($record->photo_path)
+                    ? Storage::disk('public_storage')->url($record->photo_path)
+                    : '',
             ];
         }
 

@@ -13,6 +13,7 @@ use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Tables\Columns\BadgeColumn;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -188,11 +189,19 @@ class AttendancePage extends Page implements HasTable
                     ])->filter()->join(' – ') ?: '-';
                 })
                 ->wrap(),
-            TextColumn::make('bukti')
-                ->label('Bukti Presensi')
-                ->getStateUsing(fn (EventAgenda $record) => $this->attendanceRecordFor($record, withPhoto: true)?->photoUrl)
-                ->formatStateUsing(fn (?string $url) => $url ? "<img src=\"{$url}\" loading=\"lazy\" decoding=\"async\" style=\"height:48px;width:48px;object-fit:cover;border-radius:8px;\" />" : '-')
-                ->html(),
+            ImageColumn::make('bukti')
+                ->label('Bukti Hadir')
+                ->getStateUsing(fn (EventAgenda $record) => $this->attendanceRecordFor($record, withPhoto: true)?->photo_path)
+                ->disk('public_storage')
+                ->height(48)
+                ->width(48)
+                ->extraImgAttributes([
+                    'loading' => 'lazy',
+                    'decoding' => 'async',
+                    'style' => 'object-fit:cover;border-radius:8px;',
+                ])
+                ->url(fn (?string $state): ?string => filled($state) ? \Illuminate\Support\Facades\Storage::disk('public_storage')->url($state) : null)
+                ->openUrlInNewTab(),
             BadgeColumn::make('status_presensi')
                 ->label('Status Presensi')
                 ->getStateUsing(function (EventAgenda $record): ?string {
