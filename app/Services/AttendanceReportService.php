@@ -577,7 +577,7 @@ class AttendanceReportService
         }
 
         $through = collect($activities)
-            ->max(static fn (array $activity) => $activity['starts_at']);
+            ->max(static fn (array $activity) => $activity['ends_at'] ?? $activity['starts_at']);
         $historyUserIds = Schema::hasTable('user_activity_status_histories')
             ? UserActivityStatusHistory::query()
                 ->where('effective_at', '<=', $through)
@@ -615,7 +615,7 @@ class AttendanceReportService
             }
 
             foreach ($activities as $activity) {
-                $status = $this->membershipStatusAt($user, $activity['starts_at'], $statusHistory);
+                $status = $this->membershipStatusForActivity($user, $activity, $statusHistory);
 
                 if ($status !== null && $status['is_active']) {
                     return true;
@@ -684,6 +684,31 @@ class AttendanceReportService
     }
 
     /**
+     * @param  array<string, mixed>  $activity
+     * @param  array<string, Collection<int, UserActivityStatusHistory>>  $statusHistory
+     * @return array{membership_stage: string, is_active: bool}|null
+     */
+    private function membershipStatusForActivity(User $user, array $activity, array $statusHistory): ?array
+    {
+        $activityStartsAt = $activity['starts_at'];
+        $createdAt = $user->created_at;
+
+        if ($createdAt !== null && $createdAt->gt($activityStartsAt)) {
+            $activityEndsAt = $activity['ends_at'] ?? null;
+
+            if ($activityEndsAt !== null && $createdAt->gt(Carbon::parse($activityEndsAt))) {
+                return null;
+            }
+
+            // A user who joins while attendance is open is eligible from the
+            // account creation time, provided the session has not ended.
+            $activityStartsAt = $createdAt;
+        }
+
+        return $this->membershipStatusAt($user, $activityStartsAt, $statusHistory);
+    }
+
+    /**
      * Returns true for present, false for eligible absence, and null when the
      * member was not yet eligible for this activity.
      *
@@ -700,7 +725,7 @@ class AttendanceReportService
             return true;
         }
 
-        $status = $this->membershipStatusAt($user, $activity['starts_at'], $statusHistory);
+        $status = $this->membershipStatusForActivity($user, $activity, $statusHistory);
 
         if ($status === null || ! $status['is_active']) {
             return null;
