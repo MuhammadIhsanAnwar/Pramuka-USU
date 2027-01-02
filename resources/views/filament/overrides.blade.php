@@ -1585,6 +1585,21 @@ html.fi .fi-page-content .btn:hover {
   border-color: #2b1b10 !important;
 }
 
+html.fi .fi-page-content .fi-btn.fi-loading {
+  background-color: #3e271a !important;
+  border-color: #3e271a !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+html.fi .fi-page-content .fi-btn.fi-loading .fi-loading-indicator,
+html.fi .fi-page-content .fi-btn .fi-btn-processing-indicator {
+  background-color: #f6df9b !important;
+  color: #f6df9b !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 2px rgb(255 255 255 / 45%));
+}
+
 /* Keep rich editor tools compact and wrapped inside the editor on narrow screens. */
 html.fi .fi-page-content .fi-fo-rich-editor-toolbar,
 html.fi .fi-page-content .fi-fo-rich-editor-floating-toolbar {

@@ -917,6 +917,7 @@
                     }
 
                     capturedPhoto = blob;
+                    form.__attendancePhoto = blob;
                     form.dataset.photoCaptured = 'true';
                     updateSubmitAvailability();
                     stopCamera();
@@ -937,6 +938,7 @@
 
             retakeButton.addEventListener('click', () => {
                 capturedPhoto = null;
+                form.__attendancePhoto = null;
                 form.dataset.photoCaptured = 'false';
                 updateSubmitAvailability();
                 capturedPreview.hidden = true;
@@ -963,70 +965,95 @@
             }
         }
 
-        form.addEventListener('submit', async (event) => {
-            event.preventDefault();
+    };
 
-            const latitude = form.querySelector('[name="latitude"]');
-            const longitude = form.querySelector('[name="longitude"]');
-            if (!latitude?.value || !longitude?.value) {
-                message.textContent = 'Ambil dan pastikan lokasi GPS lebih dahulu.';
+    const notifyAttendanceResult = (message, success) => {
+        if (window.FilamentNotification) {
+            const notification = new window.FilamentNotification().title(message);
+            (success ? notification.success() : notification.danger()).send();
+        }
+    };
+
+    const submitGpsAttendance = async (form, event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const submitButton = form.querySelector('[data-presensi-submit]');
+        const message = findById(form, form.dataset.messageId);
+        const cameraStatus = form.querySelector('[data-camera-status]');
+        if (!submitButton || !message || form.dataset.submitting === 'true') return;
+
+        const latitude = form.querySelector('[name="latitude"]');
+        const longitude = form.querySelector('[name="longitude"]');
+        if (!latitude?.value || !longitude?.value) {
+            message.textContent = 'Ambil dan pastikan lokasi GPS lebih dahulu.';
+            return;
+        }
+
+        if (form.dataset.withinRadius !== 'true') {
+            message.textContent = 'Anda berada di luar radius presensi. Presensi tidak dapat dikirim dari lokasi ini.';
+            return;
+        }
+
+        const photo = form.__attendancePhoto || null;
+        if (form.querySelector('[data-attendance-camera]') && !photo) {
+            const error = 'Foto langsung dari kamera wajib diambil sebelum presensi dikirim.';
+            if (cameraStatus) cameraStatus.textContent = error;
+            message.textContent = error;
+            return;
+        }
+
+        if (!form.reportValidity()) return;
+
+        form.dataset.submitting = 'true';
+        submitButton.disabled = true;
+        submitButton.textContent = 'Mengirim presensi...';
+        message.textContent = 'Mengirim presensi...';
+        delete message.dataset.state;
+
+        try {
+            const formData = new FormData(form);
+            if (photo) formData.set('photo', photo, 'bukti-presensi.jpg');
+
+            const response = await fetch(form.dataset.endpoint || form.action, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': form.querySelector('[name="_token"]')?.value || '',
+                },
+                credentials: 'same-origin',
+                body: formData,
+            });
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok || !result.success) {
+                const error = result.message || `Presensi gagal dikirim (HTTP ${response.status}). Coba lagi.`;
+                message.textContent = error;
+                message.dataset.state = 'error';
+                notifyAttendanceResult(error, false);
                 return;
             }
 
-            if (form.dataset.withinRadius !== 'true') {
-                message.textContent = 'Anda berada di luar radius presensi. Presensi tidak dapat dikirim dari lokasi ini.';
-                return;
-            }
+            const success = result.message || 'Presensi berhasil dicatat.';
+            message.textContent = success;
+            message.dataset.state = 'success';
+            submitButton.textContent = 'Presensi berhasil';
+            notifyAttendanceResult(success, true);
 
-            const photoToSubmit = capturedPhoto || form.__attendancePhoto || null;
-            if (form.querySelector('[data-attendance-camera]') && !photoToSubmit) {
-                cameraStatus && (cameraStatus.textContent = 'Foto langsung dari kamera wajib diambil sebelum presensi dikirim.');
-                return;
-            }
-
-            if (!form.reportValidity()) {
-                return;
-            }
-
-            submitButton.disabled = true;
-            submitButton.textContent = 'Mengirim presensi...';
-            message.textContent = 'Mengirim presensi...';
-
-            try {
-                const formData = new FormData(form);
-                if (photoToSubmit) {
-                    formData.set('photo', photoToSubmit, 'bukti-presensi.jpg');
-                }
-                const response = await fetch(form.dataset.endpoint, {
-                    method: 'POST',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': form.querySelector('[name="_token"]')?.value || '',
-                    },
-                    credentials: 'same-origin',
-                    body: formData,
-                });
-                const result = await response.json().catch(() => ({}));
-
-                if (!response.ok || !result.success) {
-                    message.textContent = result.message || `Presensi gagal dikirim (HTTP ${response.status}). Coba lagi.`;
-                    submitButton.disabled = false;
-                    submitButton.textContent = 'Kirim Presensi';
-                    return;
-                }
-
-                message.textContent = result.message || 'Presensi berhasil dicatat.';
-                message.dataset.state = 'success';
-                submitButton.textContent = 'Presensi berhasil';
-                window.setTimeout(() => window.location.reload(), 2200);
-            } catch (error) {
-                message.textContent = 'Terjadi kesalahan jaringan saat mengirim presensi.';
-                delete message.dataset.state;
+            window.setTimeout(() => window.location.reload(), 2200);
+        } catch {
+            const error = 'Terjadi kesalahan jaringan saat mengirim presensi.';
+            message.textContent = error;
+            message.dataset.state = 'error';
+            notifyAttendanceResult(error, false);
+        } finally {
+            if (form.dataset.submitting === 'true' && message.dataset.state !== 'success') {
+                delete form.dataset.submitting;
                 submitButton.disabled = false;
                 submitButton.textContent = 'Kirim Presensi';
             }
-        });
+        }
     };
 
     const initializeWithin = (node) => {
@@ -1049,6 +1076,16 @@
     };
 
     const initialize = () => {
+        if (document.documentElement.dataset.presensiGpsSubmitHandler !== 'true') {
+            document.documentElement.dataset.presensiGpsSubmitHandler = 'true';
+            document.addEventListener('submit', (event) => {
+                const form = event.target;
+                if (form instanceof HTMLFormElement && form.matches(gpsFormSelector)) {
+                    void submitGpsAttendance(form, event);
+                }
+            }, true);
+        }
+
         if (document.documentElement.dataset.attendanceCameraClickHandler !== 'true') {
             document.documentElement.dataset.attendanceCameraClickHandler = 'true';
             document.addEventListener('click', handleAttendanceCameraClick, true);
