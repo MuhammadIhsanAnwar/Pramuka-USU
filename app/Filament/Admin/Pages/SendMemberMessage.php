@@ -37,7 +37,7 @@ class SendMemberMessage extends Page
 
     protected static bool $shouldRegisterNavigation = true;
 
-    protected static ?string $title = 'Kirim Pesan';
+    protected static ?string $title = 'Riwayat Pesan';
 
     protected static ?string $slug = 'kirim-pesan';
 
@@ -53,8 +53,11 @@ class SendMemberMessage extends Page
 
     public ?array $data = [];
 
+    public bool $showComposer = false;
+
     public function mount(): void
     {
+        $this->showComposer = request()->boolean('compose');
         $this->form->fill([
             'recipient_type' => 'all',
             'recipient_ids' => [],
@@ -63,6 +66,16 @@ class SendMemberMessage extends Page
             'attachments' => [],
             'attachment_batch_id' => (string) Str::uuid(),
         ]);
+    }
+
+    public function startComposing(): void
+    {
+        $this->redirect(url('/admin/kirim-pesan?compose=1'), navigate: true);
+    }
+
+    public function returnToHistory(): void
+    {
+        $this->redirect(url('/admin/kirim-pesan'), navigate: true);
     }
 
     public function form(Schema $schema): Schema

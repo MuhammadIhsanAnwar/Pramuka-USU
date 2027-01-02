@@ -24,7 +24,7 @@ class NewsSubmissionPage extends Page
 {
     use InteractsWithForms;
 
-    protected static bool $shouldRegisterNavigation = true;
+    protected static bool $shouldRegisterNavigation = false;
 
     protected static ?string $title = 'Kirim Berita';
 

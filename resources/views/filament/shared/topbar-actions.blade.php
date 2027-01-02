@@ -1,7 +1,5 @@
 <div class="filament-panel-topbar-actions" style="display:inline-flex !important; flex:0 0 auto !important; align-items:center !important; gap:0.25rem !important; position:relative !important; z-index:30 !important; visibility:visible !important; opacity:1 !important;">
-    @if ($panelSearchScope === 'user')
-        @include('components.notification-bell')
-    @endif
+    @include('components.notification-bell')
 
     <button type="button" data-panel-search-open aria-label="Buka pencarian" aria-haspopup="dialog"
         class="panel-search-trigger"

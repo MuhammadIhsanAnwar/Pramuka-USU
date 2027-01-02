@@ -100,7 +100,7 @@ class PresensiSession extends Model
     {
         static::deleting(function (PresensiSession $session): void {
             if ($session->isForceDeleting()) {
-                $session->records()->withTrashed()->forceDelete();
+                $session->records()->delete();
             } else {
                 $session->records()->delete();
                 $session->forceFill(['status' => 'draft'])->saveQuietly();

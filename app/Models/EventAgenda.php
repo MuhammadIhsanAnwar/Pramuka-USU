@@ -112,10 +112,11 @@ class EventAgenda extends Model
             $sessionIds = $agenda->presensiSessions()->withTrashed()->pluck('id');
 
             if ($sessionIds->isNotEmpty()) {
-                $records = PresensiRecord::withTrashed()->whereIn('presensi_session_id', $sessionIds);
+                // PresensiRecord does not use SoftDeletes, so delete its rows directly.
+                $records = PresensiRecord::query()->whereIn('presensi_session_id', $sessionIds);
 
                 if ($agenda->isForceDeleting()) {
-                    $records->forceDelete();
+                    $records->delete();
                     PresensiSession::withTrashed()->whereIn('id', $sessionIds)->forceDelete();
                 } else {
                     $records->delete();
