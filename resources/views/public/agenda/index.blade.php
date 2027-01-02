@@ -7,35 +7,47 @@
                 <span class="section-kicker">Agenda</span>
                 <h1 class="mt-5 text-4xl font-extrabold text-slate-900">Agenda Kegiatan</h1>
             </div>
-            <form method="GET" action="{{ route('agenda.index') }}" class="flex items-center gap-3">
+            <form method="GET" action="{{ route('agenda.index') }}" class="agenda-filter-panel">
                 @php
                     $defaultTypes = ['internal', 'eksternal'];
                     $types = array_values(array_unique(array_merge($defaultTypes, $availableTypes ?? [])));
                     $sel = strtolower((string) ($selectedType ?? ''));
                 @endphp
 
-                <select name="jenis" id="jenis" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm" aria-label="Pilih jenis">
-                    <option value="">Semua Jenis</option>
-                    @foreach ($types as $type)
-                        @php $t = strtolower(trim((string) $type)); @endphp
-                        <option value="{{ $t }}" @selected($t === $sel)>
-                            @if ($t === 'eksternal')
-                                Eksternal
-                            @elseif ($t === 'internal')
-                                Internal
-                            @else
-                                {{ Str::title(str_replace(['_', '-'], ' ', $type)) }}
-                            @endif
-                        </option>
-                    @endforeach
-                </select>
+                <label class="agenda-filter-field" for="jenis">
+                    <span>Jenis kegiatan</span>
+                    <span class="agenda-filter-select-wrap">
+                        <select name="jenis" id="jenis" onchange="this.form.submit()" class="agenda-filter-select" aria-label="Pilih jenis kegiatan">
+                            <option value="">Semua jenis</option>
+                            @foreach ($types as $type)
+                                @php $t = strtolower(trim((string) $type)); @endphp
+                                <option value="{{ $t }}" @selected($t === $sel)>
+                                    @if ($t === 'eksternal')
+                                        Eksternal
+                                    @elseif ($t === 'internal')
+                                        Internal
+                                    @else
+                                        {{ Str::title(str_replace(['_', '-'], ' ', $type)) }}
+                                    @endif
+                                </option>
+                            @endforeach
+                        </select>
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+                    </span>
+                </label>
 
-                <select name="tahun" id="tahun" onchange="this.form.submit()" class="year-select-control" aria-label="Pilih tahun">
-                    <option value="">Semua</option>
-                    @foreach ($availableYears as $year)
-                        <option value="{{ $year }}" @selected((string) $year === (string) $selectedYear)>{{ $year }}</option>
-                    @endforeach
-                </select>
+                <label class="agenda-filter-field" for="tahun">
+                    <span>Tahun</span>
+                    <span class="agenda-filter-select-wrap">
+                        <select name="tahun" id="tahun" onchange="this.form.submit()" class="agenda-filter-select" aria-label="Pilih tahun">
+                            <option value="">Semua tahun</option>
+                            @foreach ($availableYears as $year)
+                                <option value="{{ $year }}" @selected((string) $year === (string) $selectedYear)>{{ $year }}</option>
+                            @endforeach
+                        </select>
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+                    </span>
+                </label>
             </form>
         </div>
 

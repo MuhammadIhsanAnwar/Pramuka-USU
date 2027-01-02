@@ -4,9 +4,9 @@
     data-delete-url="{{ route('user.notifications.destroy', ['notification' => '__NOTIFICATION__']) }}"
     data-csrf="{{ csrf_token() }}">
     <button type="button" data-notification-toggle aria-expanded="false" aria-label="Buka notifikasi"
-        class="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
-        style="display:inline-flex !important; width:1.75rem !important; height:1.75rem !important; flex:0 0 1.75rem !important; min-width:1.75rem !important; align-items:center !important; justify-content:center !important; padding:0 !important; border:0 !important; color:#3E271A !important; background:transparent !important; visibility:visible !important; opacity:1 !important; cursor:pointer !important;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block !important;width:14px !important;height:14px !important;min-width:14px !important;max-width:14px !important;min-height:14px !important;max-height:14px !important;" class="h-[14px] w-[14px]">
+        class="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-[#F5F5DC] hover:text-[#5D4037] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D4037]"
+        style="display:inline-flex !important; width:2.5rem !important; height:2.5rem !important; flex:0 0 2.5rem !important; min-width:2.5rem !important; align-items:center !important; justify-content:center !important; padding:0 !important; border:0 !important; color:#3E271A !important; background:transparent !important; visibility:visible !important; opacity:1 !important; cursor:pointer !important;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block !important;width:1.35rem !important;height:1.35rem !important;min-width:1.35rem !important;max-width:1.35rem !important;min-height:1.35rem !important;max-height:1.35rem !important;" class="h-5 w-5">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
             <path d="M10 21h4" />
         </svg>
